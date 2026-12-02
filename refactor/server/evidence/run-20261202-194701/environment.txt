@@ -1,0 +1,5 @@
+﻿go=C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\B0\refactor\sync-engine-submission\.toolchain\go\bin\go.exe
+pgbin=C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\.runtime\B0\tools\pg\pgroot2\bin
+evidence=C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\B0\refactor\server\evidence\run-20261202-194701
+started=2026-12-02T19:47:05.5350529+08:00
+exit_code=0

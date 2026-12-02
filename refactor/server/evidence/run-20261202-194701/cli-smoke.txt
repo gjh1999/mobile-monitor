@@ -1,0 +1,29 @@
+CLI smoke check (candidate 2, isolated demo instance, 2026-12-02)
+================================================================
+Go: go1.27.4 windows/amd64
+PostgreSQL: PostgreSQL 17.12 on x86_64-windows
+
+$ lanxi-server.exe migrate -database-url postgres://postgres@127.0.0.1:55441/postgres?sslmode=disable
+migrations applied
+
+$ lanxi-server.exe admin create-workspace -database-url <dsn> -tenant tenant_default -workspace workspace_W -branch main -quota-bytes 16106127360
+{"branch":"main","quota_bytes":16106127360,"workspace_id":"workspace_W"}
+
+$ lanxi-server.exe admin create-device -database-url <dsn> -tenant tenant_default -device device_A -workspace workspace_W -token token-A
+{"device_id":"device_A","tenant_id":"tenant_default","token":"token-A","workspace_id":"workspace_W"}
+
+$ lanxi-server.exe admin create-device -database-url <dsn> -tenant tenant_default -device device_B -workspace workspace_W -token token-B
+{"device_id":"device_B","tenant_id":"tenant_default","token":"token-B","workspace_id":"workspace_W"}
+
+$ lanxi-server.exe serve -database-url <dsn> -objects-dir <objects> -listen 127.0.0.1:7637 -address-file address.txt
+lanxi-server listening on http://127.0.0.1:7637
+
+$ GET http://127.0.0.1:7637/healthz
+200 {"status":"ready"}
+
+$ GET http://127.0.0.1:7637/api/v1/workspaces/workspace_W/manifest  (Bearer token-A)
+200 {"workspace_id":"workspace_W","branch":"main","snapshot_id":"snap_W_0","snapshot_seq":0,"head_seq":0,"retention_until":1796296202,"entries":[],"next_cursor":null}
+
+Actual service address for A/C integration: http://127.0.0.1:7637
+workspace_W, device_A/token-A, device_B/token-B (fixed test tokens; initial head 0).
+Recorded at .runtime/B0/demo/address.txt; restart with scripts/start-local.ps1.

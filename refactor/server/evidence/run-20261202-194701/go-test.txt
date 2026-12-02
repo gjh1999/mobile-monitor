@@ -1,0 +1,62 @@
+?   	lanxi/server	[no test files]
+?   	lanxi/server/cmd/lanxi-server	[no test files]
+?   	lanxi/server/internal/api	[no test files]
+=== RUN   TestCrashAfterObjectBeforeCommit
+--- PASS: TestCrashAfterObjectBeforeCommit (2.26s)
+=== RUN   TestCrashAfterCommitBeforeResponse
+--- PASS: TestCrashAfterCommitBeforeResponse (1.88s)
+=== RUN   TestCrossProcessUploadCleanupOverlap
+--- PASS: TestCrossProcessUploadCleanupOverlap (2.42s)
+=== RUN   TestObjectUploadAndDownload
+--- PASS: TestObjectUploadAndDownload (0.68s)
+=== RUN   TestG2CommitReplayAndAck
+--- PASS: TestG2CommitReplayAndAck (0.66s)
+=== RUN   TestG3OperationIDConflict
+--- PASS: TestG3OperationIDConflict (1.05s)
+=== RUN   TestG4LeaseChangeoverRejectsOldToken
+--- PASS: TestG4LeaseChangeoverRejectsOldToken (0.71s)
+=== RUN   TestS1TombstoneRecreationAndObjectFreeDelete
+--- PASS: TestS1TombstoneRecreationAndObjectFreeDelete (0.59s)
+=== RUN   TestFailedRequestDoesNotBindOperationID
+--- PASS: TestFailedRequestDoesNotBindOperationID (0.86s)
+=== RUN   TestS2SameDeviceReacquireAndRestart
+--- PASS: TestS2SameDeviceReacquireAndRestart (0.65s)
+=== RUN   TestG6HistoryExpiredAndFixedSnapshot
+--- PASS: TestG6HistoryExpiredAndFixedSnapshot (0.75s)
+=== RUN   TestG5ClientNotAppliedDoesNotAck
+--- PASS: TestG5ClientNotAppliedDoesNotAck (1.38s)
+=== RUN   TestStorageExhaustedPreservesExistingFiles
+--- PASS: TestStorageExhaustedPreservesExistingFiles (0.41s)
+=== RUN   TestRenameSourceAndTargetTombstone
+--- PASS: TestRenameSourceAndTargetTombstone (0.39s)
+=== RUN   TestConcurrentSequenceContinuity
+--- PASS: TestConcurrentSequenceContinuity (0.56s)
+=== RUN   TestLeaseRenewReleaseReacquire
+--- PASS: TestLeaseRenewReleaseReacquire (0.48s)
+=== RUN   TestAuthAndBranchValidation
+--- PASS: TestAuthAndBranchValidation (0.39s)
+=== RUN   TestManifestPaginationAndExpiry
+--- PASS: TestManifestPaginationAndExpiry (0.40s)
+=== RUN   TestReplayDoesNotRequireLease
+--- PASS: TestReplayDoesNotRequireLease (0.38s)
+=== RUN   TestConcurrentSameOperationID
+--- PASS: TestConcurrentSameOperationID (0.43s)
+=== RUN   TestObjectMissingAndLeaseRequiredDoNotBind
+--- PASS: TestObjectMissingAndLeaseRequiredDoNotBind (0.44s)
+PASS
+ok  	lanxi/server/internal/integration	22.779s
+?   	lanxi/server/internal/objectstore	[no test files]
+=== RUN   TestFixtureContentHashes
+--- PASS: TestFixtureContentHashes (0.00s)
+=== RUN   TestRequestDigestsAgainstFixture
+--- PASS: TestRequestDigestsAgainstFixture (0.00s)
+=== RUN   TestOpOneCanonicalString
+--- PASS: TestOpOneCanonicalString (0.00s)
+=== RUN   TestDeletedDigestIgnoresSizeAndHash
+--- PASS: TestDeletedDigestIgnoresSizeAndHash (0.00s)
+=== RUN   TestValidatePath
+--- PASS: TestValidatePath (0.00s)
+PASS
+ok  	lanxi/server/internal/protocol	0.018s
+?   	lanxi/server/internal/store	[no test files]
+?   	lanxi/server/internal/testdb	[no test files]

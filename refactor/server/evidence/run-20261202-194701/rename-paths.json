@@ -1,0 +1,272 @@
+{
+  "result": {
+    "path": "dst",
+    "base_version": 0,
+    "new_version": 1,
+    "sha256": "79c9fd30f5f3fcc0ba6647c2eb38a6553bd1d9c19be105146f118a6e63253034",
+    "size": 20,
+    "deleted": false,
+    "from_path": "src",
+    "from_base_version": 1,
+    "from_new_version": 2
+  },
+  "state": {
+    "cursors": [
+      {
+        "device_id": "device_B",
+        "last_ack_seq": 40,
+        "stream": "files"
+      }
+    ],
+    "events": [
+      {
+        "base_version": 0,
+        "deleted": false,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_41",
+        "event_type": "file.created",
+        "from_base_version": null,
+        "from_new_version": null,
+        "from_path": null,
+        "new_version": 1,
+        "path": "src",
+        "seq": 41,
+        "sha256": "79c9fd30f5f3fcc0ba6647c2eb38a6553bd1d9c19be105146f118a6e63253034",
+        "size": 20,
+        "stream": "files",
+        "timestamp": 1795350000
+      },
+      {
+        "base_version": 0,
+        "deleted": false,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_42",
+        "event_type": "file.renamed",
+        "from_base_version": 1,
+        "from_new_version": 2,
+        "from_path": "src",
+        "new_version": 1,
+        "path": "dst",
+        "seq": 42,
+        "sha256": "79c9fd30f5f3fcc0ba6647c2eb38a6553bd1d9c19be105146f118a6e63253034",
+        "size": 20,
+        "stream": "files",
+        "timestamp": 1795350000
+      },
+      {
+        "base_version": 2,
+        "deleted": false,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_43",
+        "event_type": "file.renamed",
+        "from_base_version": 1,
+        "from_new_version": 2,
+        "from_path": "dst",
+        "new_version": 3,
+        "path": "q",
+        "seq": 43,
+        "sha256": "79c9fd30f5f3fcc0ba6647c2eb38a6553bd1d9c19be105146f118a6e63253034",
+        "size": 20,
+        "stream": "files",
+        "timestamp": 1795350000
+      }
+    ],
+    "file_versions": [
+      {
+        "deleted": false,
+        "event_seq": 42,
+        "path": "dst",
+        "sha256": "79c9fd30f5f3fcc0ba6647c2eb38a6553bd1d9c19be105146f118a6e63253034",
+        "size": 20,
+        "version": 1
+      },
+      {
+        "deleted": true,
+        "event_seq": 43,
+        "path": "dst",
+        "sha256": null,
+        "size": 0,
+        "version": 2
+      },
+      {
+        "deleted": false,
+        "event_seq": 0,
+        "path": "p",
+        "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+        "size": 29,
+        "version": 7
+      },
+      {
+        "deleted": true,
+        "event_seq": 0,
+        "path": "q",
+        "sha256": null,
+        "size": 0,
+        "version": 2
+      },
+      {
+        "deleted": false,
+        "event_seq": 43,
+        "path": "q",
+        "sha256": "79c9fd30f5f3fcc0ba6647c2eb38a6553bd1d9c19be105146f118a6e63253034",
+        "size": 20,
+        "version": 3
+      },
+      {
+        "deleted": false,
+        "event_seq": 41,
+        "path": "src",
+        "sha256": "79c9fd30f5f3fcc0ba6647c2eb38a6553bd1d9c19be105146f118a6e63253034",
+        "size": 20,
+        "version": 1
+      },
+      {
+        "deleted": true,
+        "event_seq": 42,
+        "path": "src",
+        "sha256": null,
+        "size": 0,
+        "version": 2
+      }
+    ],
+    "files": [
+      {
+        "deleted": true,
+        "path": "dst",
+        "sha256": null,
+        "size": 0,
+        "version": 2
+      },
+      {
+        "deleted": false,
+        "path": "p",
+        "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+        "size": 29,
+        "version": 7
+      },
+      {
+        "deleted": false,
+        "path": "q",
+        "sha256": "79c9fd30f5f3fcc0ba6647c2eb38a6553bd1d9c19be105146f118a6e63253034",
+        "size": 20,
+        "version": 3
+      },
+      {
+        "deleted": true,
+        "path": "src",
+        "sha256": null,
+        "size": 0,
+        "version": 2
+      }
+    ],
+    "lease": [
+      {
+        "device_id": "device_A",
+        "expires_at": 1795350030,
+        "fencing_token": 17,
+        "lease_id": "lease-A-17",
+        "released_at": null,
+        "ttl_seconds": 30
+      }
+    ],
+    "objects": [
+      {
+        "purged_at": null,
+        "sha256": "79c9fd30f5f3fcc0ba6647c2eb38a6553bd1d9c19be105146f118a6e63253034",
+        "size": 20,
+        "state": "ready"
+      },
+      {
+        "purged_at": null,
+        "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+        "size": 29,
+        "state": "ready"
+      }
+    ],
+    "receipts": [
+      {
+        "branch": "main",
+        "committed_at": 1795350000,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_41",
+        "operation_id": "op-src",
+        "request_digest": "0d5026edfd517e0c438ed078715528de4746a31e1c5469f3d48e4c09701c8dfd",
+        "result": {
+          "base_version": 0,
+          "deleted": false,
+          "new_version": 1,
+          "path": "src",
+          "sha256": "79c9fd30f5f3fcc0ba6647c2eb38a6553bd1d9c19be105146f118a6e63253034",
+          "size": 20
+        },
+        "seq": 41,
+        "status": "committed",
+        "stream": "files"
+      },
+      {
+        "branch": "main",
+        "committed_at": 1795350000,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_42",
+        "operation_id": "op-rename",
+        "request_digest": "81710efa178ffe140aeb60fd7ed5b9493cb90d98c3ee5e2a7ff8066c5e6e2a78",
+        "result": {
+          "base_version": 0,
+          "deleted": false,
+          "from_base_version": 1,
+          "from_new_version": 2,
+          "from_path": "src",
+          "new_version": 1,
+          "path": "dst",
+          "sha256": "79c9fd30f5f3fcc0ba6647c2eb38a6553bd1d9c19be105146f118a6e63253034",
+          "size": 20
+        },
+        "seq": 42,
+        "status": "committed",
+        "stream": "files"
+      },
+      {
+        "branch": "main",
+        "committed_at": 1795350000,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_43",
+        "operation_id": "op-rename-2",
+        "request_digest": "659acd7074a00276e7b29b2d26eca0e8d907028ed1e03aa05e441547c636b63c",
+        "result": {
+          "base_version": 2,
+          "deleted": false,
+          "from_base_version": 1,
+          "from_new_version": 2,
+          "from_path": "dst",
+          "new_version": 3,
+          "path": "q",
+          "sha256": "79c9fd30f5f3fcc0ba6647c2eb38a6553bd1d9c19be105146f118a6e63253034",
+          "size": 20
+        },
+        "seq": 43,
+        "status": "committed",
+        "stream": "files"
+      }
+    ],
+    "snapshot_entries": [],
+    "snapshots": [],
+    "streams": [
+      {
+        "head_seq": 43,
+        "history_floor_seq": 0,
+        "stream": "files",
+        "workspace_id": "workspace_W"
+      }
+    ],
+    "workspace": [
+      {
+        "branch": "main",
+        "fencing_token": 17,
+        "quota_bytes": 1073741824,
+        "tenant_id": "tenant_default",
+        "used_bytes": 49,
+        "workspace_id": "workspace_W"
+      }
+    ]
+  }
+}

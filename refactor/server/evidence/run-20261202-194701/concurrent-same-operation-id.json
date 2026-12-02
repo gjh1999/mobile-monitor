@@ -1,0 +1,187 @@
+{
+  "responses": [
+    {
+      "operation_id": "op-1",
+      "replayed": true,
+      "receipt": {
+        "workspace_id": "workspace_W",
+        "operation_id": "op-1",
+        "device_id": "device_A",
+        "branch": "main",
+        "request_digest": "221e52ff77c6279f1050f1e26b0642f387370c244e3086eb664d4b278c7ebd59",
+        "status": "committed",
+        "result": {
+          "path": "p",
+          "base_version": 7,
+          "new_version": 8,
+          "sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+          "size": 39,
+          "deleted": false
+        },
+        "event_id": "evt_workspace_W_files_41",
+        "stream": "files",
+        "seq": 41,
+        "committed_at": 1795350000
+      }
+    },
+    {
+      "operation_id": "op-1",
+      "replayed": false,
+      "receipt": {
+        "workspace_id": "workspace_W",
+        "operation_id": "op-1",
+        "device_id": "device_A",
+        "branch": "main",
+        "request_digest": "221e52ff77c6279f1050f1e26b0642f387370c244e3086eb664d4b278c7ebd59",
+        "status": "committed",
+        "result": {
+          "path": "p",
+          "base_version": 7,
+          "new_version": 8,
+          "sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+          "size": 39,
+          "deleted": false
+        },
+        "event_id": "evt_workspace_W_files_41",
+        "stream": "files",
+        "seq": 41,
+        "committed_at": 1795350000
+      }
+    }
+  ],
+  "state": {
+    "cursors": [
+      {
+        "device_id": "device_B",
+        "last_ack_seq": 40,
+        "stream": "files"
+      }
+    ],
+    "events": [
+      {
+        "base_version": 7,
+        "deleted": false,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_41",
+        "event_type": "file.updated",
+        "from_base_version": null,
+        "from_new_version": null,
+        "from_path": null,
+        "new_version": 8,
+        "path": "p",
+        "seq": 41,
+        "sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+        "size": 39,
+        "stream": "files",
+        "timestamp": 1795350000
+      }
+    ],
+    "file_versions": [
+      {
+        "deleted": false,
+        "event_seq": 0,
+        "path": "p",
+        "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+        "size": 29,
+        "version": 7
+      },
+      {
+        "deleted": false,
+        "event_seq": 41,
+        "path": "p",
+        "sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+        "size": 39,
+        "version": 8
+      },
+      {
+        "deleted": true,
+        "event_seq": 0,
+        "path": "q",
+        "sha256": null,
+        "size": 0,
+        "version": 2
+      }
+    ],
+    "files": [
+      {
+        "deleted": false,
+        "path": "p",
+        "sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+        "size": 39,
+        "version": 8
+      },
+      {
+        "deleted": true,
+        "path": "q",
+        "sha256": null,
+        "size": 0,
+        "version": 2
+      }
+    ],
+    "lease": [
+      {
+        "device_id": "device_A",
+        "expires_at": 1795350030,
+        "fencing_token": 17,
+        "lease_id": "lease-A-17",
+        "released_at": null,
+        "ttl_seconds": 30
+      }
+    ],
+    "objects": [
+      {
+        "purged_at": null,
+        "sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+        "size": 39,
+        "state": "ready"
+      },
+      {
+        "purged_at": null,
+        "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+        "size": 29,
+        "state": "ready"
+      }
+    ],
+    "receipts": [
+      {
+        "branch": "main",
+        "committed_at": 1795350000,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_41",
+        "operation_id": "op-1",
+        "request_digest": "221e52ff77c6279f1050f1e26b0642f387370c244e3086eb664d4b278c7ebd59",
+        "result": {
+          "base_version": 7,
+          "deleted": false,
+          "new_version": 8,
+          "path": "p",
+          "sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+          "size": 39
+        },
+        "seq": 41,
+        "status": "committed",
+        "stream": "files"
+      }
+    ],
+    "snapshot_entries": [],
+    "snapshots": [],
+    "streams": [
+      {
+        "head_seq": 41,
+        "history_floor_seq": 0,
+        "stream": "files",
+        "workspace_id": "workspace_W"
+      }
+    ],
+    "workspace": [
+      {
+        "branch": "main",
+        "fencing_token": 17,
+        "quota_bytes": 1073741824,
+        "tenant_id": "tenant_default",
+        "used_bytes": 68,
+        "workspace_id": "workspace_W"
+      }
+    ]
+  }
+}

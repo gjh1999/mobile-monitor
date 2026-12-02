@@ -1,0 +1,189 @@
+{
+  "result": {
+    "path": "q",
+    "base_version": 3,
+    "new_version": 4,
+    "sha256": null,
+    "size": 0,
+    "deleted": true
+  },
+  "state": {
+    "cursors": [
+      {
+        "device_id": "device_B",
+        "last_ack_seq": 40,
+        "stream": "files"
+      }
+    ],
+    "events": [
+      {
+        "base_version": 2,
+        "deleted": false,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_41",
+        "event_type": "file.created",
+        "from_base_version": null,
+        "from_new_version": null,
+        "from_path": null,
+        "new_version": 3,
+        "path": "q",
+        "seq": 41,
+        "sha256": "92e73c1572e76f85abfea06fa713b3449d115e204d3fcdd52c97bef9c0e24528",
+        "size": 39,
+        "stream": "files",
+        "timestamp": 1795350000
+      },
+      {
+        "base_version": 3,
+        "deleted": true,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_42",
+        "event_type": "file.deleted",
+        "from_base_version": null,
+        "from_new_version": null,
+        "from_path": null,
+        "new_version": 4,
+        "path": "q",
+        "seq": 42,
+        "sha256": null,
+        "size": 0,
+        "stream": "files",
+        "timestamp": 1795350000
+      }
+    ],
+    "file_versions": [
+      {
+        "deleted": false,
+        "event_seq": 0,
+        "path": "p",
+        "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+        "size": 29,
+        "version": 7
+      },
+      {
+        "deleted": true,
+        "event_seq": 0,
+        "path": "q",
+        "sha256": null,
+        "size": 0,
+        "version": 2
+      },
+      {
+        "deleted": false,
+        "event_seq": 41,
+        "path": "q",
+        "sha256": "92e73c1572e76f85abfea06fa713b3449d115e204d3fcdd52c97bef9c0e24528",
+        "size": 39,
+        "version": 3
+      },
+      {
+        "deleted": true,
+        "event_seq": 42,
+        "path": "q",
+        "sha256": null,
+        "size": 0,
+        "version": 4
+      }
+    ],
+    "files": [
+      {
+        "deleted": false,
+        "path": "p",
+        "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+        "size": 29,
+        "version": 7
+      },
+      {
+        "deleted": true,
+        "path": "q",
+        "sha256": null,
+        "size": 0,
+        "version": 4
+      }
+    ],
+    "lease": [
+      {
+        "device_id": "device_A",
+        "expires_at": 1795350030,
+        "fencing_token": 17,
+        "lease_id": "lease-A-17",
+        "released_at": null,
+        "ttl_seconds": 30
+      }
+    ],
+    "objects": [
+      {
+        "purged_at": null,
+        "sha256": "92e73c1572e76f85abfea06fa713b3449d115e204d3fcdd52c97bef9c0e24528",
+        "size": 39,
+        "state": "ready"
+      },
+      {
+        "purged_at": null,
+        "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+        "size": 29,
+        "state": "ready"
+      }
+    ],
+    "receipts": [
+      {
+        "branch": "main",
+        "committed_at": 1795350000,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_41",
+        "operation_id": "op-5",
+        "request_digest": "dd7fa64adca8541e816ef662d2c1590a11eb1aadfc6890e5603725f913c49abe",
+        "result": {
+          "base_version": 2,
+          "deleted": false,
+          "new_version": 3,
+          "path": "q",
+          "sha256": "92e73c1572e76f85abfea06fa713b3449d115e204d3fcdd52c97bef9c0e24528",
+          "size": 39
+        },
+        "seq": 41,
+        "status": "committed",
+        "stream": "files"
+      },
+      {
+        "branch": "main",
+        "committed_at": 1795350000,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_42",
+        "operation_id": "op-9",
+        "request_digest": "eea598ae22c6576b9fc29291cbde59b0b757975e6067dd724b5481741ff0a447",
+        "result": {
+          "base_version": 3,
+          "deleted": true,
+          "new_version": 4,
+          "path": "q",
+          "sha256": null,
+          "size": 0
+        },
+        "seq": 42,
+        "status": "committed",
+        "stream": "files"
+      }
+    ],
+    "snapshot_entries": [],
+    "snapshots": [],
+    "streams": [
+      {
+        "head_seq": 42,
+        "history_floor_seq": 0,
+        "stream": "files",
+        "workspace_id": "workspace_W"
+      }
+    ],
+    "workspace": [
+      {
+        "branch": "main",
+        "fencing_token": 17,
+        "quota_bytes": 1073741824,
+        "tenant_id": "tenant_default",
+        "used_bytes": 68,
+        "workspace_id": "workspace_W"
+      }
+    ]
+  }
+}

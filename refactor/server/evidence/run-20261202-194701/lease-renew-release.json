@@ -1,0 +1,96 @@
+{
+  "reacquired": {
+    "workspace_id": "workspace_W",
+    "lease_id": "lease-A-18",
+    "device_id": "device_A",
+    "fencing_token": 18,
+    "expires_at": 1795350030,
+    "renew_after_seconds": 5,
+    "stream_heads": {
+      "files": 40
+    }
+  },
+  "state": {
+    "cursors": [
+      {
+        "device_id": "device_B",
+        "last_ack_seq": 40,
+        "stream": "files"
+      }
+    ],
+    "events": [],
+    "file_versions": [
+      {
+        "deleted": false,
+        "event_seq": 0,
+        "path": "p",
+        "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+        "size": 29,
+        "version": 7
+      },
+      {
+        "deleted": true,
+        "event_seq": 0,
+        "path": "q",
+        "sha256": null,
+        "size": 0,
+        "version": 2
+      }
+    ],
+    "files": [
+      {
+        "deleted": false,
+        "path": "p",
+        "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+        "size": 29,
+        "version": 7
+      },
+      {
+        "deleted": true,
+        "path": "q",
+        "sha256": null,
+        "size": 0,
+        "version": 2
+      }
+    ],
+    "lease": [
+      {
+        "device_id": "device_A",
+        "expires_at": 1795350030,
+        "fencing_token": 18,
+        "lease_id": "lease-A-18",
+        "released_at": null,
+        "ttl_seconds": 30
+      }
+    ],
+    "objects": [
+      {
+        "purged_at": null,
+        "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+        "size": 29,
+        "state": "ready"
+      }
+    ],
+    "receipts": [],
+    "snapshot_entries": [],
+    "snapshots": [],
+    "streams": [
+      {
+        "head_seq": 40,
+        "history_floor_seq": 0,
+        "stream": "files",
+        "workspace_id": "workspace_W"
+      }
+    ],
+    "workspace": [
+      {
+        "branch": "main",
+        "fencing_token": 18,
+        "quota_bytes": 1073741824,
+        "tenant_id": "tenant_default",
+        "used_bytes": 29,
+        "workspace_id": "workspace_W"
+      }
+    ]
+  }
+}

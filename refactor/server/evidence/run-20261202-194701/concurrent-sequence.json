@@ -1,0 +1,379 @@
+{
+  "seqs": [
+    41,
+    42,
+    43,
+    44,
+    45
+  ],
+  "state": {
+    "cursors": [
+      {
+        "device_id": "device_B",
+        "last_ack_seq": 40,
+        "stream": "files"
+      }
+    ],
+    "events": [
+      {
+        "base_version": 0,
+        "deleted": false,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_41",
+        "event_type": "file.created",
+        "from_base_version": null,
+        "from_new_version": null,
+        "from_path": null,
+        "new_version": 1,
+        "path": "c3",
+        "seq": 41,
+        "sha256": "49048b6457c0452ee6be358e1d942d0bc9104e1fe62dd277699887112a474362",
+        "size": 20,
+        "stream": "files",
+        "timestamp": 1795350000
+      },
+      {
+        "base_version": 0,
+        "deleted": false,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_42",
+        "event_type": "file.created",
+        "from_base_version": null,
+        "from_new_version": null,
+        "from_path": null,
+        "new_version": 1,
+        "path": "c1",
+        "seq": 42,
+        "sha256": "558f993aff9d216c5253d48f7e4b001355612359be7f4ea4f02a08ef51604d2d",
+        "size": 20,
+        "stream": "files",
+        "timestamp": 1795350000
+      },
+      {
+        "base_version": 0,
+        "deleted": false,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_43",
+        "event_type": "file.created",
+        "from_base_version": null,
+        "from_new_version": null,
+        "from_path": null,
+        "new_version": 1,
+        "path": "c2",
+        "seq": 43,
+        "sha256": "9bfdbde7174feb7befabdf1e33c2c47a005adec59849222722284ad3fb0a0e68",
+        "size": 20,
+        "stream": "files",
+        "timestamp": 1795350000
+      },
+      {
+        "base_version": 0,
+        "deleted": false,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_44",
+        "event_type": "file.created",
+        "from_base_version": null,
+        "from_new_version": null,
+        "from_path": null,
+        "new_version": 1,
+        "path": "c0",
+        "seq": 44,
+        "sha256": "e595bcac4673c5f130507ae88f23724af72d6ed1e519b2301638852598ca8ece",
+        "size": 20,
+        "stream": "files",
+        "timestamp": 1795350000
+      },
+      {
+        "base_version": 0,
+        "deleted": false,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_45",
+        "event_type": "file.created",
+        "from_base_version": null,
+        "from_new_version": null,
+        "from_path": null,
+        "new_version": 1,
+        "path": "c4",
+        "seq": 45,
+        "sha256": "49f4413360c96070f4a23b17688b45701f584f6f4187e132a9bb40be892a5eef",
+        "size": 20,
+        "stream": "files",
+        "timestamp": 1795350000
+      }
+    ],
+    "file_versions": [
+      {
+        "deleted": false,
+        "event_seq": 44,
+        "path": "c0",
+        "sha256": "e595bcac4673c5f130507ae88f23724af72d6ed1e519b2301638852598ca8ece",
+        "size": 20,
+        "version": 1
+      },
+      {
+        "deleted": false,
+        "event_seq": 42,
+        "path": "c1",
+        "sha256": "558f993aff9d216c5253d48f7e4b001355612359be7f4ea4f02a08ef51604d2d",
+        "size": 20,
+        "version": 1
+      },
+      {
+        "deleted": false,
+        "event_seq": 43,
+        "path": "c2",
+        "sha256": "9bfdbde7174feb7befabdf1e33c2c47a005adec59849222722284ad3fb0a0e68",
+        "size": 20,
+        "version": 1
+      },
+      {
+        "deleted": false,
+        "event_seq": 41,
+        "path": "c3",
+        "sha256": "49048b6457c0452ee6be358e1d942d0bc9104e1fe62dd277699887112a474362",
+        "size": 20,
+        "version": 1
+      },
+      {
+        "deleted": false,
+        "event_seq": 45,
+        "path": "c4",
+        "sha256": "49f4413360c96070f4a23b17688b45701f584f6f4187e132a9bb40be892a5eef",
+        "size": 20,
+        "version": 1
+      },
+      {
+        "deleted": false,
+        "event_seq": 0,
+        "path": "p",
+        "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+        "size": 29,
+        "version": 7
+      },
+      {
+        "deleted": true,
+        "event_seq": 0,
+        "path": "q",
+        "sha256": null,
+        "size": 0,
+        "version": 2
+      }
+    ],
+    "files": [
+      {
+        "deleted": false,
+        "path": "c0",
+        "sha256": "e595bcac4673c5f130507ae88f23724af72d6ed1e519b2301638852598ca8ece",
+        "size": 20,
+        "version": 1
+      },
+      {
+        "deleted": false,
+        "path": "c1",
+        "sha256": "558f993aff9d216c5253d48f7e4b001355612359be7f4ea4f02a08ef51604d2d",
+        "size": 20,
+        "version": 1
+      },
+      {
+        "deleted": false,
+        "path": "c2",
+        "sha256": "9bfdbde7174feb7befabdf1e33c2c47a005adec59849222722284ad3fb0a0e68",
+        "size": 20,
+        "version": 1
+      },
+      {
+        "deleted": false,
+        "path": "c3",
+        "sha256": "49048b6457c0452ee6be358e1d942d0bc9104e1fe62dd277699887112a474362",
+        "size": 20,
+        "version": 1
+      },
+      {
+        "deleted": false,
+        "path": "c4",
+        "sha256": "49f4413360c96070f4a23b17688b45701f584f6f4187e132a9bb40be892a5eef",
+        "size": 20,
+        "version": 1
+      },
+      {
+        "deleted": false,
+        "path": "p",
+        "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+        "size": 29,
+        "version": 7
+      },
+      {
+        "deleted": true,
+        "path": "q",
+        "sha256": null,
+        "size": 0,
+        "version": 2
+      }
+    ],
+    "lease": [
+      {
+        "device_id": "device_A",
+        "expires_at": 1795350030,
+        "fencing_token": 17,
+        "lease_id": "lease-A-17",
+        "released_at": null,
+        "ttl_seconds": 30
+      }
+    ],
+    "objects": [
+      {
+        "purged_at": null,
+        "sha256": "49048b6457c0452ee6be358e1d942d0bc9104e1fe62dd277699887112a474362",
+        "size": 20,
+        "state": "ready"
+      },
+      {
+        "purged_at": null,
+        "sha256": "49f4413360c96070f4a23b17688b45701f584f6f4187e132a9bb40be892a5eef",
+        "size": 20,
+        "state": "ready"
+      },
+      {
+        "purged_at": null,
+        "sha256": "558f993aff9d216c5253d48f7e4b001355612359be7f4ea4f02a08ef51604d2d",
+        "size": 20,
+        "state": "ready"
+      },
+      {
+        "purged_at": null,
+        "sha256": "9bfdbde7174feb7befabdf1e33c2c47a005adec59849222722284ad3fb0a0e68",
+        "size": 20,
+        "state": "ready"
+      },
+      {
+        "purged_at": null,
+        "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+        "size": 29,
+        "state": "ready"
+      },
+      {
+        "purged_at": null,
+        "sha256": "e595bcac4673c5f130507ae88f23724af72d6ed1e519b2301638852598ca8ece",
+        "size": 20,
+        "state": "ready"
+      }
+    ],
+    "receipts": [
+      {
+        "branch": "main",
+        "committed_at": 1795350000,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_41",
+        "operation_id": "op-c-3",
+        "request_digest": "69d4c6ba073c45ec1c33edc90f06a1fa607cea0c66b968147501d7ff1865265b",
+        "result": {
+          "base_version": 0,
+          "deleted": false,
+          "new_version": 1,
+          "path": "c3",
+          "sha256": "49048b6457c0452ee6be358e1d942d0bc9104e1fe62dd277699887112a474362",
+          "size": 20
+        },
+        "seq": 41,
+        "status": "committed",
+        "stream": "files"
+      },
+      {
+        "branch": "main",
+        "committed_at": 1795350000,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_42",
+        "operation_id": "op-c-1",
+        "request_digest": "cccf15d7d51bff35c7b8d5f80dd9e487a897c3562e3e043bef08cae46ef43d8f",
+        "result": {
+          "base_version": 0,
+          "deleted": false,
+          "new_version": 1,
+          "path": "c1",
+          "sha256": "558f993aff9d216c5253d48f7e4b001355612359be7f4ea4f02a08ef51604d2d",
+          "size": 20
+        },
+        "seq": 42,
+        "status": "committed",
+        "stream": "files"
+      },
+      {
+        "branch": "main",
+        "committed_at": 1795350000,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_43",
+        "operation_id": "op-c-2",
+        "request_digest": "8e819089f515d5811e6f4ef26f3c5c2c98a517ce5a926fe5aec7bb7859dbd3e3",
+        "result": {
+          "base_version": 0,
+          "deleted": false,
+          "new_version": 1,
+          "path": "c2",
+          "sha256": "9bfdbde7174feb7befabdf1e33c2c47a005adec59849222722284ad3fb0a0e68",
+          "size": 20
+        },
+        "seq": 43,
+        "status": "committed",
+        "stream": "files"
+      },
+      {
+        "branch": "main",
+        "committed_at": 1795350000,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_44",
+        "operation_id": "op-c-0",
+        "request_digest": "24988519d2edac8bc7d761ccb29ce40db4054e18868cbef340e56fe15466dfb2",
+        "result": {
+          "base_version": 0,
+          "deleted": false,
+          "new_version": 1,
+          "path": "c0",
+          "sha256": "e595bcac4673c5f130507ae88f23724af72d6ed1e519b2301638852598ca8ece",
+          "size": 20
+        },
+        "seq": 44,
+        "status": "committed",
+        "stream": "files"
+      },
+      {
+        "branch": "main",
+        "committed_at": 1795350000,
+        "device_id": "device_A",
+        "event_id": "evt_workspace_W_files_45",
+        "operation_id": "op-c-4",
+        "request_digest": "857b54074dc8cfd445721cd31654dd203f4cc13dda901ce9f476c38c7ece0c23",
+        "result": {
+          "base_version": 0,
+          "deleted": false,
+          "new_version": 1,
+          "path": "c4",
+          "sha256": "49f4413360c96070f4a23b17688b45701f584f6f4187e132a9bb40be892a5eef",
+          "size": 20
+        },
+        "seq": 45,
+        "status": "committed",
+        "stream": "files"
+      }
+    ],
+    "snapshot_entries": [],
+    "snapshots": [],
+    "streams": [
+      {
+        "head_seq": 45,
+        "history_floor_seq": 0,
+        "stream": "files",
+        "workspace_id": "workspace_W"
+      }
+    ],
+    "workspace": [
+      {
+        "branch": "main",
+        "fencing_token": 17,
+        "quota_bytes": 1073741824,
+        "tenant_id": "tenant_default",
+        "used_bytes": 129,
+        "workspace_id": "workspace_W"
+      }
+    ]
+  }
+}

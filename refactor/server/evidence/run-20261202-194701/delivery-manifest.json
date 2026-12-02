@@ -1,0 +1,540 @@
+{
+  "work_order": "B0-P1",
+  "baseline_sha": "5aaec5b68a68429068cd164b5fd39561635470f9",
+  "baseline_note": "P1 inputs and continuation commit; shared inputs 3c41da01 and 0aeb322e are not in this copy history.",
+  "candidate_kind": "working tree; this launcher does not write .git, commit, push or merge",
+  "generated_at": "2026-12-02T11:49:13.232Z",
+  "file_count": 104,
+  "excludes": [
+    "refactor/server/evidence/delivery-manifest.json",
+    "refactor/server/evidence/delivery-manifest.txt"
+  ],
+  "external_working_tree_changes": [
+    {
+      "path": "refactor/docs/P0验收与P1输入.md",
+      "note": "Observed as an external edit during execution (P1 integration conventions); not written by this session and excluded from this candidate file list."
+    }
+  ],
+  "files": [
+    {
+      "path": "refactor/docs/工单/B0.md",
+      "sha256": "e6c2b41d9f913b5ea872760417c4f2eb01511cb8a3869f18ee31e103dbe416e8",
+      "size": 22720
+    },
+    {
+      "path": "refactor/server/README.md",
+      "sha256": "4c086567991db09bf8e35c0263b8a96883c23791a995029988773be9cbb530e3",
+      "size": 9811
+    },
+    {
+      "path": "refactor/server/cmd/lanxi-server/main.go",
+      "sha256": "599e6b04d2b8146af4c0b4592e159272870638468ad742d8033cc5389bed4dd7",
+      "size": 10789
+    },
+    {
+      "path": "refactor/server/evidence/README.md",
+      "sha256": "148fcfd1a86228cfdf2a5f3832d803078704130e485b1254cfd59207e43855da",
+      "size": 2315
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/auth-branch.json",
+      "sha256": "44082e161ca8fea0b1b132c2b817f7fcb3e38d95059e30fa2bf3e59074fcbe89",
+      "size": 2104
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/cli-smoke.txt",
+      "sha256": "3a918966021e0c3cc9f35359ff9d52c7ff0fde05b95d7a2806ccf75d40d0ae6d",
+      "size": 1736
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/concurrent-same-operation-id.json",
+      "sha256": "1915bfaa1f7b9a1bedc84feae9c163e18480acc51bb42022cab31bd39bcaad9a",
+      "size": 4784
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/concurrent-sequence.json",
+      "sha256": "d9946c08c44eb044f171bc763d1726ce5901aa1c80b2c0adc07291729fc069ab",
+      "size": 10420
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/cross-process-upload-cleanup.json",
+      "sha256": "1df96a8c225a3efc60d8a1c18fbffce92841913f24bf779cffdb82ed4995c785",
+      "size": 2768
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/environment.txt",
+      "sha256": "21b6cc751e36e34007cf6c84c52432207b07cce0e0cab210d1e718fb6bd0eceb",
+      "size": 428
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/failed-request-unbound.json",
+      "sha256": "f577c93188d411a85e52976faada06a47d4de96983b83088abad54cdb4f058ec",
+      "size": 4089
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/g1-crash-before-commit.json",
+      "sha256": "b8657a3a6d6a725baa899225493d6c06d8ebcd85a886400b4ee6f93dcb821189",
+      "size": 6824
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/g2-commit-replay-ack.json",
+      "sha256": "dc0cc28c3d0dc241d17f027865abb0b56f7f268b69d78a0d80a8e2ad35af6311",
+      "size": 4023
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/g2-crash-after-commit.json",
+      "sha256": "15bb0b695705aae080ffcdaaa762fb283587f4b8d3786a70cb9ae3817dd6164b",
+      "size": 6158
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/g3-operation-id-conflict.json",
+      "sha256": "c5f95f8f304655b9219886d05c745dad425210f8d58c7277782d5f082f0e644f",
+      "size": 4495
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/g4-changeover.json",
+      "sha256": "2d43c5083a95fdbcad12ff33076f7feac2fd54fbcd29cbdc02b6703fefbe1e21",
+      "size": 3557
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/g5-no-ack-before-apply.json",
+      "sha256": "791216887a5a4be13be339c32b8a9f7cd11328f4200f854e41b60093dfefb922",
+      "size": 3921
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/g6-history-expired-snapshot.json",
+      "sha256": "95a5fa8e2cb67ed625d7ea1fff1e1f9007dff72c21b077bd2378f115bd5e5944",
+      "size": 7338
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/go-test.txt",
+      "sha256": "d0ff3ac99e1f167ff3d6ae584b929d96b802d04558863c21b01a30c70a759a9d",
+      "size": 2882
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/go-version.txt",
+      "sha256": "5c33e99373909f97ee8207eeaa7084863fface7895554c8a307b66815b4cb865",
+      "size": 35
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/lease-renew-release.json",
+      "sha256": "4a609245d42c6228e2175a7612c12e587ebba5304b8add5eaec015fee6e7662c",
+      "size": 2033
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/manifest-pagination-expiry.json",
+      "sha256": "d523992cf173de5b94a1391e04c8b1372f2ebceb966c201ac5af1bef0501d5f2",
+      "size": 2778
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/object-missing-lease-required.json",
+      "sha256": "9ab0bf3110ab9bf2a67f3a2695e91f072d41779185afc366f5d6085ac04be71c",
+      "size": 4066
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/object-upload-download.json",
+      "sha256": "f574d64591d69605732792bb0a717ccecbc6435e10c00175f4ed6bc0b7a4526c",
+      "size": 2218
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/postgres-version.txt",
+      "sha256": "8c60484630e9d7a85366a657ba68031a1666ffba00efdd8888a0a9d29cecbe39",
+      "size": 73
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/rename-paths.json",
+      "sha256": "3b0a4bd099aa57f62ff0bf3022e64160364f1f6fb3e759da9e7d28ef3cfe1b18",
+      "size": 7115
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/replay-without-lease.json",
+      "sha256": "1964368128205656023d435d17946be94e4eedb55052db714806ab2dba2e2604",
+      "size": 4004
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/s1-tombstone-recreate-delete.json",
+      "sha256": "88e37dea74e67681505ea1f0a5bdf1a7c6017b487f5261824072727a3da25ad2",
+      "size": 4596
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/s2-same-device-reacquire-restart.json",
+      "sha256": "54061753cd18246acfdc61e8e98f661592a42c3539b3e325ea8fa9d4f8340322",
+      "size": 6875
+    },
+    {
+      "path": "refactor/server/evidence/run-20261202-194701/storage-exhausted.json",
+      "sha256": "f60e8f6ce60feec138530fa4a24a8e7ff4db5eac186bb61e03fb03c27e3f8104",
+      "size": 3722
+    },
+    {
+      "path": "refactor/server/go.mod",
+      "sha256": "42a03e99c3012f6ac9a0c3bde18e3fd24dcbbc85b9705a643fc57567bb880933",
+      "size": 64
+    },
+    {
+      "path": "refactor/server/go.sum",
+      "sha256": "c53dd01640f9a6190b5f09402f13d0ec5f199b2a6a3f673bb885ed308593e955",
+      "size": 155
+    },
+    {
+      "path": "refactor/server/internal/api/api.go",
+      "sha256": "e3461ff0b8fa1f7773d450c44123e8d9a756e4d09429d6a5c30fb08c2785cdb4",
+      "size": 6866
+    },
+    {
+      "path": "refactor/server/internal/api/handlers.go",
+      "sha256": "015fc96ac0b02ce5b7751f4f7d5d482f3283a6395be5dd77ab7e63aada041a8a",
+      "size": 8072
+    },
+    {
+      "path": "refactor/server/internal/integration/fault_test.go",
+      "sha256": "f6c0806c6349cbbc59a55fb1cb9cf67b727255e2d09b349849b7b518f6bd91f2",
+      "size": 19524
+    },
+    {
+      "path": "refactor/server/internal/integration/main_test.go",
+      "sha256": "3c006fbc4a735fd7be87794580ed1fe01da7cf4e27d7891d90db3b5c60d15f8d",
+      "size": 13471
+    },
+    {
+      "path": "refactor/server/internal/integration/scenarios_test.go",
+      "sha256": "25b0f006b6ed445cf710783b6152145d82e167acd6f70be3b9495ab1a46b947a",
+      "size": 34688
+    },
+    {
+      "path": "refactor/server/internal/objectstore/objectstore.go",
+      "sha256": "3c9c361a529688e96ca16d67895c7796e03a4fda21c4af016d921ed519886301",
+      "size": 6997
+    },
+    {
+      "path": "refactor/server/internal/protocol/canonical.go",
+      "sha256": "2c59872ac89f61277c97a5b51161c7fac5d0ecca1b5294057753c3b87b98dd06",
+      "size": 2921
+    },
+    {
+      "path": "refactor/server/internal/protocol/canonical_test.go",
+      "sha256": "74189d5943ff134cc8654d96667a41741af666e8b960b5914f3af12c86e1366a",
+      "size": 4932
+    },
+    {
+      "path": "refactor/server/internal/protocol/protocol.go",
+      "sha256": "6376e8c526e9b06d27ad0b505fa42dd6d8acf1cb202044a6dbdb6b5cfd11a77f",
+      "size": 6781
+    },
+    {
+      "path": "refactor/server/internal/protocol/validate.go",
+      "sha256": "a453e7658440537884a216e4a7425660b983fe8e96d750dcef1cd0c1c1f3dbf3",
+      "size": 4849
+    },
+    {
+      "path": "refactor/server/internal/store/auth.go",
+      "sha256": "347f3e7867d44f775966724fcbf7633702798f7bef50ab7d14acf084e26d4f2f",
+      "size": 7019
+    },
+    {
+      "path": "refactor/server/internal/store/cleanup.go",
+      "sha256": "e8f0cb9cb3d96188104c335ee5a6ec45aa20c96025d39154cc7a2ea703cd12c4",
+      "size": 8895
+    },
+    {
+      "path": "refactor/server/internal/store/errors.go",
+      "sha256": "89d9e03b0971c7e80e67271d9542a3827e5dd76945bb3882465f5a31a6cc56c3",
+      "size": 1075
+    },
+    {
+      "path": "refactor/server/internal/store/events.go",
+      "sha256": "d91c94c073ec12ed33cc012440aeb57c727da318af7ea2b8d3cbd4dac2916b4d",
+      "size": 8405
+    },
+    {
+      "path": "refactor/server/internal/store/files.go",
+      "sha256": "e69f9b7e6a948f40c31eb143dba4820fb71cc901367bfcc5c02c8f9fea5646bd",
+      "size": 16376
+    },
+    {
+      "path": "refactor/server/internal/store/leases.go",
+      "sha256": "fb81b37cf581f548090f4265164fa550bc8801ea5306504cd4cd3282b2ffc0b1",
+      "size": 10759
+    },
+    {
+      "path": "refactor/server/internal/store/manifest.go",
+      "sha256": "43b7c0d0a4a009774b99eb6fad193279d35e6e3f34cf6111e6b29e1b193e8d7c",
+      "size": 12390
+    },
+    {
+      "path": "refactor/server/internal/store/objects.go",
+      "sha256": "a7bb3e27cbc89113e4578774339282b46925b9278736b55d493fcfad72016954",
+      "size": 8527
+    },
+    {
+      "path": "refactor/server/internal/store/state.go",
+      "sha256": "d097f6ff2f752749eaf6147dcd3d939dbc28b143303c73e41ce2605ba89c788a",
+      "size": 4337
+    },
+    {
+      "path": "refactor/server/internal/store/store.go",
+      "sha256": "7b7e27dfd1be36bd2318f27accb8c7d7084025a0ca183efe1e7365747052392e",
+      "size": 5297
+    },
+    {
+      "path": "refactor/server/internal/testdb/testdb.go",
+      "sha256": "1986335cfb3702718bff016936ebb37ef39ba3ac8d0821a193e660c730d9a4cc",
+      "size": 9034
+    },
+    {
+      "path": "refactor/server/migrations.go",
+      "sha256": "41d053ac7fd0e4b6bb51c80a7a240d5078620ae06d42b2f0f9fdbf1ca6697ef9",
+      "size": 252
+    },
+    {
+      "path": "refactor/server/migrations/0001_init.sql",
+      "sha256": "6bcecaeded403759512893d3c9492ab8387a6878facc7d5e916f547ebb487b5b",
+      "size": 6676
+    },
+    {
+      "path": "refactor/server/scripts/run-postgres-tests.ps1",
+      "sha256": "6ac103a644dfdb5d8da37466281c1a0ee1ed8ae9c9828e587bebe133f06f972e",
+      "size": 2579
+    },
+    {
+      "path": "refactor/server/scripts/start-local.ps1",
+      "sha256": "85aa0679450acc492987234eaf196c578f0ce60eb77a5b21fdf0bfa97ab272db",
+      "size": 1489
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/.gitattributes",
+      "sha256": "1d5d71dcc6ccd28ab46a335349ecc74742ca4b81f4fcad212f8d134f70f1f13e",
+      "size": 17
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/.gitignore",
+      "sha256": "0a946eefbff4c4fd0ade42dfcdc7ad20b70cfd8b502d725fd4d0d7dfecafa839",
+      "size": 33
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/CHANGELOG.md",
+      "sha256": "1106d63186561d016e91c475f8e67632e614bdc7d4938beee06ea444091fd10d",
+      "size": 9331
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/LICENSE",
+      "sha256": "97124ae88383d1220994d57118d689e73a36401eb832c1ce7b15723984e716b7",
+      "size": 1124
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/README.md",
+      "sha256": "712d59839587652305a9b53cd39fc81d1618b8fd4bac008976f1e8c2919af614",
+      "size": 9844
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/array.go",
+      "sha256": "b3402e84d73ccc3cbea660b1cbf83f4625b96d626bc796dd822c839f8b75317f",
+      "size": 20671
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/as.go",
+      "sha256": "85a821a671a6fb501976beda625f87a5d03fc16dfab74e0988093f6de5a7fcc8",
+      "size": 632
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/as_go126.go",
+      "sha256": "651415c329e8c96f97a2c01069e99c34d3c41503b863876bf405e7775421298e",
+      "size": 571
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/buf.go",
+      "sha256": "34710c6add1590da9adb34b36a482f99593b932c05e543f2415d7165af7093c6",
+      "size": 1946
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/compose.yaml",
+      "sha256": "012e9f65293de853a8ccd74e5e10e00064c30b158e9ca3fefb68091d25fc77c7",
+      "size": 3413
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/conn.go",
+      "sha256": "a3e4ec680bb02d527a04a2776ca2ed33ee550fbce44f9e6755fa41b214b25eb2",
+      "size": 48065
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/conn_go18.go",
+      "sha256": "3750092c7b9de29ebec9381de438346d4d52df59d137dd004940e141745dcd8e",
+      "size": 5475
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/connector.go",
+      "sha256": "a9a03e1168c72b8b5c63c2294828161d6b720e585eccaa61c6905562e58adcb4",
+      "size": 37770
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/copy.go",
+      "sha256": "f3b3d3df2b6cf359ba57a0e25ff722741ff593210becdb1d1aab245ac10d220a",
+      "size": 7531
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/deprecated.go",
+      "sha256": "3147ba14df7b872ecfada44fdda65aea4057a949bee4be3a952ec8d686064e65",
+      "size": 3030
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/doc.go",
+      "sha256": "01b0379937f85d24f58485b6a272750e4d556511283cb5b7c82a5c7c2c26a3f7",
+      "size": 4949
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/encode.go",
+      "sha256": "85a4192900897dd09198e95486fba16073f2688f2c8da5731dd51d0874f7415a",
+      "size": 10728
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/error.go",
+      "sha256": "eb75b31ce2fc9b231c29fab4763933e1a1b54cc3a25c90ed4b83fd842cbd0c01",
+      "size": 8419
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/internal/pgpass/pgpass.go",
+      "sha256": "48e92289824f05c1a8a0ff7136fc8361a5098bb95950840123e5cd9cba0d013f",
+      "size": 1338
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/internal/pgservice/pgservice.go",
+      "sha256": "5a1527d8117071b2d23a0d1cacc51fd457907b84e39d51d11ed3bbfbc64f3f3f",
+      "size": 1590
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/internal/pqsql/copy.go",
+      "sha256": "a49a06ba7fc646aff98026b62faf231a12e907d94523f8cff7fbfee3ca208f18",
+      "size": 858
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/internal/pqtime/loc.go",
+      "sha256": "9390e72559ab649021f5e4025e5cb9b586215716e320d74eeacd3781fdae27b5",
+      "size": 1045
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/internal/pqtime/pqtime.go",
+      "sha256": "bb8f2bcd3faad10282911422be59ef17a0b5fc7c078618b1dd5768e5cc8215ef",
+      "size": 4828
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/internal/pqutil/path.go",
+      "sha256": "5c72ba03ed0787957ebff74e329041d6110f76074e05a1c6e77d5dfa6eb563b1",
+      "size": 2331
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/internal/pqutil/perm.go",
+      "sha256": "b1b628109c14e318e4b9eda29776e9253be6d530e767a68f47ee83bfe47e2a4f",
+      "size": 2121
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/internal/pqutil/perm_unsupported.go",
+      "sha256": "5661753c0ef5d7ea6f320ba6af77f501271783df3250aa8c3cd576827a799981",
+      "size": 236
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/internal/pqutil/pqutil.go",
+      "sha256": "2557943ca79df4d4c2d9f8b90dcc460d6c074ad000f8fd716558854c51ebd049",
+      "size": 673
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/internal/pqutil/user_other.go",
+      "sha256": "3a5b2d9726c757f6ba41722c66f6a0ab58856e5b5d5014809aff577677f7b042",
+      "size": 202
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/internal/pqutil/user_posix.go",
+      "sha256": "bf3f607ee2d208a78dfcaad4bbb691a1fbf46b76d97625fa93becbaf8de1abd0",
+      "size": 375
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/internal/pqutil/user_windows.go",
+      "sha256": "2c2f840ade759f267cf286b7350f41b743f37e6e5641c3e6524e9a3ff3536425",
+      "size": 799
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/internal/proto/proto.go",
+      "sha256": "330b4c59ac6533f5cf2d0bcd60519f7e126b9d26ec0e5464f9de79f6fb05c371",
+      "size": 6216
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/internal/proto/sz_32.go",
+      "sha256": "69ff9971630dbc352b3c703e5f35379306332bd9c2f36b1a0d736dbf06211c24",
+      "size": 101
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/internal/proto/sz_64.go",
+      "sha256": "488a68a6d7ca841546ecd396130f83b1ae6a784157e858d7d732305d93743493",
+      "size": 108
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/krb.go",
+      "sha256": "0d28c4259f09866b818dd35226344f489b1f7b044d0fb2add7171beb1f99deb0",
+      "size": 815
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/notice.go",
+      "sha256": "7365d64fb8b4f0acae94463317cb42cc63b99978be9b571df9b741e943c0cb66",
+      "size": 2528
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/notify.go",
+      "sha256": "32b496a30624f6030035b79344a16fd1daa12a5c9c3e50659edec6d9afe8ca9c",
+      "size": 25722
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/oid/doc.go",
+      "sha256": "5f1ec3fb9c55852e5666a5ccaab613811e58ae2a1d4d95bc041dde49917d763d",
+      "size": 165
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/oid/types.go",
+      "sha256": "e43ef1bd6e6651d7950d1bc7d3e92b6ee7fcbd2f8ffb89fe7dea1e4abb79edad",
+      "size": 10622
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/pqerror/codes.go",
+      "sha256": "c5b37a703eb1c0eb995310d8d15472cba9984a1608bfc82c99c42c1dcce46350",
+      "size": 32659
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/pqerror/pqerror.go",
+      "sha256": "6db670f193b4d464c5c4e1b48003aed5c869eeb04aeec130c2373797adebebee",
+      "size": 1044
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/quote.go",
+      "sha256": "085947e2b932bce95272d1cdd89757ace6f71b1a1b2079ef83b17393e3844d15",
+      "size": 2749
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/rows.go",
+      "sha256": "e49834643e634038b56d448e2110f0a4111537e14e4a6b49431e0316b043685a",
+      "size": 5606
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/scram/scram.go",
+      "sha256": "14f5ff49a0e69614221b3b1492a55798be9f195a3254e7ddeeb22709ff680fb3",
+      "size": 7659
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/ssl.go",
+      "sha256": "89f40409ddc5f4a5d05e7a182658669fe948bda29077eb32f4b92bff738e94da",
+      "size": 8973
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/staticcheck.conf",
+      "sha256": "af18664d2cc48a01a5e9af4ca948e962fadbf29828fdc3aa67ac0a39db51f96d",
+      "size": 144
+    },
+    {
+      "path": "refactor/server/vendor/github.com/lib/pq/stmt.go",
+      "sha256": "7aaf3ba6508b10317ee5d6df3d7128f8c502c35fbcbb26fa667ba75bc12a90a2",
+      "size": 2882
+    },
+    {
+      "path": "refactor/server/vendor/modules.txt",
+      "sha256": "b126256241633b0232596859d77b525fe0862fa5a67e411ae5656b08940667e8",
+      "size": 344
+    }
+  ]
+}

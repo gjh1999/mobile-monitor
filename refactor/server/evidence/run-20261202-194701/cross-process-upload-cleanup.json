@@ -1,0 +1,101 @@
+{
+  "advisory_locks": 0,
+  "cleanup_finished": "2026-12-02T19:47:17.3838883+08:00",
+  "cleanup_output": "{\n  \"expired_snapshots\": 0,\n  \"deleted_events\": 0,\n  \"deleted_versions\": 0,\n  \"purged_objects\": [],\n  \"purged_bytes\": 0,\n  \"removed_orphan_files\": 0,\n  \"removed_temp_files\": 0\n}\n",
+  "cleanup_started": "2026-12-02T19:47:16.602858+08:00",
+  "marker": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\.runtime\\B0\\TestCrossProcessUploadCleanupOverlap1202447617\\003\\upload-hold.marker",
+  "object_bytes": 39,
+  "object_sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+  "released_at": "2026-12-02T19:47:17.3599683+08:00",
+  "server_address": "http://127.0.0.1:10068",
+  "state": {
+    "cursors": [
+      {
+        "device_id": "device_B",
+        "last_ack_seq": 40,
+        "stream": "files"
+      }
+    ],
+    "events": [],
+    "file_versions": [
+      {
+        "deleted": false,
+        "event_seq": 0,
+        "path": "p",
+        "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+        "size": 29,
+        "version": 7
+      },
+      {
+        "deleted": true,
+        "event_seq": 0,
+        "path": "q",
+        "sha256": null,
+        "size": 0,
+        "version": 2
+      }
+    ],
+    "files": [
+      {
+        "deleted": false,
+        "path": "p",
+        "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+        "size": 29,
+        "version": 7
+      },
+      {
+        "deleted": true,
+        "path": "q",
+        "sha256": null,
+        "size": 0,
+        "version": 2
+      }
+    ],
+    "lease": [
+      {
+        "device_id": "device_A",
+        "expires_at": 1796212636,
+        "fencing_token": 17,
+        "lease_id": "lease-A-17",
+        "released_at": null,
+        "ttl_seconds": 30
+      }
+    ],
+    "objects": [
+      {
+        "purged_at": null,
+        "sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+        "size": 39,
+        "state": "ready"
+      },
+      {
+        "purged_at": null,
+        "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+        "size": 29,
+        "state": "ready"
+      }
+    ],
+    "receipts": [],
+    "snapshot_entries": [],
+    "snapshots": [],
+    "streams": [
+      {
+        "head_seq": 40,
+        "history_floor_seq": 0,
+        "stream": "files",
+        "workspace_id": "workspace_W"
+      }
+    ],
+    "workspace": [
+      {
+        "branch": "main",
+        "fencing_token": 17,
+        "quota_bytes": 1073741824,
+        "tenant_id": "tenant_default",
+        "used_bytes": 68,
+        "workspace_id": "workspace_W"
+      }
+    ]
+  },
+  "upload_finished": "2026-12-02T19:47:17.3758601+08:00"
+}
