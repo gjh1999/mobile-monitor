@@ -1,0 +1,62 @@
+"""Durable source-side receipts for project handoff approvals."""
+
+from contextlib import closing
+import json
+import sqlite3
+
+
+def apply_decision(path, approvals, rpc, token, decision, *, verify_authority):
+    """Execute a recorded decision at most once through the original connection."""
+    decision_id = decision["decision_id"]
+    choice = decision["decision"]
+    if not decision_id or choice not in {"accept_once", "deny"}:
+        raise ValueError("invalid handoff approval decision")
+    payload = json.dumps({key: decision[key] for key in (
+        "decision_id", "request_id", "source_device_id", "thread_id",
+        "fencing_token", "decision",
+    )}, sort_keys=True, separators=(",", ":"))
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("""CREATE TABLE IF NOT EXISTS handoff_approval_receipts (
+            decision_id TEXT PRIMARY KEY, payload TEXT NOT NULL, state TEXT NOT NULL)""")
+        previous = db.execute(
+            "SELECT payload, state FROM handoff_approval_receipts WHERE decision_id=?", (decision_id,)
+        ).fetchone()
+        if previous:
+            return _replay(previous, payload)
+        verify_authority(decision)
+        with approvals.lock:
+            item = approvals.items.get(token)
+            if (not item or item["rpc"] is not rpc or
+                    item["request"]["id"] != decision["request_id"] or
+                    item["request"].get("params", {}).get("threadId") != decision["thread_id"]):
+                return "rejected"
+            if item["expires"] <= approvals.clock():
+                return "rejected"
+        with db:
+            claim = db.execute(
+                "INSERT OR IGNORE INTO handoff_approval_receipts VALUES (?, ?, 'unknown')",
+                (decision_id, payload),
+            )
+        if not claim.rowcount:
+            previous = db.execute(
+                "SELECT payload, state FROM handoff_approval_receipts WHERE decision_id=?", (decision_id,)
+            ).fetchone()
+            return _replay(previous, payload)
+
+        outcome = approvals.decide_pending(token, allow=choice == "accept_once", client="codex")
+        if outcome == ("allowed" if choice == "accept_once" else "denied"):
+            state = "executed"
+        elif outcome in {"not_found", "expired", "control_lost"}:
+            state = "rejected"
+        else:
+            state = "unknown"
+        with db:
+            db.execute("UPDATE handoff_approval_receipts SET state=? WHERE decision_id=?",
+                       (state, decision_id))
+        return state
+
+
+def _replay(previous, payload):
+    if previous[0] != payload:
+        raise ValueError("handoff approval decision conflicts with its original payload")
+    return previous[1]
