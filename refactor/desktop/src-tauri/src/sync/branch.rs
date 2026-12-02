@@ -96,6 +96,43 @@ pub fn inspect(project: &Path, expected_branch: &str) -> BranchState {
     BranchState::Ok { branch: actual }
 }
 
+/// 读取当前 HEAD 指向的提交 SHA（供 P3 交接记录登记 `base_commit`）。
+///
+/// 只读 `.git/HEAD`、松散引用和 `packed-refs`；不调用外部 git 命令。
+/// 非 Git、未出生分支或无法解析时返回 `None`。
+pub fn head_commit(project: &Path) -> Option<String> {
+    let git_dir = resolve_git_dir(project)?;
+    let head = std::fs::read_to_string(git_dir.join("HEAD")).ok()?;
+    let head = head.trim();
+    if let Some(reference) = head.strip_prefix("ref:") {
+        let reference = reference.trim();
+        if let Ok(text) = std::fs::read_to_string(git_dir.join(reference)) {
+            let sha = text.trim();
+            if !sha.is_empty() {
+                return Some(sha.to_string());
+            }
+        }
+        let packed = std::fs::read_to_string(git_dir.join("packed-refs")).ok()?;
+        for line in packed.lines() {
+            let line = line.trim();
+            if line.starts_with('#') || line.starts_with('^') {
+                continue;
+            }
+            if let Some((sha, name)) = line.split_once(' ') {
+                if name.trim() == reference {
+                    return Some(sha.to_string());
+                }
+            }
+        }
+        return None;
+    }
+    if head.is_empty() {
+        None
+    } else {
+        Some(head.to_string())
+    }
+}
+
 fn resolve_git_dir(project: &Path) -> Option<PathBuf> {
     let dot_git = project.join(".git");
     let metadata = std::fs::metadata(&dot_git).ok()?;

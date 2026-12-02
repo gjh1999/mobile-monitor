@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.75"
 publish = false
-description = "澜汐 P1 文件与 P2 会话同步核心（隔离候选，零第三方依赖）"
+description = "澜汐 P1 文件、P2 会话与 P3 交接/回滚同步核心（隔离候选，零第三方依赖）"
 license = "UNLICENSED"
 
 [lib]

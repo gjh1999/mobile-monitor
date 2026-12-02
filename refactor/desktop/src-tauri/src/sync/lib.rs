@@ -12,9 +12,12 @@ pub mod native_conversation;
 pub mod engine;
 pub mod error;
 pub mod fixture_server;
+pub mod handoff;
+pub mod handoff_store;
 pub mod http;
 pub mod json;
 pub mod protocol;
+pub mod rollback;
 pub mod scan;
 pub mod schedule;
 pub mod sha256;
@@ -29,3 +32,10 @@ pub use conversation::{
 pub use engine::{Config, Faults, StatusReport, SyncEngine, SyncReport};
 pub use error::{Result, SyncError};
 pub use fixture_server::{FixtureOptions, FixtureServer};
+pub use handoff::{
+    CheckpointOptions, CheckpointReport, HandoffEngine, HandoffReceipt, Inventory,
+    RecoveryReport, VerifyReport,
+};
+pub use handoff_store::{ApprovalReceiptRecord, HandoffRecord};
+pub use rollback::{RollbackApplyReport, RollbackExportOptions, RollbackExportReport,
+    RollbackVerifyReport};

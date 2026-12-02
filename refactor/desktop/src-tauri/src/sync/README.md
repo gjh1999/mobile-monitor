@@ -1,18 +1,22 @@
-# A1/A2 · Rust 本机文件与会话同步核心（P1/P2 隔离候选）
+# A1/A2/A3 · Rust 本机文件、会话与交接同步核心（P1/P2/P3 隔离候选）
 
-本包位于 `refactor/desktop/src-tauri/src/sync/`，实现澜汐 P1 文件同步与 P2
-会话同步的本机核心：
+本包位于 `refactor/desktop/src-tauri/src/sync/`，实现澜汐 P1 文件同步、P2
+会话同步与 P3 本机交接/回滚的核心：
 
 - **P1**：本地扫描、分支核对、SQLite 待传队列与应用记录、连续游标、断线重试、
   冲突双方留存、协议快照对账，以及供桌面黑盒驱动的命令。
 - **P2**：会话 SQLite 发件箱、来源适配器状态机、会话事件连续游标投影、墓碑
   应用与删除 ACK、摘要校验与删除请求，以及可查询状态。
+- **P3**：源端任务/线程/IDE 占用清单、稳定检查点复核、固定快照的目标文件
+  恢复、回滚导出，以及交接状态机的本机客户端与断线重试。
 
 P1 协议输入为 B0 冻结草案 `refactor/docs/protocol-draft/`（`lanxi.v0-draft.1`）；
-P2 输入为 `fdb58bd2` 的 [P2 会话同步协议](../../../../docs/P2会话同步协议.md)。
+P2 输入为 `fdb58bd2` 的 [P2 会话同步协议](../../../../docs/P2会话同步协议.md)；
+P3 输入为 `73bf8f0d` 的 [P3 项目交接协议](../../../../docs/P3项目交接协议.md)。
 本包不修改协议、公共接口或 `src-tauri` 其他目录。真实 Codex 原生适配器、
-真实线程验收与最终合入由项目负责人负责；本包提供 `ConversationAdapter` 边界
-和黑盒命令，自测使用可编排的假适配器与样例服务。
+真实线程验收、来源端审批执行与最终合入由项目负责人负责；本包提供
+`ConversationAdapter`、`threads_verified`/目标清单等证据边界和黑盒命令，
+自测使用可编排的假适配器与样例服务。
 
 ## 构建与自测
 
@@ -25,8 +29,8 @@ cargo test
 - Windows 通过系统 `winsqlite3.dll` 访问 SQLite（找不到时依次尝试
   `sqlite3.dll`、`LANXI_SQLITE3_DLL`）。Unix 通过 `dlopen` 加载 `libsqlite3`。
 - 测试夹具与二进制都在 `target/` 下生成，已被 `.gitignore` 排除。
-- 预期：54 项测试全部通过（23 项单元测试 + 12 项 P2 会话测试 +
-  19 项 P1 端到端/黑盒测试）。
+- 预期：65 项测试全部通过（27 项单元测试 + 12 项 P2 会话测试 +
+  19 项 P1 端到端/黑盒测试 + 7 项 P3 交接/回滚测试）。
 
 ## 桌面黑盒命令
 
@@ -94,6 +98,56 @@ lanxi-sync conversation delete --project-dir <项目目录> --thread-id t1 \
 引擎时会把 `dispatching` 恢复为 `unknown`。CLI 使用无原生副作用的
 `NoopAdapter`/模拟适配器；真实 Codex 适配器接入 `ConversationAdapter` trait。
 
+### 交接与回滚命令（P3）
+
+```powershell
+# 只读扫描清单：输出规范化 JSON、inventory_sha256 与派生阻塞项
+lanxi-sync handoff scan --project-dir <项目目录> --inventory <清单.json> --json
+
+# 源端：开始交接、登记占用清单、提交稳定检查点、交还写权
+lanxi-sync handoff begin --project-dir <项目目录> --handoff-id h1 \
+  --target-device-id device_B [--base-commit <提交>] --json
+lanxi-sync handoff inventory --project-dir <项目目录> --handoff-id h1 \
+  --inventory <清单.json> --json
+lanxi-sync handoff checkpoint --project-dir <项目目录> --handoff-id h1 \
+  [--no-sync] [--refresh] --json
+lanxi-sync handoff release --project-dir <项目目录> --handoff-id h1 --json
+
+# 目标端：取回记录、取得写权、核验、恢复到空目录并按文件哈希核验
+lanxi-sync handoff pull --project-dir <目标目录> --handoff-id h1 --json
+lanxi-sync handoff acquire --project-dir <目标目录> --handoff-id h1 --json
+lanxi-sync handoff recover --project-dir <目标目录> --handoff-id h1 \
+  --target-dir <空目录> --json
+lanxi-sync handoff reconcile --project-dir <目标目录> --handoff-id h1 --json
+lanxi-sync handoff verify --project-dir <目标目录> --handoff-id h1 \
+  --target-dir <已恢复目录> [--target-inventory <目标清单.json> | --threads-verified] --json
+
+# 查询本机交接记录与逐步操作
+lanxi-sync handoff status --project-dir <项目目录> [--handoff-id h1] --json
+
+# 来源端审批执行回执（原生执行由负责人接入）
+lanxi-sync handoff approval --project-dir <项目目录> --file <回执.json> --json
+
+# 回滚导出、自校验与恢复到空目录
+lanxi-sync rollback export --project-dir <项目目录> --output <导出目录> \
+  [--handoff-id h1 | --baseline-manifest <基线清单.json>] --json
+lanxi-sync rollback verify --project-dir <项目目录> --bundle <导出目录> --json
+lanxi-sync rollback apply --project-dir <项目目录> --bundle <导出目录> \
+  --target-dir <空目录> --json
+```
+
+- `handoff checkpoint` 默认先执行一次 `sync`（排空待传并拉取事件）；存在待传、
+  待核对、未解决冲突、工作树未提交修改或分支不满足时保持等待，退出码 `2`。
+  服务端提交失败或传输失败时保留已落盘快照与操作 ID，退出码 `3`，下一次用
+  同一 `handoff_id` 重试。
+- `handoff verify` 只有恢复目录逐文件匹配固定快照、且线程检查通过（目标清单
+  或负责人确认的 `--threads-verified`）才发送 `verify`；否则退出码 `2`，服务端
+  保持 `RECONCILING`。
+- `rollback export` 只读本地状态，不访问服务端。导出包 `manifest.json` 内的
+  `confirmation` 取值 `confirmed|pending|unknown|local_uncommitted|blocked`，
+  并与 `pending_operation_id/pending_status` 交叉可查。
+- 目标目录必须为空；`recover`/`apply` 在写入前检查，写入后逐文件复算哈希。
+
 样例服务新增 P2 端点：`POST /api/v1/conversations/events`、
 `GET /api/v1/conversations`、`GET /api/v1/conversations/{id}/events`、
 `POST /api/v1/conversations/{id}/deletions`、删除 ACK 与进度查询。
@@ -143,15 +197,19 @@ sync/
   protocol.rs           协议对象与规范化请求摘要
   conversation.rs       P2 会话发件箱、投影、墓碑与删除请求
   conversation_store.rs P2 会话 SQLite 表访问
+  handoff.rs            P3 清单、阻塞项、稳定检查点、目标恢复与交接客户端
+  handoff_store.rs      P3 交接记录、逐步操作与审批回执表访问
+  rollback.rs           P3 回滚导出、自校验与空目录恢复
   http.rs               自测用的最小 HTTP/1.1 客户端
   sha256.rs             纯 Rust SHA-256
   json.rs               最小 JSON（整数、字符串、对象、数组）
-  fixture_server.rs     协议样例服务（P1 文件 + P2 会话）
+  fixture_server.rs     协议样例服务（P1 文件 + P2 会话 + P3 交接）
   bin/lanxi-sync.rs     桌面黑盒命令
   bin/lanxi-fixture-server.rs
   tests/end_to_end.rs   P1 端到端与 CLI 黑盒测试
   tests/conversations.rs P2 会话端到端与 CLI 黑盒测试
-  evidence/             本次交付证据（P2 在 evidence/p2/）
+  tests/handoff.rs      P3 交接/回滚端到端与 CLI 黑盒测试
+  evidence/             本次交付证据（P2 在 evidence/p2/，P3 在 evidence/p3/）
 ```
 
 项目内状态目录 `<项目>/.lanxi-sync/`（扫描时排除）：
@@ -224,6 +282,39 @@ config.json     工作区、设备、服务地址、分支与令牌
    `summary_sha256`），确认来源发件箱空闲且适配器报告原生删除条件满足，最后
    才提交删除。同一删除 ID 重试返回原回执，参数不同返回冲突。
 
+### P3 交接与回滚行为
+
+1. **清单与阻塞项**：`inventory` 的任务行按 `task_id`、线程行按
+   `thread_id`、IDE 行按 `occupancy_id` 排序，线程内审批 ID 与阻塞项也排序，
+   再以 UTF-8 规范化 JSON 计算 `inventory_sha256`。任务状态不是
+   `idle/completed/closed/done/released` 时登记 `active_task`；线程仍有
+   `pending_approval_ids` 时按冻结协议唯一的审批阻塞类型
+   `approval_unknown` 登记；IDE 行状态不是 `closed/released` 时登记
+   `ide_occupied`。冻结后新增任务/线程/IDE 或线程控制设备变化登记
+   `new_writer`，因此清单变化不会被静默忽略。
+2. **稳定检查点**：`checkpoint` 先重新读取同一清单来源并重算哈希；变化时
+   自动用新内容再次 `inventory`（新内容得到新的 `operation_id`），保持等待。
+   无阻塞项时先执行一次 `sync`，然后要求：无待传/待核对任务、无未解决冲突、
+   分支满足、扫描文件与已提交基线一致、服务端固定快照与本机文件逐项一致。
+   任何一项不满足都不提交，并列出原因。
+3. **固定快照与断线重试**：`snapshot_id/file_cursor/manifest_sha256` 与
+   `operation_id` 在发送 `commit_snapshot` 前落盘；响应丢失后用同一快照和同一
+   操作 ID 重试。服务端返回 `replayed=true` 时直接采用原回执。已确认的同一
+   动作再次执行会使用带序号的 `operation_id`，避免把旧回执误当成当前状态。
+4. **租约**：`begin` 前确保源端持有写租约并持久化；检查点内的 `sync` 复用
+   该租约而不释放；`release` 成功后清除本机租约。目标端 `acquire` 使用服务端
+   新代次，`verify` 通过前 `execution_allowed=false`。
+5. **目标恢复**：只读取交接记录的固定快照，按条目校验对象哈希与长度，写入
+   空目录后重新扫描并比对完整文件集合、哈希和长度；目标目录非空、快照哈希
+   不符、对象缺失或线程检查未通过时拒绝推进。
+6. **回滚导出**：导出 `manifest.json`、文件内容（含待传 outbox 固定字节）、
+   线程投影、发件箱、摘要、墓碑、删除请求与审批回执。文件条目的
+   `confirmation` 区分 `confirmed`（与最近已提交基线一致）、`pending`（尚未
+   提交）、`unknown`（已发出但回执丢失）、`local_uncommitted`（本机修改尚未
+   入队）与冲突/阻塞状态；`change` 相对所选基线（交接快照、外部基线清单或
+   本机已提交基线）标记新增、修改、删除。`rollback apply` 先自校验，再要求
+   空目录并逐文件复核。
+
 ## 测试覆盖
 
 | 用例 | 验证点 |
@@ -265,6 +356,18 @@ config.json     工作区、设备、服务地址、分支与令牌
 | `blackbox_cli_conversation_flow_writes_evidence` | `lanxi-sync conversation ... --json` 黑盒驱动并写出证据 |
 | `sync_error_response_codes_are_stable` | 样例服务与客户端的会话错误码一致 |
 
+### P3 交接/回滚测试
+
+| 用例 | 验证点 |
+|---|---|
+| `two_tasks_and_one_ide_block_until_all_released_then_target_recovers` | 两任务 + 一个 IDE 逐项阻塞；结束线程二后仍因 IDE 等待；全部释放后提交快照、交还、目标取得、空目录恢复并核验到 ACTIVE；非空目录拒绝恢复；线程未核验时不能执行 |
+| `inventory_change_after_freeze_requires_reinventory_and_blocks` | 冻结后新增任务/线程/IDE 自动重新 inventory，登记 `new_writer` 并保持 QUIESCING；释放后重新核对才提交 |
+| `upload_disconnect_keeps_pending_separate_from_confirmed_and_checkpoint_waits` | 上传后断线保持 `awaiting_receipt`；检查点等待；回滚包中标为 `unknown`；重连按原操作 ID 重试后转为 `confirmed` |
+| `lost_handoff_response_replays_same_commit_operation` | commit 回执连续丢失且查询也断线时保留本地检查点；重试复用同一快照/操作 ID 并得到 `replayed=true`，只产生一条提交操作 |
+| `commit_response_loss_recovers_state_by_query` | commit 回执丢失但可以查询时，按 handoff_id 确认服务端已提交，直接采用远端状态并标记 `acknowledged_by_query` |
+| `rollback_export_traces_files_sessions_summaries_and_approvals` | 回滚包包含已确认/未提交文件、会话轮次、unknown 发件箱、摘要、墓碑、删除请求与审批回执；自校验和空目录恢复通过；非空目录拒绝 |
+| `blackbox_cli_handoff_and_rollback_writes_evidence` | CLI 依次驱动 init/sync/conversation/approval/handoff/rollback，输出写入 `evidence/p3/` |
+
 ## 未验证与限制
 
 - **真实 B1 服务与 PostgreSQL 未联调**；本单使用同目录协议样例服务，
@@ -288,6 +391,38 @@ config.json     工作区、设备、服务地址、分支与令牌
 - `config.json` 的令牌目前以明文保存在 Git 外状态目录；正式版应迁移到系统凭据
   存储。`--token` 未在帮助中强调，默认等于设备 ID。
 - 真实 Codex 续接与目标机执行不属于本单，见 C0/C1 工单。
+
+### P3 待联调与协议假设
+
+- **真实 B3 服务未联调**。本包样例服务按 `73bf8f0d` 的 P3 协议实现交接端点，
+  用于本机自测与黑盒证据；B3 的状态机、事务和错误码差异需负责人复验。
+- 协议未冻结规范化请求摘要的精确字段集。本包使用
+  `{action, device_id, expected_state, fencing_token, handoff_id, payload}`
+  的 UTF-8 规范化 JSON；B3 若采用不同摘要，同一 `operation_id` 的重放判断
+  需要对齐。已确认动作再次执行时本包追加 `-<序号>` 生成新操作 ID。
+- `inventory` 的审批阻塞使用冻结协议唯一的 `approval_unknown` 类型同时表示
+  “待决定”和“结果未知”；若 B3 需要区分，需在后续协议版本增加类型。
+- `commit_snapshot` 样例要求 `file_cursor == snapshot_seq`，并校验
+  `manifest_sha256` 与规范化快照一致。冻结协议未规定清单哈希的具体字段集；
+  本包使用 `{branch, entries[path,version,sha256,size,deleted], snapshot_id,
+  snapshot_seq}`。
+- `GET /handoff/{handoff_id}` 样例返回扁平记录（含 `inventory`、`snapshot_id`、
+  `file_cursor`、`manifest_sha256`、`state` 等字段）；B3 若使用包装结构或省略
+  `inventory`，需同步调整 `pull_record` 与目标端线程核验。
+- 真实 Codex 原生线程恢复与 `threads_verified` 证据由负责人接入。本包的
+  `--target-inventory` 只比较线程 ID、最后完成轮次、原生记录哈希、审批是否
+  清空和允许的控制设备变化；不会调用 `thread/resume`。
+- 来源端审批执行不在本包：`handoff approval` 只导入执行回执用于回滚导出。
+  接受一次/拒绝/回到 Codex 的实际执行次数与去重由负责人用真实来源端复验。
+- 回滚包为完整停写点内容（含所有当前文件与待传 outbox 字节），不是压缩增量；
+  超大项目的体积和分块未验证。摘要文件缺失或哈希不符时导出直接失败。
+- `rollback apply` 只恢复到空目录；按路径基线合并进已有 R51 副本由负责人
+  在联验时处理。路径映射目前只校验相对路径布局，不转换绝对根目录。
+- 清单来源文件是本机 JSON；真实任务控制/IDE 上报适配器由负责人接入。来源
+  文件不可读时检查点会以 `source_unavailable` 阻塞并等待，而不是猜测清单。
+- 全量 `cargo test --offline` 会运行既有 P1/P2 黑盒用例并重写
+  `evidence/cli/`、`evidence/conflict/` 的历史证据；交付前已恢复这些文件。
+  复验时请只取 `evidence/p3/` 新增输出，或测试后恢复被重写的既有证据。
 
 ### P2 待联调与协议假设
 
@@ -317,5 +452,8 @@ config.json     工作区、设备、服务地址、分支与令牌
 `evidence/` 内包含：测试输出、命令记录、测试清单、CLI 黑盒输出与服务端状态、
 文件 SHA-256 清单。P2 交付证据在 `evidence/p2/`：全量 `cargo test` 输出、
 会话 CLI 黑盒输出、样例服务会话状态、命令记录与文件 SHA-256 清单。
+P3 交付证据在 `evidence/p3/`：全量测试输出、各阻塞/检查点/重试/恢复状态、
+回滚导出报告与 manifest、CLI 黑盒输出、样例服务交接记录与命令记录。
 复跑命令见 `evidence/commands.txt`；P2 黑盒命令见
-`evidence/p2/cli/commands.txt`。
+`evidence/p2/cli/commands.txt`；P3 黑盒命令见
+`evidence/p3/cli-commands.txt`。

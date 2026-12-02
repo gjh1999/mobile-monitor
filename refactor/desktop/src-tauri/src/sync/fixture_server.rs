@@ -4,6 +4,12 @@
 //! 对象上传/下载、文件操作与回执、幂等重放、租约、事件拉取、ACK 与 410 快照入口。
 //! 时间按夹具固定为 t0，租约不做实际过期判断；真实租约由 B1 服务验证。
 
+use crate::handoff::{
+    handoff_request_digest, FixedSnapshot, Inventory, ManifestEntry, ACTION_ACQUIRE,
+    ACTION_BEGIN, ACTION_COMMIT_SNAPSHOT, ACTION_INVENTORY, ACTION_RECONCILE, ACTION_RELEASE,
+    ACTION_VERIFY, STATE_ACTIVE, STATE_LEASE_RELEASED, STATE_QUIESCING, STATE_RECONCILING,
+    STATE_SNAPSHOT_COMMITTED, STATE_SYNCING, STATE_TARGET_ACQUIRED,
+};
 use crate::json::Value;
 use crate::protocol::{OpType, Operation};
 use crate::sha256::sha256_hex;
@@ -95,6 +101,28 @@ pub struct FixtureConversationDeletion {
     pub acks: BTreeMap<String, Value>,
 }
 
+/// P3 交接记录样例：状态机、幂等操作与固定检查点。
+#[derive(Clone, Debug)]
+pub struct FixtureHandoff {
+    pub handoff_id: String,
+    pub source_device_id: String,
+    pub target_device_id: String,
+    pub branch: String,
+    pub base_commit: String,
+    pub state: String,
+    pub fencing_token: i64,
+    pub execution_allowed: bool,
+    pub inventory: Value,
+    pub inventory_sha256: String,
+    pub snapshot_id: Option<String>,
+    pub file_cursor: Option<i64>,
+    pub manifest_sha256: Option<String>,
+    /// `operation_id -> (规范化请求摘要, 原始回执)`。
+    pub operations: BTreeMap<String, (String, Value)>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
 #[derive(Clone, Debug)]
 pub struct FixtureSnapshotEntry {
     pub path: String,
@@ -143,6 +171,12 @@ pub struct FixtureState {
     pub conversation_drop_responses: usize,
     /// 接下来 N 次会话事件请求在提交前丢弃（可复现确认未投递）。
     pub conversation_drop_before_commit: usize,
+    /// P3：`handoff_id -> 交接记录`。
+    pub handoffs: BTreeMap<String, FixtureHandoff>,
+    /// 接下来 N 次交接响应在提交后丢弃（可复现回执丢失与同 ID 重试）。
+    pub handoff_drop_responses: usize,
+    /// 接下来 N 次交接记录查询连接被丢弃（可复现查询也断线）。
+    pub handoff_drop_queries: usize,
 }
 
 impl FixtureState {
@@ -209,6 +243,9 @@ impl FixtureState {
             conversation_tombstones: BTreeMap::new(),
             conversation_drop_responses: 0,
             conversation_drop_before_commit: 0,
+            handoffs: BTreeMap::new(),
+            handoff_drop_responses: 0,
+            handoff_drop_queries: 0,
         }
     }
 
@@ -457,6 +494,18 @@ impl FixtureServer {
     pub fn set_drop_conversation_before_commit(&self, count: usize) {
         let mut state = self.state.lock().unwrap();
         state.conversation_drop_before_commit = count;
+    }
+
+    /// 让接下来 N 次交接响应在状态推进后丢失；服务端仍保留幂等回执。
+    pub fn set_drop_handoff_responses(&self, count: usize) {
+        let mut state = self.state.lock().unwrap();
+        state.handoff_drop_responses = count;
+    }
+
+    /// 让接下来 N 次交接记录查询连接被重置。
+    pub fn set_drop_handoff_queries(&self, count: usize) {
+        let mut state = self.state.lock().unwrap();
+        state.handoff_drop_queries = count;
     }
 }
 
@@ -744,6 +793,39 @@ fn route(state: &mut FixtureState, request: &HttpRequest) -> RouteResult {
                     Err(error) => RouteResult::Response(error_response(&workspace, error)),
                 }
             }
+            ("POST", ["handoff"]) => match submit_handoff(state, request) {
+                Ok((value, drop_response)) => {
+                    if drop_response {
+                        RouteResult::DropConnection
+                    } else {
+                        RouteResult::Response(json_response(200, &value))
+                    }
+                }
+                Err(error) => RouteResult::Response(error_response(&workspace, error)),
+            },
+            ("GET", ["handoff", handoff_id]) => {
+                if authenticate(request).is_none() {
+                    return RouteResult::Response(error_response(
+                        &workspace,
+                        ApiError::new(401, "unauthorized", "缺少设备令牌"),
+                    ));
+                }
+                if state.handoff_drop_queries > 0 {
+                    state.handoff_drop_queries -= 1;
+                    return RouteResult::DropConnection;
+                }
+                let handoff_id = percent_decode(handoff_id);
+                match state.handoffs.get(&handoff_id) {
+                    Some(handoff) => RouteResult::Response(json_response(
+                        200,
+                        &handoff_record_json(handoff),
+                    )),
+                    None => RouteResult::Response(error_response(
+                        &workspace,
+                        ApiError::new(404, "handoff_not_found", "交接记录不存在"),
+                    )),
+                }
+            }
             ("POST", ["lease", "acquire"]) => match lease_acquire(state, request) {
                 Ok(value) => RouteResult::Response(json_response(200, &value)),
                 Err(error) => RouteResult::Response(error_response(&workspace, error)),
@@ -858,6 +940,528 @@ fn route_conversations(
     match result {
         Ok(value) => RouteResult::Response(json_response(200, &value)),
         Err(error) => RouteResult::Response(error_response(&workspace, error)),
+    }
+}
+
+// ----------------------------------------------------------------------
+// P3 交接端点
+// ----------------------------------------------------------------------
+
+fn empty_inventory_value() -> Value {
+    Value::object(vec![
+        ("tasks", Value::Array(Vec::new())),
+        ("threads", Value::Array(Vec::new())),
+        ("ide_occupancies", Value::Array(Vec::new())),
+        ("blockers", Value::Array(Vec::new())),
+    ])
+}
+
+fn handoff_receipt_json(record: &FixtureHandoff, operation_id: &str) -> Value {
+    let blockers = record
+        .inventory
+        .get("blockers")
+        .cloned()
+        .unwrap_or_else(|| Value::Array(Vec::new()));
+    Value::object(vec![
+        ("handoff_id", Value::str(record.handoff_id.clone())),
+        ("operation_id", Value::str(operation_id)),
+        ("state", Value::str(record.state.clone())),
+        (
+            "source_device_id",
+            Value::str(record.source_device_id.clone()),
+        ),
+        (
+            "target_device_id",
+            Value::str(record.target_device_id.clone()),
+        ),
+        ("fencing_token", Value::Int(record.fencing_token)),
+        (
+            "execution_allowed",
+            Value::Bool(record.execution_allowed),
+        ),
+        ("blockers", blockers),
+        ("replayed", Value::Bool(false)),
+        (
+            "snapshot_id",
+            option_string(&record.snapshot_id),
+        ),
+        (
+            "file_cursor",
+            record
+                .file_cursor
+                .map(Value::Int)
+                .unwrap_or(Value::Null),
+        ),
+        (
+            "manifest_sha256",
+            option_string(&record.manifest_sha256),
+        ),
+        (
+            "inventory_sha256",
+            Value::str(record.inventory_sha256.clone()),
+        ),
+    ])
+}
+
+fn handoff_record_json(record: &FixtureHandoff) -> Value {
+    Value::object(vec![
+        ("handoff_id", Value::str(record.handoff_id.clone())),
+        (
+            "source_device_id",
+            Value::str(record.source_device_id.clone()),
+        ),
+        (
+            "target_device_id",
+            Value::str(record.target_device_id.clone()),
+        ),
+        ("branch", Value::str(record.branch.clone())),
+        ("base_commit", Value::str(record.base_commit.clone())),
+        ("state", Value::str(record.state.clone())),
+        ("fencing_token", Value::Int(record.fencing_token)),
+        (
+            "execution_allowed",
+            Value::Bool(record.execution_allowed),
+        ),
+        ("inventory", record.inventory.clone()),
+        (
+            "inventory_sha256",
+            Value::str(record.inventory_sha256.clone()),
+        ),
+        (
+            "snapshot_id",
+            option_string(&record.snapshot_id),
+        ),
+        (
+            "file_cursor",
+            record
+                .file_cursor
+                .map(Value::Int)
+                .unwrap_or(Value::Null),
+        ),
+        (
+            "manifest_sha256",
+            option_string(&record.manifest_sha256),
+        ),
+        (
+            "operations",
+            Value::Array(
+                record
+                    .operations
+                    .iter()
+                    .map(|(operation_id, (digest, _))| {
+                        Value::object(vec![
+                            ("operation_id", Value::str(operation_id.clone())),
+                            ("request_digest", Value::str(digest.clone())),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
+        ("created_at", Value::Int(record.created_at)),
+        ("updated_at", Value::Int(record.updated_at)),
+    ])
+}
+
+fn option_string(value: &Option<String>) -> Value {
+    match value {
+        Some(text) => Value::str(text.clone()),
+        None => Value::Null,
+    }
+}
+
+fn submit_handoff(
+    state: &mut FixtureState,
+    request: &HttpRequest,
+) -> std::result::Result<(Value, bool), ApiError> {
+    let device = authenticate(request)
+        .ok_or_else(|| ApiError::new(401, "unauthorized", "缺少设备令牌"))?;
+    let body = parse_request_body(request)?;
+    let handoff_id = required_text(&body, "handoff_id")?;
+    let operation_id = required_text(&body, "operation_id")?;
+    let action = required_text(&body, "action")?;
+    let expected_state = required_text(&body, "expected_state")?;
+    let fencing_token = body
+        .int_field("fencing_token")
+        .ok_or_else(|| ApiError::new(400, "bad_request", "缺少 fencing_token"))?;
+    let payload = body
+        .get("payload")
+        .cloned()
+        .ok_or_else(|| ApiError::new(400, "bad_request", "缺少 payload"))?;
+    if payload.as_object().is_none() {
+        return Err(ApiError::new(400, "bad_request", "payload 不是对象"));
+    }
+    let digest = handoff_request_digest(
+        &handoff_id,
+        &device,
+        &action,
+        &expected_state,
+        fencing_token,
+        &payload,
+    );
+
+    // 幂等重放：同 ID 同摘要返回原回执，换内容返回 operation_conflict。
+    if let Some(record) = state.handoffs.get(&handoff_id) {
+        if let Some((stored_digest, response)) = record.operations.get(&operation_id) {
+            if stored_digest != &digest {
+                return Err(ApiError::new(
+                    409,
+                    "operation_conflict",
+                    "同一 operation_id 的请求内容不同",
+                ));
+            }
+            let mut response = response.clone();
+            if let Value::Object(map) = &mut response {
+                map.insert("replayed".to_string(), Value::Bool(true));
+            }
+            let drop_response = state.handoff_drop_responses > 0;
+            if drop_response {
+                state.handoff_drop_responses -= 1;
+            }
+            return Ok((response, drop_response));
+        }
+    }
+
+    let receipt = match action.as_str() {
+        ACTION_BEGIN => {
+            if state.handoffs.contains_key(&handoff_id) {
+                return Err(ApiError::new(
+                    409,
+                    "handoff_state_conflict",
+                    "交接记录已存在",
+                ));
+            }
+            if expected_state != STATE_ACTIVE {
+                return Err(ApiError::new(
+                    409,
+                    "handoff_state_conflict",
+                    "begin 只能从 ACTIVE 开始",
+                ));
+            }
+            let target_device_id = required_text(&payload, "target_device_id")?;
+            if target_device_id == device {
+                return Err(ApiError::new(
+                    400,
+                    "bad_request",
+                    "目标设备不能与源设备相同",
+                ));
+            }
+            let branch = required_text(&payload, "branch")?;
+            if branch != state.branch {
+                return Err(ApiError::new(
+                    409,
+                    "handoff_state_conflict",
+                    "登记分支与样例服务不符",
+                ));
+            }
+            let base_commit = payload.string_field("base_commit").unwrap_or_default();
+            let token = state
+                .lease
+                .as_ref()
+                .filter(|lease| lease.device_id == device)
+                .map(|lease| lease.fencing_token)
+                .unwrap_or(fencing_token);
+            let inventory = empty_inventory_value();
+            let inventory_sha256 = Inventory::from_value(&inventory)
+                .map(|value| value.sha256())
+                .map_err(|error| ApiError::new(400, "bad_request", error.to_string()))?;
+            let mut record = FixtureHandoff {
+                handoff_id: handoff_id.clone(),
+                source_device_id: device.clone(),
+                target_device_id,
+                branch,
+                base_commit,
+                state: STATE_QUIESCING.to_string(),
+                fencing_token: token,
+                execution_allowed: false,
+                inventory,
+                inventory_sha256,
+                snapshot_id: None,
+                file_cursor: None,
+                manifest_sha256: None,
+                operations: BTreeMap::new(),
+                created_at: state.now,
+                updated_at: state.now,
+            };
+            let response = handoff_receipt_json(&record, &operation_id);
+            record
+                .operations
+                .insert(operation_id.clone(), (digest.clone(), response.clone()));
+            state.handoffs.insert(handoff_id.clone(), record);
+            response
+        }
+        ACTION_INVENTORY
+        | ACTION_COMMIT_SNAPSHOT
+        | ACTION_RELEASE
+        | ACTION_ACQUIRE
+        | ACTION_RECONCILE
+        | ACTION_VERIFY => {
+            let mut record = state.handoffs.remove(&handoff_id).ok_or_else(|| {
+                ApiError::new(404, "handoff_not_found", "交接记录不存在")
+            })?;
+            if expected_state != record.state {
+                state.handoffs.insert(handoff_id.clone(), record);
+                return Err(ApiError::new(
+                    409,
+                    "handoff_state_conflict",
+                    "expected_state 与当前状态不符",
+                ));
+            }
+            if fencing_token != record.fencing_token {
+                state.handoffs.insert(handoff_id.clone(), record);
+                return Err(ApiError::new(
+                    409,
+                    "stale_fencing_token",
+                    "租约代次不符",
+                ));
+            }
+            let result = apply_handoff_action(state, &mut record, &device, &action, &payload);
+            if let Err(error) = result {
+                state.handoffs.insert(handoff_id.clone(), record);
+                return Err(error);
+            }
+            record.updated_at = state.now;
+            let response = handoff_receipt_json(&record, &operation_id);
+            record
+                .operations
+                .insert(operation_id.clone(), (digest.clone(), response.clone()));
+            state.handoffs.insert(handoff_id.clone(), record);
+            response
+        }
+        other => {
+            return Err(ApiError::new(
+                400,
+                "bad_request",
+                format!("未知交接动作 {other}"),
+            ))
+        }
+    };
+
+    let drop_response = state.handoff_drop_responses > 0;
+    if drop_response {
+        state.handoff_drop_responses -= 1;
+    }
+    Ok((receipt, drop_response))
+}
+
+fn require_source_device(record: &FixtureHandoff, device: &str) -> std::result::Result<(), ApiError> {
+    if record.source_device_id != device {
+        Err(ApiError::new(
+            403,
+            "not_source_device",
+            "只有源端可以推进该步骤",
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+fn require_target_device(record: &FixtureHandoff, device: &str) -> std::result::Result<(), ApiError> {
+    if record.target_device_id != device {
+        Err(ApiError::new(
+            403,
+            "not_target_device",
+            "只有目标设备可以推进该步骤",
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+fn apply_handoff_action(
+    state: &mut FixtureState,
+    record: &mut FixtureHandoff,
+    device: &str,
+    action: &str,
+    payload: &Value,
+) -> std::result::Result<(), ApiError> {
+    match action {
+        ACTION_INVENTORY => {
+            require_source_device(record, device)?;
+            if record.state != STATE_QUIESCING && record.state != STATE_SYNCING {
+                return Err(ApiError::new(
+                    409,
+                    "handoff_state_conflict",
+                    "当前状态不接受 inventory",
+                ));
+            }
+            let inventory = Inventory::from_value(payload)
+                .map_err(|error| ApiError::new(400, "bad_request", error.to_string()))?;
+            let canonical = inventory.canonical();
+            record.inventory_sha256 = canonical.sha256();
+            record.inventory = canonical.to_payload_json();
+            record.state = if canonical.has_blockers() {
+                STATE_QUIESCING.to_string()
+            } else {
+                STATE_SYNCING.to_string()
+            };
+            record.execution_allowed = false;
+            Ok(())
+        }
+        ACTION_COMMIT_SNAPSHOT => {
+            require_source_device(record, device)?;
+            if record.state != STATE_SYNCING {
+                return Err(ApiError::new(
+                    409,
+                    "handoff_state_conflict",
+                    "只有 SYNCING 可以提交快照",
+                ));
+            }
+            let snapshot_id = required_text(payload, "snapshot_id")?;
+            let file_cursor = payload
+                .int_field("file_cursor")
+                .ok_or_else(|| ApiError::new(400, "bad_request", "缺少 file_cursor"))?;
+            let manifest_sha256 = required_text(payload, "manifest_sha256")?;
+            let inventory_sha256 = required_text(payload, "inventory_sha256")?;
+            if inventory_sha256 != record.inventory_sha256 {
+                return Err(ApiError::new(
+                    409,
+                    "handoff_state_conflict",
+                    "清单与冻结时不同",
+                ));
+            }
+            let snapshot = state
+                .snapshots
+                .get(&snapshot_id)
+                .cloned()
+                .ok_or_else(|| ApiError::new(410, "snapshot_missing", "固定快照不存在"))?;
+            if file_cursor != snapshot.snapshot_seq {
+                return Err(ApiError::new(
+                    409,
+                    "handoff_state_conflict",
+                    "文件游标与快照序号不符",
+                ));
+            }
+            let fixed = FixedSnapshot {
+                workspace_id: state.workspace_id.clone(),
+                branch: state.branch.clone(),
+                snapshot_id: snapshot.snapshot_id.clone(),
+                snapshot_seq: snapshot.snapshot_seq,
+                head_seq: state.head_seq,
+                entries: snapshot
+                    .entries
+                    .iter()
+                    .map(|entry| ManifestEntry {
+                        path: entry.path.clone(),
+                        version: entry.version,
+                        sha256: entry.sha256.clone(),
+                        size: entry.size,
+                        deleted: entry.deleted,
+                    })
+                    .collect(),
+            };
+            if fixed.sha256() != manifest_sha256 {
+                return Err(ApiError::new(
+                    409,
+                    "handoff_state_conflict",
+                    "快照清单哈希不符",
+                ));
+            }
+            record.snapshot_id = Some(snapshot_id);
+            record.file_cursor = Some(file_cursor);
+            record.manifest_sha256 = Some(manifest_sha256);
+            record.state = STATE_SNAPSHOT_COMMITTED.to_string();
+            record.execution_allowed = false;
+            Ok(())
+        }
+        ACTION_RELEASE => {
+            require_source_device(record, device)?;
+            if record.state != STATE_SNAPSHOT_COMMITTED {
+                return Err(ApiError::new(
+                    409,
+                    "handoff_state_conflict",
+                    "只有 SNAPSHOT_COMMITTED 可以交还写权",
+                ));
+            }
+            let inventory_sha256 = required_text(payload, "inventory_sha256")?;
+            if inventory_sha256 != record.inventory_sha256 {
+                return Err(ApiError::new(
+                    409,
+                    "handoff_state_conflict",
+                    "清单与冻结时不同",
+                ));
+            }
+            if state
+                .lease
+                .as_ref()
+                .map(|lease| lease.device_id == record.source_device_id)
+                .unwrap_or(false)
+            {
+                state.lease = None;
+            }
+            record.state = STATE_LEASE_RELEASED.to_string();
+            record.execution_allowed = false;
+            Ok(())
+        }
+        ACTION_ACQUIRE => {
+            require_target_device(record, device)?;
+            if record.state != STATE_LEASE_RELEASED {
+                return Err(ApiError::new(
+                    409,
+                    "handoff_state_conflict",
+                    "只有 LEASE_RELEASED 可以取得写权",
+                ));
+            }
+            let token = state.next_fencing;
+            state.next_fencing += 1;
+            state.lease = Some(FixtureLease {
+                lease_id: lease_id_for(device, token),
+                device_id: device.to_string(),
+                fencing_token: token,
+                expires_at: state.now + 30,
+            });
+            record.fencing_token = token;
+            record.state = STATE_TARGET_ACQUIRED.to_string();
+            record.execution_allowed = false;
+            Ok(())
+        }
+        ACTION_RECONCILE => {
+            require_target_device(record, device)?;
+            if record.state != STATE_TARGET_ACQUIRED {
+                return Err(ApiError::new(
+                    409,
+                    "handoff_state_conflict",
+                    "只有 TARGET_ACQUIRED 可以进入核验",
+                ));
+            }
+            record.state = STATE_RECONCILING.to_string();
+            record.execution_allowed = false;
+            Ok(())
+        }
+        ACTION_VERIFY => {
+            require_target_device(record, device)?;
+            if record.state != STATE_RECONCILING {
+                return Err(ApiError::new(
+                    409,
+                    "handoff_state_conflict",
+                    "只有 RECONCILING 可以核验",
+                ));
+            }
+            let snapshot_id = required_text(payload, "snapshot_id")?;
+            let file_cursor = payload
+                .int_field("file_cursor")
+                .ok_or_else(|| ApiError::new(400, "bad_request", "缺少 file_cursor"))?;
+            let manifest_sha256 = required_text(payload, "manifest_sha256")?;
+            let inventory_sha256 = required_text(payload, "inventory_sha256")?;
+            let path_mapping_verified = payload
+                .bool_field("path_mapping_verified")
+                .unwrap_or(false);
+            let threads_verified = payload.bool_field("threads_verified").unwrap_or(false);
+            let matches = record.snapshot_id.as_deref() == Some(snapshot_id.as_str())
+                && record.file_cursor == Some(file_cursor)
+                && record.manifest_sha256.as_deref() == Some(manifest_sha256.as_str())
+                && record.inventory_sha256 == inventory_sha256;
+            if !matches || !path_mapping_verified || !threads_verified {
+                return Err(ApiError::new(
+                    409,
+                    "target_unverified",
+                    "目标端文件、线程或路径映射尚未核验",
+                ));
+            }
+            record.state = STATE_ACTIVE.to_string();
+            record.execution_allowed = true;
+            Ok(())
+        }
+        _ => Err(ApiError::new(400, "bad_request", "未知交接动作")),
     }
 }
 
@@ -2179,6 +2783,16 @@ fn fixture_state_json(state: &FixtureState) -> Value {
                             ),
                         ])
                     })
+                    .collect(),
+            ),
+        ),
+        (
+            "handoffs",
+            Value::Array(
+                state
+                    .handoffs
+                    .values()
+                    .map(handoff_record_json)
                     .collect(),
             ),
         ),

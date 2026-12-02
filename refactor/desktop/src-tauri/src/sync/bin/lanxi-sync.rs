@@ -16,10 +16,16 @@
 
 use lanxi_sync::engine::Config;
 use lanxi_sync::conversation_store::OutboxKey;
+use lanxi_sync::handoff::{
+    derive_blockers, merge_blockers, parse_inventory_file, CheckpointOptions, HandoffEngine,
+};
+use lanxi_sync::handoff_store::ApprovalReceiptRecord;
 use lanxi_sync::json::Value;
 use lanxi_sync::native_conversation::NativeConversationAdapter;
+use lanxi_sync::rollback::{self, RollbackExportOptions};
 use lanxi_sync::schedule::parse_policy;
 use lanxi_sync::sha256::sha256_hex;
+use lanxi_sync::store::now_epoch;
 use lanxi_sync::{
     AdapterOutcome, ConversationAdapter, ConversationEngine, ConversationEvent,
     ConversationFaults, ConversationKind, DeletionRequest, NativeDelete, NoopAdapter, Result,
@@ -62,6 +68,17 @@ struct Args {
     target_item_id: Option<String>,
     adapter_result: Option<String>,
     sync: bool,
+    handoff_id: Option<String>,
+    target_device_id: Option<String>,
+    base_commit: Option<String>,
+    inventory: Option<PathBuf>,
+    output: Option<PathBuf>,
+    bundle: Option<PathBuf>,
+    target_dir: Option<PathBuf>,
+    baseline_manifest: Option<PathBuf>,
+    target_inventory: Option<PathBuf>,
+    threads_verified: bool,
+    refresh: bool,
 }
 
 fn main() -> ExitCode {
@@ -132,6 +149,8 @@ fn run() -> Result<u8> {
         "lease" => run_lease(&args),
         "conflict" => run_conflict(&args),
         "conversation" => run_conversation(&args),
+        "handoff" => run_handoff(&args),
+        "rollback" => run_rollback(&args),
         other => Err(SyncError::Config(format!("未知命令 {other}"))),
     }
 }
@@ -533,6 +552,294 @@ fn run_conversation(args: &Args) -> Result<u8> {
     }
 }
 
+fn run_handoff(args: &Args) -> Result<u8> {
+    let config = resolve_config(args)?;
+    let action = args.subcommand.as_deref().ok_or_else(|| {
+        SyncError::Config(
+            "handoff 需要 scan|begin|inventory|checkpoint|release|acquire|reconcile|recover|verify|status|approval"
+                .to_string(),
+        )
+    })?;
+    match action {
+        "scan" => {
+            let path = args
+                .inventory
+                .as_ref()
+                .ok_or_else(|| SyncError::Config("handoff scan 需要 --inventory".to_string()))?;
+            let mut inventory = parse_inventory_file(path)?;
+            let derived = derive_blockers(&inventory);
+            inventory.blockers = merge_blockers(&inventory.blockers, &derived);
+            inventory.validate()?;
+            let value = Value::object(vec![
+                ("inventory", inventory.to_payload_json()),
+                (
+                    "inventory_sha256",
+                    Value::str(inventory.sha256()),
+                ),
+                (
+                    "blockers",
+                    Value::Array(
+                        inventory
+                            .blockers
+                            .iter()
+                            .map(|blocker| blocker.to_json())
+                            .collect(),
+                    ),
+                ),
+                ("source", Value::str(path.to_string_lossy().to_string())),
+            ]);
+            println!("{}", value.serialize());
+            Ok(0)
+        }
+        "begin" => {
+            let handoff_id = args
+                .handoff_id
+                .as_deref()
+                .ok_or_else(|| SyncError::Config("handoff begin 需要 --handoff-id".to_string()))?;
+            let target = args.target_device_id.as_deref().ok_or_else(|| {
+                SyncError::Config("handoff begin 需要 --target-device-id".to_string())
+            })?;
+            let engine = HandoffEngine::new(config)?;
+            let outcome = engine.begin(handoff_id, target, args.base_commit.as_deref())?;
+            println!("{}", outcome.to_json().serialize());
+            Ok(0)
+        }
+        "inventory" => {
+            let handoff_id = require_handoff_id(args)?;
+            let inventory = args.inventory.as_ref().ok_or_else(|| {
+                SyncError::Config("handoff inventory 需要 --inventory".to_string())
+            })?;
+            let engine = HandoffEngine::new(config)?;
+            let outcome = engine.send_inventory(handoff_id, inventory)?;
+            println!("{}", outcome.to_json().serialize());
+            Ok(0)
+        }
+        "checkpoint" => {
+            let handoff_id = require_handoff_id(args)?;
+            let engine = HandoffEngine::new(config)?;
+            let report = engine.checkpoint(
+                handoff_id,
+                &CheckpointOptions {
+                    sync: !args.no_sync,
+                    refresh: args.refresh,
+                },
+            )?;
+            println!("{}", report.to_json().serialize());
+            if report.committed {
+                Ok(0)
+            } else if report.reasons.iter().any(|reason| {
+                reason.starts_with("commit_snapshot") || reason.starts_with("sync_error")
+            }) {
+                Ok(3)
+            } else {
+                Ok(2)
+            }
+        }
+        "release" => {
+            let handoff_id = require_handoff_id(args)?;
+            let engine = HandoffEngine::new(config)?;
+            println!("{}", engine.release(handoff_id)?.to_json().serialize());
+            Ok(0)
+        }
+        "acquire" => {
+            let handoff_id = require_handoff_id(args)?;
+            let engine = HandoffEngine::new(config)?;
+            println!("{}", engine.acquire(handoff_id)?.to_json().serialize());
+            Ok(0)
+        }
+        "reconcile" => {
+            let handoff_id = require_handoff_id(args)?;
+            let engine = HandoffEngine::new(config)?;
+            println!("{}", engine.reconcile(handoff_id)?.to_json().serialize());
+            Ok(0)
+        }
+        "recover" => {
+            let handoff_id = require_handoff_id(args)?;
+            let target_dir = args
+                .target_dir
+                .as_ref()
+                .ok_or_else(|| SyncError::Config("handoff recover 需要 --target-dir".to_string()))?;
+            let engine = HandoffEngine::new(config)?;
+            let report = engine.recover(handoff_id, target_dir)?;
+            println!("{}", report.to_json().serialize());
+            if report.verification.is_ok() {
+                Ok(0)
+            } else {
+                Ok(3)
+            }
+        }
+        "verify" => {
+            let handoff_id = require_handoff_id(args)?;
+            let engine = HandoffEngine::new(config)?;
+            let report = engine.verify(
+                handoff_id,
+                args.target_dir.as_deref(),
+                args.target_inventory.as_deref(),
+                args.threads_verified,
+            )?;
+            println!("{}", report.to_json().serialize());
+            if report.verified {
+                Ok(0)
+            } else {
+                Ok(2)
+            }
+        }
+        "pull" => {
+            let handoff_id = require_handoff_id(args)?;
+            let engine = HandoffEngine::new(config)?;
+            let record = engine.pull_record(handoff_id)?;
+            println!(
+                "{}",
+                Value::object(vec![
+                    ("pulled", Value::Bool(true)),
+                    ("record", record.to_json()),
+                ])
+                .serialize()
+            );
+            Ok(0)
+        }
+        "status" => {
+            let engine = HandoffEngine::new(config)?;
+            let status = engine.status(args.handoff_id.as_deref())?;
+            println!("{}", status.to_json().serialize());
+            Ok(0)
+        }
+        "approval" => {
+            let file = args.file.as_ref().ok_or_else(|| {
+                SyncError::Config("handoff approval 需要 --file <回执 JSON>".to_string())
+            })?;
+            let text = std::fs::read_to_string(file).map_err(|error| {
+                SyncError::Config(format!("读取审批回执 {} 失败: {error}", file.display()))
+            })?;
+            let value = Value::parse(&text).map_err(SyncError::Json)?;
+            let items = match &value {
+                Value::Array(items) => items.clone(),
+                Value::Object(_) => value
+                    .get("receipts")
+                    .and_then(Value::as_array)
+                    .ok_or_else(|| {
+                        SyncError::Config("审批回执文件缺少 receipts 数组".to_string())
+                    })?
+                    .to_vec(),
+                _ => {
+                    return Err(SyncError::Config(
+                        "审批回执必须是数组或含 receipts 的对象".to_string(),
+                    ))
+                }
+            };
+            let mut receipts = Vec::new();
+            for item in items {
+                let decision = require_field(&item, "decision")?;
+                if decision != "accept_once" && decision != "deny" {
+                    return Err(SyncError::Config(format!(
+                        "未知审批决定 {decision}；可选 accept_once|deny"
+                    )));
+                }
+                let status = require_field(&item, "status")?;
+                if !matches!(status.as_str(), "executed" | "rejected" | "unknown") {
+                    return Err(SyncError::Config(format!(
+                        "未知执行回执 {status}；可选 executed|rejected|unknown"
+                    )));
+                }
+                receipts.push(ApprovalReceiptRecord {
+                    decision_id: require_field(&item, "decision_id")?,
+                    request_id: require_field(&item, "request_id")?,
+                    thread_id: require_field(&item, "thread_id")?,
+                    source_device_id: require_field(&item, "source_device_id")?,
+                    decision,
+                    status,
+                    receipt_json: item.serialize(),
+                    recorded_at: now_epoch(),
+                });
+            }
+            let engine = HandoffEngine::new(config)?;
+            let imported = engine.import_approval_receipts(&receipts)?;
+            println!(
+                "{}",
+                Value::object(vec![
+                    ("imported", Value::Int(imported as i64)),
+                    ("approvals", Value::Int(receipts.len() as i64)),
+                ])
+                .serialize()
+            );
+            Ok(0)
+        }
+        other => Err(SyncError::Config(format!(
+            "未知 handoff 动作 {other}；可选 scan|begin|inventory|checkpoint|release|acquire|reconcile|recover|verify|status|approval"
+        ))),
+    }
+}
+
+fn run_rollback(args: &Args) -> Result<u8> {
+    let config = resolve_config(args)?;
+    let action = args.subcommand.as_deref().ok_or_else(|| {
+        SyncError::Config("rollback 需要 export|verify|apply".to_string())
+    })?;
+    match action {
+        "export" => {
+            let output = args.output.as_ref().ok_or_else(|| {
+                SyncError::Config("rollback export 需要 --output".to_string())
+            })?;
+            let report = rollback::export(
+                &config.project_dir,
+                &config.state_dir(),
+                &RollbackExportOptions {
+                    handoff_id: args.handoff_id.clone(),
+                    baseline_manifest: args.baseline_manifest.clone(),
+                },
+                output,
+            )?;
+            println!("{}", report.to_json().serialize());
+            Ok(0)
+        }
+        "verify" => {
+            let bundle = args
+                .bundle
+                .as_ref()
+                .ok_or_else(|| SyncError::Config("rollback verify 需要 --bundle".to_string()))?;
+            let report = rollback::verify(bundle)?;
+            println!("{}", report.to_json().serialize());
+            if report.ok {
+                Ok(0)
+            } else {
+                Ok(3)
+            }
+        }
+        "apply" => {
+            let bundle = args
+                .bundle
+                .as_ref()
+                .ok_or_else(|| SyncError::Config("rollback apply 需要 --bundle".to_string()))?;
+            let target_dir = args.target_dir.as_ref().ok_or_else(|| {
+                SyncError::Config("rollback apply 需要 --target-dir".to_string())
+            })?;
+            let report = rollback::apply(bundle, target_dir)?;
+            println!("{}", report.to_json().serialize());
+            if report.verification_errors.is_empty() {
+                Ok(0)
+            } else {
+                Ok(3)
+            }
+        }
+        other => Err(SyncError::Config(format!(
+            "未知 rollback 动作 {other}；可选 export|verify|apply"
+        ))),
+    }
+}
+
+fn require_handoff_id(args: &Args) -> Result<&str> {
+    args.handoff_id.as_deref().ok_or_else(|| {
+        SyncError::Config("该 handoff 动作需要 --handoff-id".to_string())
+    })
+}
+
+fn require_field(value: &Value, key: &str) -> Result<String> {
+    value
+        .string_field(key)
+        .filter(|text| !text.is_empty())
+        .ok_or_else(|| SyncError::Config(format!("审批回执缺少 {key}")))
+}
+
 fn print_sync(report: &lanxi_sync::SyncReport, status: &lanxi_sync::StatusReport, json: bool) {
     if json {
         let value = Value::object(vec![
@@ -617,6 +924,17 @@ fn parse_args() -> std::result::Result<Args, String> {
     let mut target_item_id = None;
     let mut adapter_result = None;
     let mut sync = false;
+    let mut handoff_id = None;
+    let mut target_device_id = None;
+    let mut base_commit = None;
+    let mut inventory = None;
+    let mut output = None;
+    let mut bundle = None;
+    let mut target_dir = None;
+    let mut baseline_manifest = None;
+    let mut target_inventory = None;
+    let mut threads_verified = false;
+    let mut refresh = false;
     let mut iterator = std::env::args().skip(1);
     while let Some(argument) = iterator.next() {
         match argument.as_str() {
@@ -629,6 +947,33 @@ fn parse_args() -> std::result::Result<Args, String> {
             "--scheduled" => scheduled = true,
             "--manual" => manual = true,
             "--sync" => sync = true,
+            "--threads-verified" => threads_verified = true,
+            "--refresh" => refresh = true,
+            "--handoff-id" => handoff_id = Some(next_value(&mut iterator, "--handoff-id")?),
+            "--target-device-id" => {
+                target_device_id = Some(next_value(&mut iterator, "--target-device-id")?)
+            }
+            "--base-commit" => base_commit = Some(next_value(&mut iterator, "--base-commit")?),
+            "--inventory" => {
+                inventory = Some(PathBuf::from(next_value(&mut iterator, "--inventory")?))
+            }
+            "--output" => output = Some(PathBuf::from(next_value(&mut iterator, "--output")?)),
+            "--bundle" => bundle = Some(PathBuf::from(next_value(&mut iterator, "--bundle")?)),
+            "--target-dir" => {
+                target_dir = Some(PathBuf::from(next_value(&mut iterator, "--target-dir")?))
+            }
+            "--baseline-manifest" => {
+                baseline_manifest = Some(PathBuf::from(next_value(
+                    &mut iterator,
+                    "--baseline-manifest",
+                )?))
+            }
+            "--target-inventory" => {
+                target_inventory = Some(PathBuf::from(next_value(
+                    &mut iterator,
+                    "--target-inventory",
+                )?))
+            }
             "--thread-id" => thread_id = Some(next_value(&mut iterator, "--thread-id")?),
             "--source-event-id" => {
                 source_event_id = Some(next_value(&mut iterator, "--source-event-id")?)
@@ -700,7 +1045,8 @@ fn parse_args() -> std::result::Result<Args, String> {
     let command = positionals
         .next()
         .ok_or_else(|| {
-            "缺少命令 init|status|config|sync|merge|enter|lease|conflict|conversation".to_string()
+            "缺少命令 init|status|config|sync|merge|enter|lease|conflict|conversation|handoff|rollback"
+                .to_string()
         })?;
     let subcommand = positionals.next();
     if positionals.next().is_some() {
@@ -739,6 +1085,17 @@ fn parse_args() -> std::result::Result<Args, String> {
         target_item_id,
         adapter_result,
         sync,
+        handoff_id,
+        target_device_id,
+        base_commit,
+        inventory,
+        output,
+        bundle,
+        target_dir,
+        baseline_manifest,
+        target_inventory,
+        threads_verified,
+        refresh,
     })
 }
 
@@ -753,7 +1110,7 @@ fn next_value(
 
 fn print_usage() {
     eprintln!(
-        "用法:\n  lanxi-sync init    --project-dir <目录> --device-id <设备> --server-url <地址> [--workspace-id <ID>] [--branch <分支>] [--token <令牌>]\n  lanxi-sync status  --project-dir <目录> [--json]\n  lanxi-sync config  --project-dir <目录> [--policy high|12h|24h|on-enter] [--json]\n  lanxi-sync sync    --project-dir <目录> [--scheduled|--manual] [--json]\n  lanxi-sync merge   --project-dir <目录> [--json]\n  lanxi-sync enter   --project-dir <目录> [--delay-ms 5000] [--no-sync] [--json]\n  lanxi-sync lease   acquire|renew|release|status --project-dir <目录> [--json]\n  lanxi-sync conflict list|resolve --project-dir <目录> [--conflict-id <id> --action keep-local|keep-remote|merge|accept-delete] [--file <合并结果>] [--json]\n  lanxi-sync conversation status|messages|send|sync|reconcile|delete --project-dir <目录> [--thread-id <线程>] [--item-id <条目>] [--content <文本>] [--adapter-result delivered|not-delivered|unknown|crash] [--json]\n服务地址只支持 http://，正式桌面集成使用 HTTPS 客户端。"
+        "用法:\n  lanxi-sync init    --project-dir <目录> --device-id <设备> --server-url <地址> [--workspace-id <ID>] [--branch <分支>] [--token <令牌>]\n  lanxi-sync status  --project-dir <目录> [--json]\n  lanxi-sync config  --project-dir <目录> [--policy high|12h|24h|on-enter] [--json]\n  lanxi-sync sync    --project-dir <目录> [--scheduled|--manual] [--json]\n  lanxi-sync merge   --project-dir <目录> [--json]\n  lanxi-sync enter   --project-dir <目录> [--delay-ms 5000] [--no-sync] [--json]\n  lanxi-sync lease   acquire|renew|release|status --project-dir <目录> [--json]\n  lanxi-sync conflict list|resolve --project-dir <目录> [--conflict-id <id> --action keep-local|keep-remote|merge|accept-delete] [--file <合并结果>] [--json]\n  lanxi-sync conversation status|messages|send|sync|reconcile|delete --project-dir <目录> [--thread-id <线程>] [--item-id <条目>] [--content <文本>] [--adapter-result delivered|not-delivered|unknown|crash] [--json]\n  lanxi-sync handoff scan|begin|inventory|checkpoint|release|acquire|reconcile|recover|verify|status|approval --project-dir <目录> [--handoff-id <ID>] [--inventory <清单>] [--target-device-id <设备>] [--target-dir <空目录>] [--json]\n  lanxi-sync rollback export|verify|apply --project-dir <目录> [--output <目录>] [--bundle <目录>] [--target-dir <空目录>] [--handoff-id <ID>] [--baseline-manifest <清单>] [--json]\n服务地址只支持 http://，正式桌面集成使用 HTTPS 客户端。"
     );
 }
 

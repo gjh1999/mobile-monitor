@@ -189,7 +189,57 @@ CREATE TABLE IF NOT EXISTS conversation_deletions (
   updated_at INTEGER NOT NULL,
   PRIMARY KEY(workspace_id, thread_id, deletion_id)
 );
-PRAGMA user_version = 2;
+CREATE TABLE IF NOT EXISTS handoff_records (
+  handoff_id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  source_device_id TEXT NOT NULL,
+  target_device_id TEXT NOT NULL,
+  branch TEXT NOT NULL,
+  base_commit TEXT NOT NULL,
+  state TEXT NOT NULL,
+  fencing_token INTEGER NOT NULL DEFAULT 0,
+  execution_allowed INTEGER NOT NULL DEFAULT 0,
+  inventory_json TEXT,
+  inventory_sha256 TEXT,
+  inventory_source TEXT,
+  snapshot_id TEXT,
+  file_cursor INTEGER,
+  manifest_sha256 TEXT,
+  manifest_json TEXT,
+  last_operation_id TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS handoff_operations (
+  operation_id TEXT PRIMARY KEY,
+  handoff_id TEXT NOT NULL,
+  workspace_id TEXT NOT NULL,
+  device_id TEXT NOT NULL,
+  action TEXT NOT NULL,
+  request_digest TEXT NOT NULL,
+  request_json TEXT NOT NULL,
+  expected_state TEXT NOT NULL,
+  fencing_token INTEGER NOT NULL,
+  status TEXT NOT NULL,
+  response_json TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  last_error TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS handoff_operations_handoff_idx
+  ON handoff_operations(handoff_id, created_at);
+CREATE TABLE IF NOT EXISTS handoff_approval_receipts (
+  decision_id TEXT PRIMARY KEY,
+  request_id TEXT NOT NULL,
+  thread_id TEXT NOT NULL,
+  source_device_id TEXT NOT NULL,
+  decision TEXT NOT NULL,
+  status TEXT NOT NULL,
+  receipt_json TEXT NOT NULL,
+  recorded_at INTEGER NOT NULL
+);
+PRAGMA user_version = 3;
 "#;
 
 pub fn now_epoch() -> i64 {
