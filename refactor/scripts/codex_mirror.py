@@ -33,16 +33,31 @@ def dispatch_message(rpc, thread_id, item_id, content):
     return {"state": "confirmed", "turn_id": turn_id}
 
 
-def reconcile_message(rpc, thread_id, receipt_turn_id):
-    """Confirm a known native receipt against history without resubmitting."""
-    if not receipt_turn_id:
+def reconcile_message(rpc, thread_id, receipt_turn_id=None, *, item_id=None):
+    """Confirm an exact native turn receipt or persisted client message ID."""
+    if not receipt_turn_id and not item_id:
         return {"state": "unknown"}
-    response = rpc.call("thread/read", {"threadId": thread_id, "includeTurns": True})
+    try:
+        response = rpc.call("thread/read", {"threadId": thread_id, "includeTurns": True})
+    except (OSError, Empty, RPCError):
+        return {"state": "unknown"}
     thread = response["thread"]
-    if thread.get("id") == thread_id and any(
-        turn.get("id") == receipt_turn_id for turn in thread.get("turns", [])
-    ):
-        return {"state": "confirmed", "turn_id": receipt_turn_id}
+    if thread.get("id") != thread_id:
+        return {"state": "unknown"}
+    matches = []
+    for turn in thread.get("turns", []):
+        turn_id = turn.get("id")
+        if not turn_id:
+            continue
+        if turn_id == receipt_turn_id:
+            return {"state": "confirmed", "turn_id": turn_id}
+        if item_id and any(
+            item.get("type") == "userMessage" and item.get("clientId") == item_id
+            for item in turn.get("items", [])
+        ):
+            matches.append(turn_id)
+    if len(matches) == 1:
+        return {"state": "confirmed", "turn_id": matches[0]}
     return {"state": "unknown"}
 
 
@@ -56,11 +71,11 @@ def project_thread(thread, workspace_id):
             continue
         turn_id = turn["id"]
 
-        def event(item_id, kind, role, content, item_status):
+        def event(item_id, kind, role, content, item_status, *, client_id=None):
             events.append({
                 "workspace_id": workspace_id, "thread_id": thread["id"],
                 "source_event_id": f"{turn_id}/{kind}/{item_id}",
-                "turn_id": turn_id, "item_id": item_id, "kind": kind,
+                "turn_id": turn_id, "item_id": client_id or item_id, "kind": kind,
                 "role": role, "content": content, "status": item_status,
                 "timestamp": thread.get("createdAt", 0),
             })
@@ -73,7 +88,9 @@ def project_thread(thread, workspace_id):
             if item_type == "userMessage":
                 text = "\n".join(part["text"] for part in item.get("content", [])
                                  if part.get("type") == "text" and isinstance(part.get("text"), str))
-                event(item_id, "message", "user", text, "completed")
+                client_id = item.get("clientId")
+                event(item_id, "message", "user", text, "completed",
+                      client_id=client_id if isinstance(client_id, str) else None)
             elif item_type == "agentMessage" and isinstance(item.get("text"), str):
                 event(item_id, "message", "assistant", item["text"], "completed")
             elif item_type in {"commandExecution", "fileChange", "mcpToolCall", "dynamicToolCall"}:
