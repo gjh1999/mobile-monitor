@@ -723,7 +723,44 @@ def check_clients(sync, root, url, model_port):
     api(f"/{source}/deletions", {**deletion, "summary_sha256": "0" * 64}, expected=409)
     api("/events", {**event, "thread_id": source, "source_event_id": "late"}, expected=410)
     assert api(progress_path) == complete
+    check_native_desktop_outbox(sync, root, model_port)
     print("P2 real PostgreSQL coordinator passed replay, offline deletion and cleanup receipts")
+
+
+def check_native_desktop_outbox(sync, root, model_port):
+    from unittest.mock import patch
+    from handoff import find_session
+    import monitor
+
+    directory = root / "native-desktop-outbox"
+    directory.mkdir()
+    home = directory / "codex-home"
+    write_codex_config(home, model_port)
+    env = dict(os.environ, CODEX_HOME=str(home), NO_PROXY="localhost,127.0.0.1")
+    rpc = UniversalRPC("codex", custom_process=UniversalRPC._find_process("codex", env=env))
+    controller = monitor.LocalTaskControl(directory / "task-control.sqlite3", "codex")
+    try:
+        thread = rpc.call("thread/start", {
+            "cwd": str(directory), "approvalPolicy": "never", "sandbox": "workspace-write",
+        })["thread"]["id"]
+        settings = {"conversationSync": {"projectDir": str(root / "A"), "threads": [thread], "executable": str(sync)}}
+        with patch.object(monitor, "config", return_value=settings):
+            first = controller._send_message(rpc, thread, "r51-native-outbox", PROMPT_A, active_turn=None, guard=lambda: True)
+            wait_for(rpc.p, lambda: any(b'"type":"task_complete"' in path.read_bytes()
+                                      for path in find_session(home, thread)))
+            wait_for_idle(rpc, thread, first["turn"]["id"])
+            replay = controller._send_message(rpc, thread, "r51-native-outbox", PROMPT_A, active_turn=None, guard=lambda: True)
+        assert first == replay and first["turn"]["id"]
+        saved = rpc.call("thread/read", {"threadId": thread, "includeTurns": True})["thread"]
+        assert [turn["id"] for turn in saved["turns"]] == [first["turn"]["id"]]
+        messages = json.loads(command(sync, "conversation", "messages", "--thread-id", thread,
+                                      "--project-dir", root / "A", "--json"))["messages"]
+        assert sum(row["item_id"] == "r51-native-outbox" for row in messages) == 1, messages
+    finally:
+        rpc.close()
+        rpc.p.wait(timeout=5)
+        controller.db.close()
+    print("R51 task controller dispatched through the Rust outbox and replayed without rerunning Codex", flush=True)
 
 
 def check_pilot_send(sync, root, env, thread_id):

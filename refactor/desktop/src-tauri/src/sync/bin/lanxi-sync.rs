@@ -485,12 +485,12 @@ fn run_conversation(args: &Args) -> Result<u8> {
             } else {
                 ConversationEngine::new(config)?
             };
+            let key = OutboxKey {
+                device_id: engine.config().device_id.clone(),
+                thread_id: event.thread_id.clone(),
+                source_event_id: event.source_event_id.clone(),
+            };
             if args.timestamp.is_none() {
-                let key = OutboxKey {
-                    device_id: engine.config().device_id.clone(),
-                    thread_id: event.thread_id.clone(),
-                    source_event_id: event.source_event_id.clone(),
-                };
                 if let Some(existing) = engine.store().conversation_outbox_get(&key)? {
                     event.timestamp = existing.timestamp;
                 }
@@ -500,8 +500,12 @@ fn run_conversation(args: &Args) -> Result<u8> {
                 None => native_adapter(args.native_stdio).unwrap_or_else(unavailable_native_adapter),
             };
             let report = engine.send(event, adapter.as_mut())?;
+            let native_turn = engine.store().conversation_outbox_get(&key)?
+                .and_then(|row| row.adapter_receipt)
+                .map_or(Value::Null, Value::str);
             let value = Value::object(vec![
                 ("send", report.to_json()),
+                ("native_turn_id", native_turn),
                 ("status", engine.status()?.to_json()),
             ]);
             println!("{}", value.serialize());

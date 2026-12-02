@@ -17,6 +17,7 @@ from task_control import TaskControl
 from history_labels import load_labels
 from coordination_client import ControlDenied, ProjectWrites, device_client
 from handoff_approvals import decide_source_request
+from conversation_pipe import send_from_outbox
 from personal_relay import RemoteRecords
 from rpc_errors import RPCError
 from code_sync import github_id
@@ -73,6 +74,12 @@ class LocalTaskControl(TaskControl):
   operation=super().submit(thread,action,text,request_id)
   tray_release.signal(self.client)
   return operation
+
+ def _send_message(self, rpc, thread, operation, text, *, active_turn, guard):
+  pilot = config().get('conversationSync', {}) if self.client == 'codex' else {}
+  if thread in pilot.get('threads', ()):
+   return send_from_outbox(pilot, rpc, thread, operation, text, active_turn=active_turn, guard=guard)
+  return super()._send_message(rpc, thread, operation, text, active_turn=active_turn, guard=guard)
 
 def set_tray_mode(hidden):
  tray_release.set(bool(hidden))
@@ -239,7 +246,7 @@ def saved_config():
 def config():
  settings=saved_config()
  if not _workspace_online:
-  return {key:value for key,value in settings.items() if key not in ('coordination','personalSync','handoffSync','handoffApprovals')}
+  return {key:value for key,value in settings.items() if key not in ('coordination','personalSync','handoffSync','handoffApprovals','conversationSync')}
  return settings
 def clean_limits(x):
  def window(w):return {k:w.get(k) for k in ('usedPercent','windowDurationMins','resetsAt')} if isinstance(w,dict) else None

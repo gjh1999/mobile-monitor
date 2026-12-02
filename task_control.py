@@ -594,7 +594,7 @@ class TaskControl:
             raise ValueError('任务已暂停，请先点击继续。')
         if not self._send_allowed(tid, operation, action):
             raise ValueError('任务已暂停或移出，没有发送这条指令。')
-        accepted = send_user_message(
+        accepted = self._send_message(
             rpc, tid, operation, text, active_turn=active,
             guard=lambda: self._send_allowed(tid, operation, action),
         )
@@ -608,6 +608,9 @@ class TaskControl:
                     self.db.execute('UPDATE targets SET paused=0 WHERE id=?', (tid,))
                     self.db.commit()
         return '插队指令已交给当前会话，等待回复。' if active else '消息已交给当前任务，等待回复。'
+
+    def _send_message(self, rpc, thread, operation, text, *, active_turn, guard):
+        return send_user_message(rpc, thread, operation, text, active_turn=active_turn, guard=guard)
 
     def _drain(self, rpc, urgent=False):
         with self.lock:
