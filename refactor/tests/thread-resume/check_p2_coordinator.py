@@ -87,6 +87,9 @@ def run(args):
                      "-address-file", address) as server:
             url = wait_for(server, lambda: address.read_text().strip() if address.exists() else None)
             check_r51_file_entry(args.sync, root, url, args.qt)
+            if args.p3_handoff:
+                check_handoff(args.sync, root)
+                return
             with ThreadingHTTPServer(("127.0.0.1", 0), FixtureHandler) as model:
                 Thread(target=model.serve_forever, daemon=True).start()
                 try:
@@ -157,6 +160,35 @@ def check_r51_file_entry(sync, root, url, qt=False):
                 app.processEvents()
     assert (worktrees["B"] / "r51-entry.txt").read_bytes() == b"R51 project synchronization\n"
     print("R51 manual-sync future resolved with the original status after real Rust/PostgreSQL sync")
+
+
+def check_handoff(sync, root):
+    source, target = (root / f"r51-file-{key}" for key in "AB")
+    baseline = command("git", "-C", source, "rev-parse", "HEAD").strip()
+    command("git", "-C", target, "fetch", source, baseline)
+    command("git", "-C", target, "reset", "--mixed", baseline)
+    inventory = root / "handoff-inventory.json"
+    inventory.write_text('{"tasks":[],"threads":[],"ide_occupancies":[]}', encoding="utf-8")
+    recovered = root / "recovered"
+    recovered.mkdir()
+
+    def handoff(project, action, *args):
+        result = json.loads(command(sync, "handoff", action, "--project-dir", project,
+                                    "--handoff-id", "p3-wire", "--json", *args))
+        print(f"P3 {action} accepted", flush=True)
+        return result
+
+    handoff(source, "begin", "--target-device-id", "device_B")
+    handoff(source, "inventory", "--inventory", inventory)
+    handoff(source, "checkpoint")
+    handoff(source, "release")
+    handoff(target, "pull")
+    handoff(target, "acquire")
+    handoff(target, "recover", "--target-dir", recovered)
+    handoff(target, "reconcile")
+    verified = handoff(target, "verify", "--target-dir", recovered, "--target-inventory", inventory)
+    assert verified["verified"] and verified["receipt"]["execution_allowed"], verified
+    assert (recovered / "r51-entry.txt").read_bytes() == b"R51 project synchronization\n"
 
 
 def open_r51_sync_dialog(flow):
@@ -343,4 +375,5 @@ if __name__ == "__main__":
         parser.add_argument(f"--{name}", type=lambda path: Path(path).resolve(), required=True)
     parser.add_argument("--qt", action="store_true", help="also exercise the original Qt sync dialog")
     parser.add_argument("--p3-approvals", action="store_true", help="also exercise coordinator-backed native approvals")
+    parser.add_argument("--p3-handoff", action="store_true", help="exercise the real CLI handoff after file sync")
     run(parser.parse_args())

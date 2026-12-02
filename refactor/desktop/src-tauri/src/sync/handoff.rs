@@ -578,22 +578,23 @@ impl FixedSnapshot {
         Ok(snapshot)
     }
 
-    pub fn canonical_json(&self) -> Value {
+    fn canonical_entries(&self) -> Value {
         let mut entries = self.entries.clone();
         entries.sort_by(|left, right| left.path.cmp(&right.path));
+        Value::Array(entries.iter().map(ManifestEntry::to_json).collect())
+    }
+
+    pub fn canonical_json(&self) -> Value {
         Value::object(vec![
             ("branch", Value::str(self.branch.clone())),
-            (
-                "entries",
-                Value::Array(entries.iter().map(ManifestEntry::to_json).collect()),
-            ),
+            ("entries", self.canonical_entries()),
             ("snapshot_id", Value::str(self.snapshot_id.clone())),
             ("snapshot_seq", Value::Int(self.snapshot_seq)),
         ])
     }
 
     pub fn sha256(&self) -> String {
-        sha256_hex(self.canonical_json().serialize().as_bytes())
+        sha256_hex(self.canonical_entries().serialize().as_bytes())
     }
 
     pub fn entry_map(&self) -> BTreeMap<String, &ManifestEntry> {
@@ -1080,6 +1081,7 @@ impl HandoffEngine {
             encode_segment(handoff_id)
         );
         let value = self.client.get_json(&path)?;
+        let checkpoint = value.get("file_checkpoint").unwrap_or(&value);
         let now = now_epoch();
         let existing = self.store.get_handoff_record(handoff_id)?;
         let mut record = HandoffRecord {
@@ -1097,13 +1099,13 @@ impl HandoffEngine {
             fencing_token: value.int_field("fencing_token").unwrap_or(0),
             execution_allowed: value.bool_field("execution_allowed").unwrap_or(false),
             inventory_json: value.get("inventory").map(Value::serialize),
-            inventory_sha256: value.string_field("inventory_sha256"),
+            inventory_sha256: checkpoint.string_field("inventory_sha256"),
             inventory_source: existing
                 .as_ref()
                 .and_then(|row| row.inventory_source.clone()),
-            snapshot_id: value.string_field("snapshot_id"),
-            file_cursor: value.int_field("file_cursor"),
-            manifest_sha256: value.string_field("manifest_sha256"),
+            snapshot_id: checkpoint.string_field("snapshot_id"),
+            file_cursor: checkpoint.int_field("file_cursor"),
+            manifest_sha256: checkpoint.string_field("manifest_sha256"),
             manifest_json: None,
             last_operation_id: None,
             created_at: existing.as_ref().map(|row| row.created_at).unwrap_or(now),
