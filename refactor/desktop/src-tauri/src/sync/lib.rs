@@ -8,6 +8,7 @@
 pub mod branch;
 pub mod conversation;
 pub mod conversation_store;
+pub mod native_conversation;
 pub mod engine;
 pub mod error;
 pub mod fixture_server;
