@@ -38,7 +38,7 @@ HERE = Path(__file__).resolve()
 REPO_ROOT = HERE.parents[3]
 sys.path.insert(0, str(REPO_ROOT))
 
-from handoff import capture, find_session, prepare_resume, restore, session_info  # noqa: E402
+from handoff import capture, find_session, prepare_resume, restore, session_info, verify_installed_checkpoint  # noqa: E402
 
 PROJECT = 'c0-thread-resume'
 TURN_A_TOKEN = 'C0-TURN-A'
@@ -456,6 +456,10 @@ def main():
             binding = prepare_resume(dest, home_b)
             assert binding and Path(binding['cwd']).resolve() == dest.resolve(), binding
             session_b_file, = find_session(home_b, sid_a)
+            proof = verify_installed_checkpoint(
+                dest, home_b, PROJECT, sid_a, turn_a, sha_file(session_b_file), dest,
+            )
+            assert proof['thread_id'] == sid_a and proof['last_completed_turn_id'] == turn_a
             session_b_before = session_b_file.read_bytes()
             assert session_b_before == session_a, '恢复后的历史与封存记录不一致'
             sid_b, last_turn_before, history_cwd = session_info(session_b_before)

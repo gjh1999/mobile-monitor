@@ -629,6 +629,22 @@ def prepare_resume(cwd, home, executable=None):
     return install_resume(context, home, executable) if context else None
 
 
+def verify_installed_checkpoint(cwd, home, project, thread, turn, checksum, mapped_cwd):
+    """Verify a target checkpoint without starting a Codex turn."""
+    context = resume_context(cwd)
+    require(context is not None, '目标项目缺少原生会话交接记录')
+    require((context.project, context.thread, context.turn, context.checksum) ==
+            (project, thread, turn, checksum), '原生会话检查点与交接清单不一致')
+    require(context.cwd.resolve() == Path(mapped_cwd).resolve(strict=True), '目标会话路径映射不一致')
+    transcript = limited(context.private / 'session.jsonl')
+    require(sha(transcript) == checksum and session_info(transcript)[:2] == (thread, turn),
+            '原生会话检查点内容不一致')
+    state, _, _ = session_progress(home, thread, transcript, distinguish_ahead=True)
+    require(state == 'current', '目标原生记录尚未精确恢复至交接检查点')
+    return {'thread_id': thread, 'last_completed_turn_id': turn, 'native_sha256': checksum,
+            'mapped_cwd': str(context.cwd)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='action', required=True)
