@@ -158,6 +158,28 @@ impl HttpClient {
         content_type: Option<&str>,
         body: &[u8],
     ) -> Result<HttpResponse> {
+        let mut last_error = None;
+        for attempt in 0..3 {
+            match self.request_once(method, path, content_type, body) {
+                Ok(response) => return Ok(response),
+                Err(error) if attempt < 2 && is_transport_error(&error) => {
+                    last_error = Some(error);
+                    std::thread::sleep(Duration::from_millis(30 * (attempt as u64 + 1)));
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        Err(last_error
+            .unwrap_or_else(|| SyncError::Http("请求重试失败".to_string())))
+    }
+
+    fn request_once(
+        &self,
+        method: &str,
+        path: &str,
+        content_type: Option<&str>,
+        body: &[u8],
+    ) -> Result<HttpResponse> {
         let mut stream = TcpStream::connect((self.endpoint.host.as_str(), self.endpoint.port))
             .map_err(|error| {
                 SyncError::Http(format!(
@@ -183,9 +205,32 @@ impl HttpClient {
         stream.flush()?;
 
         let mut raw = Vec::new();
-        stream.read_to_end(&mut raw)?;
+        let mut buffer = [0u8; 8192];
+        loop {
+            match stream.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(read) => raw.extend_from_slice(&buffer[..read]),
+                Err(error)
+                    if !raw.is_empty()
+                        && matches!(
+                            error.kind(),
+                            std::io::ErrorKind::ConnectionReset
+                                | std::io::ErrorKind::ConnectionAborted
+                        ) =>
+                {
+                    // Windows 上服务端关闭连接时可能先返回 10054；只要已收到的
+                    // 字节能解析成完整响应，就按成功处理，并让解析层校验长度。
+                    break;
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
         parse_response(&raw)
     }
+}
+
+fn is_transport_error(error: &SyncError) -> bool {
+    matches!(error, SyncError::Io(_) | SyncError::Http(_))
 }
 
 fn non_success(response: &HttpResponse) -> SyncError {
@@ -229,6 +274,12 @@ fn parse_response(raw: &[u8]) -> Result<HttpResponse> {
         body = decode_chunked(&body)?;
     } else if let Some(length) = headers.get("content-length") {
         if let Ok(length) = length.parse::<usize>() {
+            if body.len() < length {
+                return Err(SyncError::Http(format!(
+                    "响应正文不完整：声明 {length} 字节，实际 {} 字节",
+                    body.len()
+                )));
+            }
             if body.len() > length {
                 body.truncate(length);
             }

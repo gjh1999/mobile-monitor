@@ -590,7 +590,8 @@ fn lost_response_retries_same_operation_id_without_duplicate_event() {
     let mut engine = bootstrap_at_40(&config);
     write_file(&config.project_dir, "p", fixture::V8.as_bytes());
 
-    server.set_drop_response_after_commit(true);
+    // 客户端单次请求最多尝试 3 次；让三次提交响应都丢失，进入待核对状态。
+    server.set_drop_commit_responses(3);
     let first = engine.sync_once().unwrap();
     assert_eq!(first.uploads_committed, 0, "{:?}", first);
     assert!(!first.errors.is_empty());
@@ -663,6 +664,363 @@ fn conflict_copy_write_failure_blocks_ack_until_retry() {
     assert_eq!(recovered.store().unresolved_conflicts().unwrap().len(), 1);
     let state = server.state().lock().unwrap();
     assert_eq!(state.acks.get(fixture::DEVICE_B).copied(), Some(41));
+}
+
+fn init_cli_project(name: &str, device: &str, server_url: &str) -> PathBuf {
+    let project = test_dir(name);
+    init_git(&project, fixture::BRANCH);
+    write_file(&project, "p", fixture::V7.as_bytes());
+    let output = run_cli(
+        &project,
+        &[
+            "init",
+            "--device-id",
+            device,
+            "--server-url",
+            server_url,
+            "--workspace-id",
+            fixture::WORKSPACE,
+        ],
+    );
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    project
+}
+
+#[test]
+fn schedule_policy_persists_and_gates_scheduled_sync() {
+    let server = FixtureServer::start(FixtureOptions::default()).unwrap();
+    let project = init_cli_project("cli-schedule", fixture::DEVICE_A, &server.base_url);
+
+    let baseline = run_cli(&project, &["sync", "--json"]);
+    assert!(baseline.status.success(), "{}", String::from_utf8_lossy(&baseline.stderr));
+
+    let configured = run_cli(&project, &["config", "--policy", "12h", "--json"]);
+    assert!(configured.status.success());
+    let value = cli_json(&configured);
+    let schedule = value.get("schedule").unwrap();
+    assert_eq!(schedule.string_field("policy").as_deref(), Some("12h"));
+    assert_eq!(schedule.bool_field("due"), Some(false));
+    assert!(schedule.int_field("next_due_at").unwrap() > lanxi_sync::store::now_epoch());
+
+    let skipped = run_cli(&project, &["sync", "--scheduled", "--json"]);
+    assert!(skipped.status.success());
+    let value = cli_json(&skipped);
+    assert_eq!(value.bool_field("skipped"), Some(true));
+    assert_eq!(value.string_field("reason").as_deref(), Some("not_due"));
+
+    let high = run_cli(&project, &["config", "--policy", "high", "--json"]);
+    assert!(high.status.success());
+    assert_eq!(
+        cli_json(&high)
+            .get("schedule")
+            .unwrap()
+            .bool_field("due"),
+        Some(true)
+    );
+    let scheduled = run_cli(&project, &["sync", "--scheduled", "--json"]);
+    assert!(scheduled.status.success(), "{}", String::from_utf8_lossy(&scheduled.stderr));
+    let value = cli_json(&scheduled);
+    assert_eq!(
+        value
+            .get("report")
+            .unwrap()
+            .int_field("cursor_after"),
+        Some(40)
+    );
+}
+
+#[test]
+fn enter_records_delay_and_syncs_when_due() {
+    let server = FixtureServer::start(FixtureOptions::default()).unwrap();
+    let project = init_cli_project("cli-enter", fixture::DEVICE_A, &server.base_url);
+    let configured = run_cli(&project, &["config", "--policy", "on-enter", "--json"]);
+    assert!(configured.status.success());
+    let entered = run_cli(&project, &["enter", "--no-sync", "--delay-ms", "5000", "--json"]);
+    assert!(entered.status.success());
+    let value = cli_json(&entered);
+    let schedule = value.get("schedule").unwrap();
+    assert_eq!(schedule.string_field("policy").as_deref(), Some("on-enter"));
+    assert_eq!(schedule.bool_field("due"), Some(false));
+    assert!(schedule.int_field("next_due_at").unwrap() >= lanxi_sync::store::now_epoch() + 4);
+    assert!(value.get("report").is_none());
+
+    let synced = run_cli(&project, &["enter", "--delay-ms", "0", "--json"]);
+    assert!(synced.status.success(), "{}", String::from_utf8_lossy(&synced.stderr));
+    let value = cli_json(&synced);
+    assert_eq!(value.bool_field("entered"), Some(true));
+    assert_eq!(
+        value.get("report").unwrap().int_field("cursor_after"),
+        Some(40)
+    );
+}
+
+#[test]
+fn lease_commands_acquire_renew_release_and_status() {
+    let server = FixtureServer::start(FixtureOptions::default()).unwrap();
+    let project = init_cli_project("cli-lease", fixture::DEVICE_A, &server.base_url);
+
+    let status = run_cli(&project, &["lease", "status", "--json"]);
+    assert!(status.status.success());
+    assert!(cli_json(&status).get("lease").unwrap().is_null());
+
+    let acquired = run_cli(&project, &["lease", "acquire", "--json"]);
+    assert!(acquired.status.success(), "{}", String::from_utf8_lossy(&acquired.stderr));
+    let value = cli_json(&acquired);
+    let lease = value.get("lease").unwrap();
+    assert_eq!(lease.string_field("lease_id").as_deref(), Some("lease-A-17"));
+    assert_eq!(lease.int_field("fencing_token"), Some(17));
+
+    let renewed = run_cli(&project, &["lease", "renew", "--json"]);
+    assert!(renewed.status.success());
+    assert_eq!(
+        cli_json(&renewed)
+            .get("lease")
+            .unwrap()
+            .int_field("fencing_token"),
+        Some(17)
+    );
+    let status = run_cli(&project, &["lease", "status", "--json"]);
+    assert_eq!(
+        cli_json(&status)
+            .get("lease")
+            .unwrap()
+            .string_field("lease_id")
+            .as_deref(),
+        Some("lease-A-17")
+    );
+
+    let released = run_cli(&project, &["lease", "release", "--json"]);
+    assert!(released.status.success());
+    assert_eq!(cli_json(&released).bool_field("released"), Some(true));
+    let status = run_cli(&project, &["lease", "status", "--json"]);
+    assert!(cli_json(&status).get("lease").unwrap().is_null());
+    assert!(server.state().lock().unwrap().lease.is_none());
+}
+
+#[test]
+fn conflict_commands_resolve_keep_remote_then_resubmit_keep_local() {
+    let server = FixtureServer::start(FixtureOptions::default()).unwrap();
+    let config = make_project("cli-conflict", fixture::DEVICE_B, &server.base_url);
+    let initialized = run_cli(
+        &config.project_dir,
+        &[
+            "init",
+            "--device-id",
+            fixture::DEVICE_B,
+            "--server-url",
+            &server.base_url,
+            "--workspace-id",
+            fixture::WORKSPACE,
+        ],
+    );
+    assert!(initialized.status.success());
+    let mut engine = bootstrap_at_40(&config);
+    let local_bytes = b"local conflict bytes\n";
+    write_file(&config.project_dir, "p", local_bytes);
+    seed_event_41(&server);
+    let report = engine.sync_once().unwrap();
+    assert!(report.conflicts >= 1, "{:?}", report);
+    drop(engine);
+
+    let evidence = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("evidence")
+        .join("conflict");
+    fs::create_dir_all(&evidence).unwrap();
+    let listed = run_cli(&config.project_dir, &["conflict", "list", "--json"]);
+    assert!(listed.status.success());
+    fs::write(evidence.join("conflict-list.json"), &listed.stdout).unwrap();
+    let conflicts = cli_json(&listed);
+    let entries = conflicts.get("conflicts").unwrap().as_array().unwrap();
+    assert!(!entries.is_empty());
+    let conflict_id = entries[0].int_field("id").unwrap();
+
+    let resolved = run_cli(
+        &config.project_dir,
+        &[
+            "conflict",
+            "resolve",
+            "--conflict-id",
+            &conflict_id.to_string(),
+            "--action",
+            "keep-remote",
+            "--json",
+        ],
+    );
+    assert!(resolved.status.success(), "{}", String::from_utf8_lossy(&resolved.stderr));
+    fs::write(evidence.join("resolve-keep-remote.json"), &resolved.stdout).unwrap();
+    assert_eq!(cli_json(&resolved).bool_field("resolved"), Some(true));
+    assert_eq!(
+        read_file(&config.project_dir, "p"),
+        fixture::V8.as_bytes()
+    );
+
+    // 远端继续前进，本机再次修改：先产生冲突，再逐一 keep-local。
+    server
+        .seed_commit(
+            "op-2",
+            fixture::DEVICE_A,
+            OpType::Updated,
+            "p",
+            8,
+            Some(fixture::V9.as_bytes()),
+            None,
+            None,
+        )
+        .unwrap();
+    write_file(&config.project_dir, "p", b"second local edit\n");
+    server.clear_lease();
+    let mut engine = SyncEngine::new(config.clone()).unwrap();
+    let report = engine.sync_once().unwrap();
+    assert!(report.conflicts >= 1, "{:?}", report);
+    drop(engine);
+
+    for _ in 0..5 {
+        let listed = run_cli(&config.project_dir, &["conflict", "list", "--json"]);
+        assert!(listed.status.success());
+        let value = cli_json(&listed);
+        let entries = value.get("conflicts").unwrap().as_array().unwrap();
+        if entries.is_empty() {
+            break;
+        }
+        for entry in entries {
+            let id = entry.int_field("id").unwrap();
+            let resolved = run_cli(
+                &config.project_dir,
+                &[
+                    "conflict",
+                    "resolve",
+                    "--conflict-id",
+                    &id.to_string(),
+                    "--action",
+                    "keep-local",
+                    "--json",
+                ],
+            );
+            assert!(
+                resolved.status.success(),
+                "{}",
+                String::from_utf8_lossy(&resolved.stderr)
+            );
+            fs::write(
+                evidence.join(format!("resolve-keep-local-{id}.json")),
+                &resolved.stdout,
+            )
+            .unwrap();
+        }
+    }
+
+    let synced = run_cli(&config.project_dir, &["sync", "--json"]);
+    assert!(synced.status.success(), "{}", String::from_utf8_lossy(&synced.stderr));
+    let value = cli_json(&synced);
+    assert_eq!(
+        value
+            .get("report")
+            .unwrap()
+            .int_field("cursor_after"),
+        Some(43)
+    );
+    assert_eq!(
+        read_file(&config.project_dir, "p"),
+        b"second local edit\n"
+    );
+    let state = server.state().lock().unwrap();
+    assert_eq!(state.head_seq, 43);
+    assert_eq!(
+        state.paths.get("p").unwrap().sha256.as_deref(),
+        Some(sha256_hex(b"second local edit\n").as_str())
+    );
+    drop(state);
+    let final_status = run_cli(&config.project_dir, &["status", "--json"]);
+    assert!(final_status.status.success());
+    fs::write(evidence.join("final-status.json"), final_status.stdout).unwrap();
+}
+
+#[test]
+fn accept_delete_rejected_when_remote_file_still_exists() {
+    let server = FixtureServer::start(FixtureOptions::default()).unwrap();
+    let config = make_project("accept-delete", fixture::DEVICE_B, &server.base_url);
+    let mut engine = bootstrap_at_40(&config);
+    let local_bytes = b"local bytes for accept-delete regression\n";
+    write_file(&config.project_dir, "p", local_bytes);
+    seed_event_41(&server);
+    let report = engine.sync_once().unwrap();
+    assert!(report.conflicts >= 1, "{:?}", report);
+
+    let pending_before = engine.store().list_pending().unwrap().len();
+    let conflicts_before = engine.store().unresolved_conflicts().unwrap().len();
+    let conflict_id = engine.store().unresolved_conflicts().unwrap()[0].id;
+    let error = engine
+        .resolve_conflict(conflict_id, "accept-delete", None)
+        .unwrap_err();
+    assert!(
+        error.to_string().contains("accept-delete"),
+        "unexpected error: {error}"
+    );
+    assert_eq!(read_file(&config.project_dir, "p"), local_bytes);
+    assert_eq!(
+        engine.store().list_pending().unwrap().len(),
+        pending_before
+    );
+    assert_eq!(
+        engine.store().unresolved_conflicts().unwrap().len(),
+        conflicts_before
+    );
+    // 正常清理：远端文件存在时使用 keep-remote。
+    engine
+        .resolve_conflict(conflict_id, "keep-remote", None)
+        .unwrap();
+}
+
+#[test]
+fn transient_ack_connection_reset_is_retried_without_failing_the_report() {
+    let server = FixtureServer::start(FixtureOptions::default()).unwrap();
+    let config = make_project("ack-reset", fixture::DEVICE_B, &server.base_url);
+    let _engine = bootstrap_at_40(&config);
+    seed_event_41(&server);
+    // 客户端单次请求最多尝试 3 次；让首轮 ACK 的 3 次尝试都收不到响应，
+    // 再由同一轮稍后的第二次 send_ack 成功，验证错误聚合。
+    server.set_drop_ack_responses(3);
+
+    let mut engine = SyncEngine::new(config.clone()).unwrap();
+    let report = engine.sync_once().unwrap();
+    assert!(report.complete, "{:?}", report);
+    assert!(report.errors.is_empty(), "{:?}", report);
+    assert!(
+        report.warnings.iter().any(|warning| warning.contains("后续 ACK 已成功")),
+        "{:?}",
+        report
+    );
+    assert_eq!(report.cursor_after, 41);
+    assert_eq!(report.ack_after, 41);
+    let state = server.state().lock().unwrap();
+    assert_eq!(state.acks.get(fixture::DEVICE_B).copied(), Some(41));
+}
+
+#[test]
+fn manual_merge_checks_branch_before_upload() {
+    let server = FixtureServer::start(FixtureOptions::default()).unwrap();
+    let project = init_cli_project("cli-merge", fixture::DEVICE_B, &server.base_url);
+    fs::write(
+        project.join(".git").join("HEAD"),
+        "ref: refs/heads/feature\n",
+    )
+    .unwrap();
+    let output = run_cli(&project, &["merge", "--json"]);
+    assert_eq!(output.status.code(), Some(2));
+    let value = cli_json(&output);
+    let report = value.get("report").unwrap();
+    assert_eq!(report.bool_field("paused"), Some(true));
+    assert!(report
+        .string_field("paused_reason")
+        .unwrap_or_default()
+        .contains("branch_mismatch"));
+    assert_eq!(report.int_field("cursor_after"), Some(0));
+    let state = server.state().lock().unwrap();
+    assert_eq!(state.head_seq, 40);
 }
 
 fn run_cli(project: &Path, args: &[&str]) -> std::process::Output {
@@ -822,6 +1180,41 @@ fn blackbox_cli_status_and_sync_demo_writes_evidence() {
         Some(sha256_hex(fixture::V8.as_bytes()).as_str())
     );
 
+    let schedule_12h = run_cli(&project_b, &["config", "--policy", "12h", "--json"]);
+    assert!(schedule_12h.status.success());
+    let scheduled_skip = run_cli(&project_b, &["sync", "--scheduled", "--json"]);
+    assert!(scheduled_skip.status.success());
+    assert_eq!(
+        cli_json(&scheduled_skip).bool_field("skipped"),
+        Some(true)
+    );
+    let schedule_on_enter = run_cli(&project_b, &["config", "--policy", "on-enter", "--json"]);
+    assert!(schedule_on_enter.status.success());
+    let enter = run_cli(
+        &project_b,
+        &["enter", "--no-sync", "--delay-ms", "5000", "--json"],
+    );
+    assert!(enter.status.success());
+    assert_eq!(
+        cli_json(&enter)
+            .get("schedule")
+            .unwrap()
+            .bool_field("due"),
+        Some(false)
+    );
+    let schedule_high = run_cli(&project_b, &["config", "--policy", "high", "--json"]);
+    assert!(schedule_high.status.success());
+    let conflict_list = run_cli(&project_b, &["conflict", "list", "--json"]);
+    assert!(conflict_list.status.success());
+    let lease_acquire = run_cli(&project_a, &["lease", "acquire", "--json"]);
+    assert!(lease_acquire.status.success());
+    let lease_renew = run_cli(&project_a, &["lease", "renew", "--json"]);
+    assert!(lease_renew.status.success());
+    let lease_status = run_cli(&project_a, &["lease", "status", "--json"]);
+    assert!(lease_status.status.success());
+    let lease_release = run_cli(&project_a, &["lease", "release", "--json"]);
+    assert!(lease_release.status.success());
+
     let evidence = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("evidence")
         .join("cli");
@@ -835,7 +1228,14 @@ fn blackbox_cli_status_and_sync_demo_writes_evidence() {
              lanxi-sync sync --project-dir <A> --json\n\
              lanxi-sync sync --project-dir <A> --json   # p 从 v7 改为 v8 后\n\
              lanxi-sync sync --project-dir <B> --json\n\
-             lanxi-sync status --project-dir <B> --json\n",
+             lanxi-sync status --project-dir <B> --json\n\
+             lanxi-sync config --project-dir <B> --policy 12h --json\n\
+             lanxi-sync sync --project-dir <B> --scheduled --json\n\
+             lanxi-sync config --project-dir <B> --policy on-enter --json\n\
+             lanxi-sync enter --project-dir <B> --no-sync --delay-ms 5000 --json\n\
+             lanxi-sync config --project-dir <B> --policy high --json\n\
+             lanxi-sync conflict list --project-dir <B> --json\n\
+             lanxi-sync lease acquire|renew|status|release --project-dir <A> --json\n",
             server.base_url, server.base_url
         ),
     )
@@ -845,5 +1245,19 @@ fn blackbox_cli_status_and_sync_demo_writes_evidence() {
     fs::write(evidence.join("sync-a-after-edit.json"), a_second.stdout).unwrap();
     fs::write(evidence.join("sync-b-after-event.json"), b_second.stdout).unwrap();
     fs::write(evidence.join("status-b-after.json"), b_status.stdout).unwrap();
+    fs::write(evidence.join("schedule-12h.json"), schedule_12h.stdout).unwrap();
+    fs::write(evidence.join("scheduled-skip.json"), scheduled_skip.stdout).unwrap();
+    fs::write(
+        evidence.join("schedule-on-enter.json"),
+        schedule_on_enter.stdout,
+    )
+    .unwrap();
+    fs::write(evidence.join("enter-no-sync.json"), enter.stdout).unwrap();
+    fs::write(evidence.join("schedule-high.json"), schedule_high.stdout).unwrap();
+    fs::write(evidence.join("conflict-list.json"), conflict_list.stdout).unwrap();
+    fs::write(evidence.join("lease-acquire.json"), lease_acquire.stdout).unwrap();
+    fs::write(evidence.join("lease-renew.json"), lease_renew.stdout).unwrap();
+    fs::write(evidence.join("lease-status.json"), lease_status.stdout).unwrap();
+    fs::write(evidence.join("lease-release.json"), lease_release.stdout).unwrap();
     fs::write(evidence.join("server-state.json"), server_state.serialize()).unwrap();
 }

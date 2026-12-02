@@ -13,6 +13,7 @@ use crate::http::HttpClient;
 use crate::json::Value;
 use crate::protocol::{self, Lease, OpType, Operation};
 use crate::scan::{self, ScannedFile, STATE_DIR_NAME};
+use crate::schedule::{Policy, ScheduleState};
 use crate::sha256::{sha256_file, sha256_hex};
 use crate::store::{
     now_epoch, AckRecord, ApplicationRecord, ConflictRecord, Cursor, PathState, PendingUpload,
@@ -191,6 +192,7 @@ pub struct SyncReport {
     pub errors: Vec<String>,
     pub warnings: Vec<String>,
     pub complete: bool,
+    pub manual: bool,
 }
 
 impl SyncReport {
@@ -219,6 +221,7 @@ impl SyncReport {
             ("errors", string_array(&self.errors)),
             ("warnings", string_array(&self.warnings)),
             ("complete", Value::Bool(self.complete)),
+            ("manual", Value::Bool(self.manual)),
         ])
     }
 }
@@ -241,6 +244,8 @@ pub struct StatusReport {
     pub conflicts: Vec<ConflictRecord>,
     pub ack_log: Vec<AckRecord>,
     pub unfinished_applications: usize,
+    pub schedule: ScheduleState,
+    pub lease: Option<Lease>,
     pub sqlite_version: String,
     pub warnings: Vec<String>,
 }
@@ -351,8 +356,26 @@ impl StatusReport {
                         .collect(),
                 ),
             ),
+            ("schedule", self.schedule.to_json()),
+            ("lease", lease_value(&self.lease)),
             ("warnings", string_array(&self.warnings)),
         ])
+    }
+}
+
+fn lease_value(lease: &Option<Lease>) -> Value {
+    match lease {
+        Some(lease) => Value::object(vec![
+            ("lease_id", Value::str(lease.lease_id.clone())),
+            ("device_id", Value::str(lease.device_id.clone())),
+            ("fencing_token", Value::Int(lease.fencing_token)),
+            ("expires_at", Value::Int(lease.expires_at)),
+            (
+                "expired",
+                Value::Bool(now_epoch() >= lease.expires_at),
+            ),
+        ]),
+        None => Value::Null,
     }
 }
 
@@ -391,6 +414,7 @@ pub struct SyncEngine {
     faults: Faults,
     lease: Option<Lease>,
     lease_acquired_this_run: bool,
+    lease_persisted: bool,
 }
 
 impl SyncEngine {
@@ -404,6 +428,7 @@ impl SyncEngine {
             faults: Faults::default(),
             lease: None,
             lease_acquired_this_run: false,
+            lease_persisted: false,
         })
     }
 
@@ -451,12 +476,231 @@ impl SyncEngine {
             conflicts: self.store.unresolved_conflicts()?,
             ack_log: self.store.ack_log()?,
             unfinished_applications: self.store.list_unfinished_applications()?.len(),
+            schedule: ScheduleState::load(&self.store)?,
+            lease: self.store.load_lease()?,
             sqlite_version: self.store.sqlite_version(),
             warnings: scan_report.warnings,
         })
     }
 
+    pub fn schedule(&self) -> Result<ScheduleState> {
+        ScheduleState::load(&self.store)
+    }
+
+    pub fn set_schedule_policy(&self, policy: Policy) -> Result<ScheduleState> {
+        ScheduleState::set_policy(&self.store, policy)
+    }
+
+    pub fn record_enter(&self, delay_ms: u64) -> Result<ScheduleState> {
+        ScheduleState::record_enter(&self.store, delay_ms)
+    }
+
+    pub fn is_due(&self) -> Result<bool> {
+        Ok(self.schedule()?.is_due(now_epoch()))
+    }
+
+    pub fn lease_status(&self) -> Result<Option<Lease>> {
+        self.store.load_lease()
+    }
+
+    /// 独立取得租约并持久化，供后续 sync 复用；不会在一轮同步结束时释放。
+    pub fn lease_acquire(&mut self) -> Result<Lease> {
+        if let Some(lease) = self.store.load_lease()? {
+            self.lease = Some(lease.clone());
+            self.lease_persisted = true;
+            return Ok(lease);
+        }
+        let lease = self.acquire_lease_from_server()?;
+        self.store.save_lease(&lease)?;
+        self.lease = Some(lease.clone());
+        self.lease_persisted = true;
+        self.lease_acquired_this_run = false;
+        Ok(lease)
+    }
+
+    pub fn lease_renew(&mut self) -> Result<Lease> {
+        let current = self
+            .store
+            .load_lease()?
+            .or_else(|| self.lease.clone())
+            .ok_or_else(|| SyncError::Config("本机没有已保存的租约".to_string()))?;
+        let path = format!(
+            "/api/v1/workspaces/{}/lease/renew",
+            crate::http::encode_segment(&self.config.workspace_id)
+        );
+        let body = Value::object(vec![
+            ("lease_id", Value::str(current.lease_id.clone())),
+            ("fencing_token", Value::Int(current.fencing_token)),
+        ]);
+        let value = self.client.post_json(&path, &body)?;
+        let lease = Lease::parse(&value)?;
+        self.store.save_lease(&lease)?;
+        self.lease = Some(lease.clone());
+        self.lease_persisted = true;
+        Ok(lease)
+    }
+
+    pub fn lease_release(&mut self) -> Result<Lease> {
+        let current = self
+            .store
+            .load_lease()?
+            .or_else(|| self.lease.clone())
+            .ok_or_else(|| SyncError::Config("本机没有已保存的租约".to_string()))?;
+        let path = format!(
+            "/api/v1/workspaces/{}/lease/release",
+            crate::http::encode_segment(&self.config.workspace_id)
+        );
+        let body = Value::object(vec![
+            ("lease_id", Value::str(current.lease_id.clone())),
+            ("fencing_token", Value::Int(current.fencing_token)),
+        ]);
+        match self.client.post_json(&path, &body) {
+            Ok(_) => {}
+            Err(error)
+                if matches!(
+                    protocol::error_code(&error),
+                    Some("lease_expired" | "lease_fenced" | "lease_required")
+                ) =>
+            {
+                // 服务端已没有该租约（可能续租失败或已换主）；本机清除即可。
+            }
+            Err(error) => return Err(error),
+        }
+        self.store.clear_lease()?;
+        self.lease = None;
+        self.lease_persisted = false;
+        self.lease_acquired_this_run = false;
+        Ok(current)
+    }
+
+    pub fn list_conflicts(&self) -> Result<Vec<ConflictRecord>> {
+        self.store.unresolved_conflicts()
+    }
+
+    pub fn resolve_conflict(
+        &mut self,
+        conflict_id: i64,
+        action: &str,
+        merged_file: Option<&Path>,
+    ) -> Result<Value> {
+        let conflict = self
+            .store
+            .get_conflict(conflict_id)?
+            .ok_or_else(|| SyncError::Config(format!("冲突 {conflict_id} 不存在")))?;
+        if conflict.resolved {
+            return Err(SyncError::Config(format!(
+                "冲突 {conflict_id} 已解决"
+            )));
+        }
+        if action != "keep-local"
+            && action != "keep-remote"
+            && action != "merge"
+            && action != "accept-delete"
+        {
+            return Err(SyncError::Config(format!(
+                "未知冲突处理动作 {action}；可选 keep-local|keep-remote|merge|accept-delete"
+            )));
+        }
+        let label = format!("resolve-{conflict_id}");
+        match action {
+            "keep-local" => {
+                let local = self.local_state(&conflict.path)?;
+                if !local.exists {
+                    return Err(SyncError::Config(format!(
+                        "本机文件 {} 不存在，无法保留本机版本",
+                        conflict.path
+                    )));
+                }
+            }
+            "keep-remote" => {
+                if conflict.remote_deleted {
+                    self.backup_path(&label, &conflict.path)?;
+                    self.delete_target(&conflict.path)?;
+                } else {
+                    let remote_copy = conflict.remote_copy.as_deref().ok_or_else(|| {
+                        SyncError::Config(format!(
+                            "冲突 {conflict_id} 缺少远端副本，无法保留远端"
+                        ))
+                    })?;
+                    let remote_path = self.store.state_dir().join(remote_copy);
+                    let bytes = fs::read(&remote_path).map_err(|error| {
+                        SyncError::Config(format!(
+                            "读取远端副本 {} 失败: {error}",
+                            remote_path.display()
+                        ))
+                    })?;
+                    if let Some(expected) = &conflict.remote_sha256 {
+                        let actual = sha256_hex(&bytes);
+                        if actual != *expected {
+                            return Err(SyncError::Protocol(format!(
+                                "远端副本哈希不符: {}",
+                                conflict.path
+                            )));
+                        }
+                    }
+                    self.backup_path(&label, &conflict.path)?;
+                    self.write_target(
+                        &conflict.path,
+                        &bytes,
+                        conflict.remote_sha256.as_deref(),
+                    )?;
+                }
+            }
+            "merge" => {
+                let merged_file = merged_file.ok_or_else(|| {
+                    SyncError::Config("merge 需要 --file <合并结果文件>".to_string())
+                })?;
+                let bytes = fs::read(merged_file).map_err(|error| {
+                    SyncError::Config(format!(
+                        "读取合并结果 {} 失败: {error}",
+                        merged_file.display()
+                    ))
+                })?;
+                self.backup_path(&label, &conflict.path)?;
+                self.write_target(&conflict.path, &bytes, None)?;
+            }
+            "accept-delete" => {
+                if !conflict.remote_deleted {
+                    return Err(SyncError::Config(format!(
+                        "冲突 {conflict_id} 的远端文件仍存在，accept-delete 仅用于远端删除"
+                    )));
+                }
+                self.backup_path(&label, &conflict.path)?;
+                self.delete_target(&conflict.path)?;
+            }
+            _ => unreachable!(),
+        }
+        self.store.transaction(|store| {
+            store.mark_conflict_resolved(conflict_id)?;
+            store.delete_pending_for_path(&conflict.path)?;
+            Ok(())
+        })?;
+        let local = self.local_state(&conflict.path).ok();
+        Ok(Value::object(vec![
+            ("resolved", Value::Bool(true)),
+            ("conflict_id", Value::Int(conflict_id)),
+            ("action", Value::str(action.to_string())),
+            ("path", Value::str(conflict.path.clone())),
+            (
+                "local_sha256",
+                option_string(&local.and_then(|state| state.sha256)),
+            ),
+            (
+                "next_step",
+                Value::str("运行 sync 以最新远端基线重新提交或确认"),
+            ),
+        ]))
+    }
+
     pub fn sync_once(&mut self) -> Result<SyncReport> {
+        self.sync_once_with_mode(false)
+    }
+
+    pub fn sync_once_manual(&mut self) -> Result<SyncReport> {
+        self.sync_once_with_mode(true)
+    }
+
+    fn sync_once_with_mode(&mut self, manual: bool) -> Result<SyncReport> {
         let cursor_before = self
             .store
             .get_cursor(STREAM_FILES)?
@@ -472,6 +716,7 @@ impl SyncEngine {
             cursor_after: cursor_before,
             ack_before,
             ack_after: ack_before,
+            manual,
             ..SyncReport::default()
         };
 
@@ -484,7 +729,18 @@ impl SyncEngine {
             return Ok(report);
         }
 
-        report.recoveries = self.recover_applications()?;
+        match self.recover_applications() {
+            Ok(recovered) => report.recoveries = recovered,
+            Err(error) if is_transient(&error) => {
+                report
+                    .errors
+                    .push(format!("恢复未完成应用记录遇到连接错误: {error}"));
+                report.complete = false;
+                self.refresh_report_counters(&mut report)?;
+                return Ok(report);
+            }
+            Err(error) => return Err(error),
+        }
 
         if self.store.get_cursor(STREAM_FILES)?.is_none() {
             match self.bootstrap_from_manifest(&mut report) {
@@ -516,6 +772,7 @@ impl SyncEngine {
 
         self.refresh_report_counters(&mut report)?;
         report.complete = !report.paused && report.errors.is_empty();
+        ScheduleState::mark_sync(&self.store, report.complete)?;
         Ok(report)
     }
 
@@ -878,6 +1135,10 @@ impl SyncEngine {
                     match code {
                         "lease_expired" | "lease_fenced" | "lease_required" => {
                             self.lease = None;
+                            if self.lease_persisted {
+                                self.store.clear_lease()?;
+                                self.lease_persisted = false;
+                            }
                             match self.ensure_lease() {
                                 Ok(lease) => {
                                     self.lease = Some(lease);
@@ -1001,6 +1262,18 @@ impl SyncEngine {
         if let Some(lease) = &self.lease {
             return Ok(lease.clone());
         }
+        if let Some(lease) = self.store.load_lease()? {
+            self.lease = Some(lease.clone());
+            self.lease_persisted = true;
+            return Ok(lease);
+        }
+        let lease = self.acquire_lease_from_server()?;
+        self.lease = Some(lease.clone());
+        self.lease_acquired_this_run = true;
+        Ok(lease)
+    }
+
+    fn acquire_lease_from_server(&self) -> Result<Lease> {
         let path = format!(
             "/api/v1/workspaces/{}/lease/acquire",
             crate::http::encode_segment(&self.config.workspace_id)
@@ -1010,12 +1283,14 @@ impl SyncEngine {
             ("ttl_seconds", Value::Int(30)),
         ]);
         let value = self.client.post_json(&path, &body)?;
-        let lease = Lease::parse(&value)?;
-        self.lease_acquired_this_run = true;
-        Ok(lease)
+        Lease::parse(&value)
     }
 
     fn release_lease(&mut self) {
+        if self.lease_persisted {
+            self.lease = None;
+            return;
+        }
         if !self.lease_acquired_this_run {
             self.lease = None;
             return;
@@ -1052,7 +1327,16 @@ impl SyncEngine {
                     let details = protocol::error_details(&error)
                         .cloned()
                         .unwrap_or(Value::Null);
-                    self.reconcile_snapshot(&details, report)?;
+                    match self.reconcile_snapshot(&details, report) {
+                        Ok(()) => {}
+                        Err(reconcile_error) if is_transient(&reconcile_error) => {
+                            report.errors.push(format!(
+                                "快照对账遇到连接错误，保留游标待重试: {reconcile_error}"
+                            ));
+                            return Ok(());
+                        }
+                        Err(reconcile_error) => return Err(reconcile_error),
+                    }
                     continue;
                 }
                 Err(error) if is_transient(&error) => {
@@ -1069,6 +1353,7 @@ impl SyncEngine {
                 break;
             }
             let mut progressed = false;
+            let mut transient_stop = false;
             for event_value in events {
                 let event = protocol::parse_event(event_value, &self.config.workspace_id)?;
                 let current = self.store.ensure_cursor(STREAM_FILES)?.last_applied_seq;
@@ -1082,7 +1367,19 @@ impl SyncEngine {
                         event.seq
                     )));
                 }
-                match self.apply_event(&event)? {
+                let outcome = match self.apply_event(&event) {
+                    Ok(outcome) => outcome,
+                    Err(error) if is_transient(&error) => {
+                        report.errors.push(format!(
+                            "应用事件 {} 遇到连接错误，游标停在 {current}: {error}",
+                            event.seq
+                        ));
+                        transient_stop = true;
+                        break;
+                    }
+                    Err(error) => return Err(error),
+                };
+                match outcome {
                     ApplyOutcome::Applied => {
                         report.events_applied += 1;
                         progressed = true;
@@ -1096,6 +1393,10 @@ impl SyncEngine {
                         report.events_skipped += 1;
                     }
                 }
+            }
+            if transient_stop {
+                self.send_ack(report)?;
+                return Ok(());
             }
             if !progressed {
                 break;
@@ -1508,6 +1809,22 @@ impl SyncEngine {
                     head,
                 )?;
                 report.ack_after = cursor.last_applied_seq;
+                // 同一轮中较早的 ACK 失败若已被后续成功 ACK 覆盖，保留为警告，
+                // 不再让它把最终报告标记为失败。
+                let mut recovered = Vec::new();
+                report.errors.retain(|message| {
+                    if message.starts_with("发送 ACK ") {
+                        recovered.push(message.clone());
+                        false
+                    } else {
+                        true
+                    }
+                });
+                for message in recovered {
+                    report
+                        .warnings
+                        .push(format!("{message}；后续 ACK 已成功"));
+                }
                 Ok(())
             }
             Err(error) => {
@@ -1801,7 +2118,14 @@ impl SyncEngine {
             crate::http::encode_segment(&self.config.workspace_id),
             sha
         );
-        let bytes = self.client.get_bytes(&path)?;
+        let bytes = match self.client.get_bytes(&path) {
+            Ok(bytes) => bytes,
+            Err(error) if is_transient(&error) => {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                self.client.get_bytes(&path)?
+            }
+            Err(error) => return Err(error),
+        };
         let actual = sha256_hex(&bytes);
         if actual != sha {
             return Err(SyncError::Protocol(format!(

@@ -1,0 +1,1 @@
+{"action":"keep-remote","conflict_id":1,"local_sha256":"0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263","next_step":"运行 sync 以最新远端基线重新提交或确认","path":"p","resolved":true}

@@ -12,6 +12,7 @@ pub mod http;
 pub mod json;
 pub mod protocol;
 pub mod scan;
+pub mod schedule;
 pub mod sha256;
 pub mod sqlite;
 pub mod store;

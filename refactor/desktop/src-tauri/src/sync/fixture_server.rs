@@ -101,7 +101,8 @@ pub struct FixtureState {
     pub lease: Option<FixtureLease>,
     pub next_fencing: i64,
     pub expire_history_after: Option<i64>,
-    pub drop_response_after_commit: bool,
+    pub drop_commit_responses: usize,
+    pub drop_ack_responses: usize,
     pub snapshots: BTreeMap<String, FixtureSnapshot>,
     pub request_log: Vec<String>,
     pub now: i64,
@@ -159,7 +160,8 @@ impl FixtureState {
             lease,
             next_fencing,
             expire_history_after: None,
-            drop_response_after_commit: false,
+            drop_commit_responses: 0,
+            drop_ack_responses: 0,
             snapshots: BTreeMap::new(),
             request_log: Vec::new(),
             now: fixture::T0,
@@ -308,9 +310,16 @@ impl FixtureServer {
         state.expire_history_after = value;
     }
 
-    pub fn set_drop_response_after_commit(&self, value: bool) {
+    /// 让接下来 N 次提交响应被连接重置丢弃；服务端仍按幂等规则提交或重放。
+    pub fn set_drop_commit_responses(&self, count: usize) {
         let mut state = self.state.lock().unwrap();
-        state.drop_response_after_commit = value;
+        state.drop_commit_responses = count;
+    }
+
+    /// 让接下来 N 次 ACK 已写入服务端状态但响应被连接重置丢弃。
+    pub fn set_drop_ack_responses(&self, count: usize) {
+        let mut state = self.state.lock().unwrap();
+        state.drop_ack_responses = count;
     }
 
     pub fn set_lease(&self, device_id: &str, token: i64) {
@@ -322,6 +331,11 @@ impl FixtureServer {
             expires_at: state.now + 30,
         });
         state.next_fencing = token + 1;
+    }
+
+    pub fn clear_lease(&self) {
+        let mut state = self.state.lock().unwrap();
+        state.lease = None;
     }
 }
 
@@ -470,6 +484,8 @@ fn handle_connection(
     }
     if let Some(response) = response {
         write_response(&mut stream, &response)?;
+        // 发送 FIN 而不是直接丢弃连接，降低 Windows 上客户端收到 10054 的概率。
+        let _ = stream.shutdown(std::net::Shutdown::Write);
     }
     Ok(())
 }
@@ -552,8 +568,8 @@ fn route(state: &mut FixtureState, request: &HttpRequest) -> RouteResult {
                 };
                 match submit_operation(state, request, &device) {
                     Ok((replayed, receipt)) => {
-                        if state.drop_response_after_commit && !replayed {
-                            state.drop_response_after_commit = false;
+                        if state.drop_commit_responses > 0 {
+                            state.drop_commit_responses -= 1;
                             return RouteResult::DropConnection;
                         }
                         let operation_id = receipt.string_field("operation_id").unwrap_or_default();
@@ -594,7 +610,13 @@ fn route(state: &mut FixtureState, request: &HttpRequest) -> RouteResult {
                     }
                 };
                 match ack_response(state, request, &device) {
-                    Ok(value) => RouteResult::Response(json_response(200, &value)),
+                    Ok(value) => {
+                        if state.drop_ack_responses > 0 {
+                            state.drop_ack_responses -= 1;
+                            return RouteResult::DropConnection;
+                        }
+                        RouteResult::Response(json_response(200, &value))
+                    }
                     Err(error) => RouteResult::Response(error_response(&workspace, error)),
                 }
             }

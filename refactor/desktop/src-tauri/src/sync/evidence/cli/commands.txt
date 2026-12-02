@@ -1,7 +1,14 @@
-lanxi-sync init --project-dir <B> --device-id device_B --server-url http://127.0.0.1:12277
+lanxi-sync init --project-dir <B> --device-id device_B --server-url http://127.0.0.1:6876
 lanxi-sync sync --project-dir <B> --json
-lanxi-sync init --project-dir <A> --device-id device_A --server-url http://127.0.0.1:12277
+lanxi-sync init --project-dir <A> --device-id device_A --server-url http://127.0.0.1:6876
 lanxi-sync sync --project-dir <A> --json
 lanxi-sync sync --project-dir <A> --json   # p 从 v7 改为 v8 后
 lanxi-sync sync --project-dir <B> --json
 lanxi-sync status --project-dir <B> --json
+lanxi-sync config --project-dir <B> --policy 12h --json
+lanxi-sync sync --project-dir <B> --scheduled --json
+lanxi-sync config --project-dir <B> --policy on-enter --json
+lanxi-sync enter --project-dir <B> --no-sync --delay-ms 5000 --json
+lanxi-sync config --project-dir <B> --policy high --json
+lanxi-sync conflict list --project-dir <B> --json
+lanxi-sync lease acquire|renew|status|release --project-dir <A> --json

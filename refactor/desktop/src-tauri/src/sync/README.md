@@ -18,7 +18,7 @@ cargo test
 - Windows 通过系统 `winsqlite3.dll` 访问 SQLite（找不到时依次尝试
   `sqlite3.dll`、`LANXI_SQLITE3_DLL`）。Unix 通过 `dlopen` 加载 `libsqlite3`。
 - 测试夹具与二进制都在 `target/` 下生成，已被 `.gitignore` 排除。
-- 预期：33 项测试全部通过（21 项单元测试 + 12 项端到端/黑盒测试）。
+- 预期：42 项测试全部通过（23 项单元测试 + 19 项端到端/黑盒测试）。
 
 ## 桌面黑盒命令
 
@@ -27,11 +27,25 @@ cargo test
 lanxi-sync init --project-dir <项目目录> --device-id device_B ^
   --server-url http://127.0.0.1:18080 --workspace-id workspace_W
 
-# 查询本机状态（文件哈希、基线、待传、冲突、游标与 ACK），输出机器可读 JSON
+# 查询本机状态（文件哈希、基线、待传、冲突、游标、ACK、调度、租约）
 lanxi-sync status --project-dir <项目目录> --json
 
-# 触发一次同步：扫描、上传、拉事件、应用、ACK
-lanxi-sync sync --project-dir <项目目录> --json
+# 四档调度：high | 12h | 24h | on-enter；到期时间持久化在 SQLite
+lanxi-sync config --project-dir <项目目录> --policy 12h --json
+lanxi-sync sync --project-dir <项目目录> --scheduled --json  # 未到期返回 skipped
+lanxi-sync sync --project-dir <项目目录> --json              # 立即同步（兼容旧入口）
+lanxi-sync merge --project-dir <项目目录> --json             # 手动合流，立即同步并校验分支/写入权
+
+# 进入项目：on-enter 策略约 5 秒后同步；--no-sync 只记录到期时间
+lanxi-sync enter --project-dir <项目目录> [--delay-ms 5000] [--no-sync] --json
+
+# 独立租约操作
+lanxi-sync lease acquire|renew|release|status --project-dir <项目目录> --json
+
+# 冲突列表与解决；解决后运行 sync 以最新远端基线重新提交
+lanxi-sync conflict list --project-dir <项目目录> --json
+lanxi-sync conflict resolve --project-dir <项目目录> --conflict-id <id> \
+  --action keep-local|keep-remote|merge|accept-delete [--file <合并结果>] --json
 ```
 
 - `init` 必须提供 `--device-id`、`--server-url`；`--workspace-id` 缺省为
@@ -49,6 +63,25 @@ lanxi-fixture-server --port 18080
 
 `GET /__fixture/state` 返回样例服务内部状态（路径版本与哈希、各设备 ACK、
 回执、事件序号、请求日志），仅供测试与证据采集，不属于客户端协议。
+
+### 供 C0 真实代理调用的接口约定
+
+C0 原单联调回执列出四项上游缺口；本 CLI 对应实现如下（均可加 `--json`）：
+
+| C0 请求 | CLI 入口 | 返回/持久化 |
+|---|---|---|
+| `POST /schedule`（策略与 `next_due_at`） | `config --policy <high\|12h\|24h\|on-enter>`；`status`/`config` 的 `schedule` 字段 | SQLite `meta`：`schedule_policy`、`schedule_last_sync_at`、`schedule_last_success_at`、`schedule_next_due_at`、`schedule_enter_requested_at` |
+| `POST /enter` | `enter [--delay-ms 5000] [--no-sync]` | `on-enter` 下记录 `enter_requested_at`，到期后执行真实 `sync`；连续进入合并为一次 |
+| `POST /lease/acquire` | `lease acquire\|renew\|release\|status` | 返回 `lease_id`、`device_id`、`fencing_token`、`expires_at`；取得的租约持久化，后续 `sync` 复用且不自动释放 |
+| `POST /resolve` | `conflict list`；`conflict resolve --conflict-id <id> --action keep-local\|keep-remote\|merge\|accept-delete [--file <合并结果>]` | 冲突双方副本保留；解决后删除该路径旧待传项，下一次 `sync` 以最新远端基线重新提交或确认。`accept-delete` 仅在远端为删除墓碑时允许，远端文件仍存在时拒绝且不改变文件/待传/冲突记录 |
+
+- **四档**：`high` 随时可处理；`12h`/`24h` 从最近一次成功同步起计时；`on-enter`
+  只在进入项目后到期。到期时间跨进程持久化，进程退出不丢失。
+- **手动合流**：使用 `merge` 或 `sync` 立即执行；仍先核对 Git 分支，发布前取得
+  写租约；分支不符退出 2，租约不可用保留待传任务并以错误报告。
+- **调度驱动**：`sync --scheduled` 未到期时返回 `{"skipped":true,"reason":"not_due",
+  "schedule":{...}}`，退出 0；到期后才访问服务端。
+- `event_id` 仍只作不透明标识，连续性与幂等使用 `(workspace_id, stream, seq)`。
 
 ## 目录与状态
 
@@ -128,6 +161,13 @@ config.json     工作区、设备、服务地址、分支与令牌
 | `stale_writer_conflict_retains_local_and_remote_bytes` | 过期基点提交被拒后，本机与远端字节都留存 |
 | `snapshot_recovery_acknowledges_snapshot_before_later_events` | 410→快照 42→ACK 42→事件 43→ACK 43，不 ACK 41 |
 | `lost_response_retries_same_operation_id_without_duplicate_event` | 提交成功但响应丢失：原 ID 重试，事件只增加一次 |
+| `schedule_policy_persists_and_gates_scheduled_sync` | 12h 到期时间跨进程持久化；未到期跳过，切 high 后执行 |
+| `enter_records_delay_and_syncs_when_due` | on-enter 记录约 5 秒到期；到期后真实同步 |
+| `lease_commands_acquire_renew_release_and_status` | 独立租约取得/续租/释放/查询与服务端状态一致 |
+| `conflict_commands_resolve_keep_remote_then_resubmit_keep_local` | keep-remote 恢复远端字节；keep-local 后以最新基线成功重提交 |
+| `accept_delete_rejected_when_remote_file_still_exists` | 远端文件仍存在时拒绝 accept-delete，文件/待传/冲突不变 |
+| `transient_ack_connection_reset_is_retried_without_failing_the_report` | ACK 首次连接重置、同轮重试成功；保留警告但不误报失败 |
+| `manual_merge_checks_branch_before_upload` | 手动合流在分支不符时暂停且不上传 |
 | `blackbox_cli_status_and_sync_demo_writes_evidence` | `lanxi-sync init/status/sync --json` 黑盒驱动并写出证据 |
 
 ## 未验证与限制
@@ -136,9 +176,13 @@ config.json     工作区、设备、服务地址、分支与令牌
   `workspace_W` 固定夹具与固定时间 t0。阶段签收仍需 A/B/C 真实联调。
 - 自测 HTTP 客户端**只支持 `http://`**，未实现 TLS、代理、重定向与长连接复用；
   正式桌面应由 Tauri/reqwest HTTPS 客户端替换这一层（`engine` 的调用边界已隔离）。
-- 租约：样例服务不做真实过期判断；核心每轮同步获取一次租约，收到
-  `lease_expired`/`lease_fenced` 后清空并尝试重新取得。桌面应使用
-  `renew_after_seconds` 做定期续租；该调度未在本单实现。
+- 租约：样例服务不做真实过期判断；独立 `lease acquire` 的租约持久化并跨命令
+  复用，`sync` 使用已有租约且不自动释放。过期以服务端判定为准，`status` 中的
+  `expired` 只是本机时钟近似。核心尚未内置 `renew_after_seconds` 定时线程；
+  真实代理需按返回的 `expires_at` 定时调用 `lease renew`。
+- 调度：`sync` 默认立即执行（兼容旧入口并提供手动合流）；自动调度使用
+  `sync --scheduled` 或 `enter`。四档的到期时间持久化在 SQLite，但没有常驻
+  定时器，由桌面/代理进程轮询。
 - SQLite 通过系统动态库加载；不同 Windows 版本的 WinSQLite 版本差异、数据库
   损坏恢复、多进程并发访问未验证。单进程内使用 `BEGIN IMMEDIATE` 与
   `synchronous=FULL`。

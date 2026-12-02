@@ -1,43 +1,44 @@
-# A1/P1 复跑命令与环境记录
+# A1/P1 复跑命令与环境记录（候选版本 2，含真实联调续项）
 # 日期：2026-12-02
 # 候选副本：C:/Users/gjh/vscodePronject/codexDesk/.local/lanxi-refactor-20261202/A0
 # 分支：candidate/a0（无远程、不推送、不合并、不发布）
 # 基线 HEAD：6ebab7998c32807877280e63323050ebfba4f6ad
 # 基线说明：本副本 P1 共享输入与派单提交 a27883fb 的对应路径逐字节一致：
 #   git diff --stat 6ebab799 a27883fb -- refactor/docs/P0验收与P1输入.md refactor/docs/protocol-draft refactor/tests/initial-import
-#   输出为空。
+#   输出为空；3c41da01、0aeb322e 均为 a27883fb 的祖先。
 # 实际模型/工具：deepseek-flash（Claude Code CLI，DeepSeek 官网 Anthropic 端点）
 # Rust：rustc 1.100.1 (20ddd0171 2026-11-25)，cargo 1.100.1 (3acc79c0c 2026-11-05)
-#   GNU 目标 x86_64-pc-windows-gnu；隔离安装在 sync/.toolchain/（已忽略，不交付）
+#   最终复跑按负责人补充使用共享只读工具链：
+#   C:/Users/gjh/vscodePronject/codexDesk/.local/review-1202/rustup-review-mirror/toolchains/stable-x86_64-pc-windows-gnu/bin
+#   CARGO_TARGET_DIR 指向本包 target/；本包 .toolchain/ 已忽略、不交付。
 # Node：v24.15.0；SQLite：winsqlite3.dll 3.53.4（系统库）
 
 # 1. 协议夹具复核（仓库根目录）
 node refactor/docs/protocol-draft/verify-fixtures.cjs
 # 预期与实测：160 checks passed, 0 failed；最后一行 ALL CHECKS PASSED，退出码 0。
 
-# 2. Rust 自测（本目录）
-cd refactor/desktop/src-tauri/src/sync
-export RUSTUP_HOME="$PWD/.toolchain/rustup"
-export CARGO_HOME="$PWD/.toolchain/cargo"
-export PATH="$PWD/.toolchain/cargo/bin:$PATH"
+# 2. Rust 自测（本目录；连续三次完整通过）
+export PATH="C:/Users/gjh/vscodePronject/codexDesk/.local/review-1202/rustup-review-mirror/toolchains/stable-x86_64-pc-windows-gnu/bin:$PATH"
+export CARGO_TARGET_DIR="$PWD/target"
 cargo test -- --test-threads=1
-# 预期与实测：21 项单元测试 + 12 项端到端/黑盒测试（共 33 项），全部通过，退出码 0。
+# 预期与实测：23 项单元测试 + 19 项端到端/黑盒测试（共 42 项），全部通过，退出码 0。
 # 输出：evidence/test-output.txt
 
 # 3. CLI 黑盒（独立可执行文件 + 协议样例服务）
-# 本目录 target/debug/ 下构建：
 cargo build --bins
-# 启动服务（独立进程；端口 0 由系统分配，stdout 打印 LISTENING http://...）：
 target/debug/lanxi-fixture-server.exe --port 0
-# 在 A/B 两个隔离项目上依次执行（完整命令与输出见 evidence/cli-manual/）：
-target/debug/lanxi-sync.exe sync   --project-dir <B> --device-id device_B --server-url <url> --workspace-id workspace_W --json
-target/debug/lanxi-sync.exe sync   --project-dir <A> --device-id device_A --server-url <url> --workspace-id workspace_W --json
-# 把 A 的 p 从 v7 改成 v8 后：
-target/debug/lanxi-sync.exe sync   --project-dir <A> --device-id device_A --server-url <url> --workspace-id workspace_W --json
-target/debug/lanxi-sync.exe sync   --project-dir <B> --device-id device_B --server-url <url> --workspace-id workspace_W --json
-target/debug/lanxi-sync.exe status --project-dir <B> --device-id device_B --server-url <url> --workspace-id workspace_W --json
-# 实测：A/B 文件 SHA-256 均为 0be5ed72...a80263；服务端 p 版本 8；B ACK 41。
-# 本次进程内编排脚本仅位于 target/（已忽略），不属于交付文件。
+# 基础同步、四档策略、进入、租约、冲突接口均在测试内被调用，输出见：
+#   evidence/cli/        （cargo test 内黑盒）
+#   evidence/cli-manual/ （独立服务进程 + 独立可执行文件）
+#   evidence/conflict/   （冲突列表、keep-remote、keep-local 重提交与最终状态）
+target/debug/lanxi-sync.exe config --project-dir <dir> --policy 12h --json
+target/debug/lanxi-sync.exe sync   --project-dir <dir> --scheduled --json
+target/debug/lanxi-sync.exe config --project-dir <dir> --policy on-enter --json
+target/debug/lanxi-sync.exe enter  --project-dir <dir> --no-sync --delay-ms 5000 --json
+target/debug/lanxi-sync.exe lease  acquire|renew|release|status --project-dir <dir> --json
+target/debug/lanxi-sync.exe conflict list --project-dir <dir> --json
+target/debug/lanxi-sync.exe conflict resolve --project-dir <dir> --conflict-id <id> --action keep-local|keep-remote|merge|accept-delete [--file <merged>] --json
+target/debug/lanxi-sync.exe merge  --project-dir <dir> --json
 
 # 4. 文件清单与哈希
 # 见 evidence/diff-manifest.csv（source + evidence，排除 target/.toolchain 与清单自身）。

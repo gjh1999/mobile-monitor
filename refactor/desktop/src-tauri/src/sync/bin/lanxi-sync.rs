@@ -1,21 +1,29 @@
-//! 桌面黑盒驱动入口：
+//! 桌面黑盒与真实代理驱动入口：
 //!
 //! ```text
-//! lanxi-sync init   --project-dir <目录> --device-id <设备> --server-url <地址>
-//! lanxi-sync status --project-dir <目录> [--json]
-//! lanxi-sync sync   --project-dir <目录> [--json]
+//! lanxi-sync init    --project-dir <目录> --device-id <设备> --server-url <地址>
+//! lanxi-sync status  --project-dir <目录> [--json]
+//! lanxi-sync config  --project-dir <目录> [--policy high|12h|24h|on-enter] [--json]
+//! lanxi-sync sync    --project-dir <目录> [--scheduled|--manual] [--json]
+//! lanxi-sync merge   --project-dir <目录> [--json]        # 手动合流，立即同步并校验分支/写入权
+//! lanxi-sync enter   --project-dir <目录> [--delay-ms 5000] [--no-sync] [--json]
+//! lanxi-sync lease   acquire|renew|release|status --project-dir <目录> [--json]
+//! lanxi-sync conflict list|resolve --project-dir <目录> [--conflict-id <id> --action ...] [--json]
 //! ```
 //!
-//! 退出码：0 完成/状态输出；2 因分支或租约暂停；3 完成但有错误；1 致命错误。
+//! 退出码：0 完成/跳过；2 因分支或租约暂停；3 完成但有错误；1 致命错误。
 
 use lanxi_sync::engine::Config;
 use lanxi_sync::json::Value;
+use lanxi_sync::schedule::parse_policy;
 use lanxi_sync::{Result, SyncEngine, SyncError};
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::time::Duration;
 
 struct Args {
     command: String,
+    subcommand: Option<String>,
     project_dir: PathBuf,
     device_id: Option<String>,
     server_url: Option<String>,
@@ -23,6 +31,14 @@ struct Args {
     branch: Option<String>,
     token: Option<String>,
     json: bool,
+    policy: Option<String>,
+    action: Option<String>,
+    conflict_id: Option<i64>,
+    file: Option<PathBuf>,
+    delay_ms: u64,
+    no_sync: bool,
+    scheduled: bool,
+    manual: bool,
 }
 
 fn main() -> ExitCode {
@@ -46,14 +62,7 @@ fn run() -> Result<u8> {
     };
     match args.command.as_str() {
         "init" => {
-            let config = Config::resolve(
-                &args.project_dir,
-                args.device_id.as_deref(),
-                args.server_url.as_deref(),
-                args.workspace_id.as_deref(),
-                args.branch.as_deref(),
-                args.token.as_deref(),
-            )?;
+            let config = resolve_config(&args)?;
             config.save()?;
             let value = Value::object(vec![
                 ("initialized", Value::Bool(true)),
@@ -80,49 +89,217 @@ fn run() -> Result<u8> {
             }
             Ok(0)
         }
-        "sync" => {
+        "config" => {
             let config = resolve_config(&args)?;
-            let mut engine = SyncEngine::new(config)?;
-            let report = engine.sync_once()?;
-            let status = engine.status()?;
-            if args.json {
-                let value = Value::object(vec![
-                    ("report", report.to_json()),
-                    ("status", status.to_json()),
-                ]);
-                println!("{}", value.serialize());
+            let engine = SyncEngine::new(config)?;
+            let schedule = if let Some(policy) = &args.policy {
+                engine.set_schedule_policy(parse_policy(policy)?)?
             } else {
-                println!(
-                    "sync: scanned={} queued={} committed={} applied={} conflicts={} cursor={}->{} ack={}->{}",
-                    report.scanned,
-                    report.queued,
-                    report.uploads_committed,
-                    report.events_applied,
-                    report.conflicts,
-                    report.cursor_before,
-                    report.cursor_after,
-                    report.ack_before,
-                    report.ack_after
-                );
-                if let Some(reason) = &report.paused_reason {
-                    println!("paused: {reason}");
-                }
-                for warning in &report.warnings {
-                    println!("warning: {warning}");
-                }
-                for error in &report.errors {
-                    println!("error: {error}");
-                }
-            }
-            if report.paused {
-                Ok(2)
-            } else if !report.errors.is_empty() {
-                Ok(3)
-            } else {
-                Ok(0)
-            }
+                engine.schedule()?
+            };
+            let value = Value::object(vec![
+                ("policy", Value::str(schedule.policy.as_str())),
+                ("schedule", schedule.to_json()),
+            ]);
+            println!("{}", value.serialize());
+            Ok(0)
         }
+        "sync" | "merge" => run_sync(&args, args.command == "merge" || args.manual),
+        "enter" => run_enter(&args),
+        "lease" => run_lease(&args),
+        "conflict" => run_conflict(&args),
         other => Err(SyncError::Config(format!("未知命令 {other}"))),
+    }
+}
+
+fn run_sync(args: &Args, manual: bool) -> Result<u8> {
+    let config = resolve_config(args)?;
+    let mut engine = SyncEngine::new(config)?;
+    if args.scheduled && !engine.is_due()? {
+        let value = Value::object(vec![
+            ("skipped", Value::Bool(true)),
+            ("reason", Value::str("not_due")),
+            ("schedule", engine.schedule()?.to_json()),
+            ("status", engine.status()?.to_json()),
+        ]);
+        println!("{}", value.serialize());
+        return Ok(0);
+    }
+    let report = if manual {
+        engine.sync_once_manual()?
+    } else {
+        engine.sync_once()?
+    };
+    let status = engine.status()?;
+    print_sync(&report, &status, args.json);
+    Ok(exit_code(&report))
+}
+
+fn run_enter(args: &Args) -> Result<u8> {
+    let config = resolve_config(args)?;
+    let mut engine = SyncEngine::new(config)?;
+    let schedule = engine.record_enter(args.delay_ms)?;
+    if args.no_sync {
+        let value = Value::object(vec![
+            ("entered", Value::Bool(true)),
+            ("sync_after_ms", Value::Int(args.delay_ms as i64)),
+            ("schedule", schedule.to_json()),
+        ]);
+        println!("{}", value.serialize());
+        return Ok(0);
+    }
+    if schedule.policy.as_str() == "on-enter" {
+        std::thread::sleep(Duration::from_millis(args.delay_ms));
+    }
+    if !engine.is_due()? {
+        let value = Value::object(vec![
+            ("entered", Value::Bool(true)),
+            ("skipped", Value::Bool(true)),
+            ("reason", Value::str("not_due")),
+            ("schedule", engine.schedule()?.to_json()),
+        ]);
+        println!("{}", value.serialize());
+        return Ok(0);
+    }
+    let report = engine.sync_once()?;
+    let status = engine.status()?;
+    if args.json {
+        let value = Value::object(vec![
+            ("entered", Value::Bool(true)),
+            ("schedule", engine.schedule()?.to_json()),
+            ("report", report.to_json()),
+            ("status", status.to_json()),
+        ]);
+        println!("{}", value.serialize());
+    } else {
+        print_sync(&report, &status, false);
+    }
+    Ok(exit_code(&report))
+}
+
+fn run_lease(args: &Args) -> Result<u8> {
+    let config = resolve_config(args)?;
+    let mut engine = SyncEngine::new(config)?;
+    let action = args
+        .subcommand
+        .as_deref()
+        .ok_or_else(|| SyncError::Config("lease 需要 acquire|renew|release|status".to_string()))?;
+    let value = match action {
+        "acquire" => {
+            let lease = engine.lease_acquire()?;
+            Value::object(vec![
+                ("acquired", Value::Bool(true)),
+                ("lease", lease_json(&lease)),
+            ])
+        }
+        "renew" => {
+            let lease = engine.lease_renew()?;
+            Value::object(vec![
+                ("renewed", Value::Bool(true)),
+                ("lease", lease_json(&lease)),
+            ])
+        }
+        "release" => {
+            let lease = engine.lease_release()?;
+            Value::object(vec![
+                ("released", Value::Bool(true)),
+                ("lease", lease_json(&lease)),
+            ])
+        }
+        "status" => Value::object(vec![(
+            "lease",
+            match engine.lease_status()? {
+                Some(lease) => lease_json(&lease),
+                None => Value::Null,
+            },
+        )]),
+        other => {
+            return Err(SyncError::Config(format!(
+                "未知 lease 动作 {other}；可选 acquire|renew|release|status"
+            )))
+        }
+    };
+    println!("{}", value.serialize());
+    Ok(0)
+}
+
+fn run_conflict(args: &Args) -> Result<u8> {
+    let config = resolve_config(args)?;
+    let mut engine = SyncEngine::new(config)?;
+    let action = args
+        .subcommand
+        .as_deref()
+        .ok_or_else(|| SyncError::Config("conflict 需要 list|resolve".to_string()))?;
+    let value = match action {
+        "list" => Value::object(vec![(
+            "conflicts",
+            Value::Array(
+                engine
+                    .list_conflicts()?
+                    .iter()
+                    .map(conflict_json)
+                    .collect(),
+            ),
+        )]),
+        "resolve" => {
+            let conflict_id = args
+                .conflict_id
+                .ok_or_else(|| SyncError::Config("conflict resolve 需要 --conflict-id".to_string()))?;
+            let resolution = args
+                .action
+                .as_deref()
+                .ok_or_else(|| SyncError::Config("conflict resolve 需要 --action".to_string()))?;
+            engine.resolve_conflict(conflict_id, resolution, args.file.as_deref())?
+        }
+        other => {
+            return Err(SyncError::Config(format!(
+                "未知 conflict 动作 {other}；可选 list|resolve"
+            )))
+        }
+    };
+    println!("{}", value.serialize());
+    Ok(0)
+}
+
+fn print_sync(report: &lanxi_sync::SyncReport, status: &lanxi_sync::StatusReport, json: bool) {
+    if json {
+        let value = Value::object(vec![
+            ("report", report.to_json()),
+            ("status", status.to_json()),
+        ]);
+        println!("{}", value.serialize());
+        return;
+    }
+    println!(
+        "sync: scanned={} queued={} committed={} applied={} conflicts={} cursor={}->{} ack={}->{}",
+        report.scanned,
+        report.queued,
+        report.uploads_committed,
+        report.events_applied,
+        report.conflicts,
+        report.cursor_before,
+        report.cursor_after,
+        report.ack_before,
+        report.ack_after
+    );
+    if let Some(reason) = &report.paused_reason {
+        println!("paused: {reason}");
+    }
+    for warning in &report.warnings {
+        println!("warning: {warning}");
+    }
+    for error in &report.errors {
+        println!("error: {error}");
+    }
+}
+
+fn exit_code(report: &lanxi_sync::SyncReport) -> u8 {
+    if report.paused {
+        2
+    } else if !report.errors.is_empty() {
+        3
+    } else {
+        0
     }
 }
 
@@ -138,7 +315,7 @@ fn resolve_config(args: &Args) -> Result<Config> {
 }
 
 fn parse_args() -> std::result::Result<Args, String> {
-    let mut command = None;
+    let mut positionals = Vec::new();
     let mut project_dir = None;
     let mut device_id = None;
     let mut server_url = None;
@@ -146,6 +323,14 @@ fn parse_args() -> std::result::Result<Args, String> {
     let mut branch = None;
     let mut token = None;
     let mut json = false;
+    let mut policy = None;
+    let mut action = None;
+    let mut conflict_id = None;
+    let mut file = None;
+    let mut delay_ms = 5000u64;
+    let mut no_sync = false;
+    let mut scheduled = false;
+    let mut manual = false;
     let mut iterator = std::env::args().skip(1);
     while let Some(argument) = iterator.next() {
         match argument.as_str() {
@@ -154,6 +339,9 @@ fn parse_args() -> std::result::Result<Args, String> {
                 std::process::exit(0);
             }
             "--json" => json = true,
+            "--no-sync" => no_sync = true,
+            "--scheduled" => scheduled = true,
+            "--manual" => manual = true,
             "--project-dir" => {
                 project_dir = Some(PathBuf::from(next_value(&mut iterator, "--project-dir")?))
             }
@@ -162,19 +350,37 @@ fn parse_args() -> std::result::Result<Args, String> {
             "--workspace-id" => workspace_id = Some(next_value(&mut iterator, "--workspace-id")?),
             "--branch" => branch = Some(next_value(&mut iterator, "--branch")?),
             "--token" => token = Some(next_value(&mut iterator, "--token")?),
-            other if other.starts_with('-') => return Err(format!("未知参数 {other}")),
-            other => {
-                if command.is_some() {
-                    return Err(format!("多余的命令 {other}"));
-                }
-                command = Some(other.to_string());
+            "--policy" => policy = Some(next_value(&mut iterator, "--policy")?),
+            "--action" => action = Some(next_value(&mut iterator, "--action")?),
+            "--conflict-id" => {
+                conflict_id = Some(
+                    next_value(&mut iterator, "--conflict-id")?
+                        .parse::<i64>()
+                        .map_err(|_| "--conflict-id 需要整数".to_string())?,
+                )
             }
+            "--file" => file = Some(PathBuf::from(next_value(&mut iterator, "--file")?)),
+            "--delay-ms" => {
+                delay_ms = next_value(&mut iterator, "--delay-ms")?
+                    .parse::<u64>()
+                    .map_err(|_| "--delay-ms 需要非负整数".to_string())?
+            }
+            other if other.starts_with('-') => return Err(format!("未知参数 {other}")),
+            other => positionals.push(other.to_string()),
         }
     }
-    let command = command.ok_or_else(|| "缺少命令 init|status|sync".to_string())?;
+    let mut positionals = positionals.into_iter();
+    let command = positionals
+        .next()
+        .ok_or_else(|| "缺少命令 init|status|config|sync|merge|enter|lease|conflict".to_string())?;
+    let subcommand = positionals.next();
+    if positionals.next().is_some() {
+        return Err("多余的参数".to_string());
+    }
     let project_dir = project_dir.ok_or_else(|| "缺少 --project-dir".to_string())?;
     Ok(Args {
         command,
+        subcommand,
         project_dir,
         device_id,
         server_url,
@@ -182,6 +388,14 @@ fn parse_args() -> std::result::Result<Args, String> {
         branch,
         token,
         json,
+        policy,
+        action,
+        conflict_id,
+        file,
+        delay_ms,
+        no_sync,
+        scheduled,
+        manual,
     })
 }
 
@@ -196,8 +410,39 @@ fn next_value(
 
 fn print_usage() {
     eprintln!(
-        "用法:\n  lanxi-sync init   --project-dir <目录> --device-id <设备> --server-url <地址> [--workspace-id <ID>] [--branch <分支>] [--token <令牌>]\n  lanxi-sync status --project-dir <目录> [--json]\n  lanxi-sync sync   --project-dir <目录> [--json]\n服务地址只支持 http://，正式桌面集成使用 HTTPS 客户端。"
+        "用法:\n  lanxi-sync init    --project-dir <目录> --device-id <设备> --server-url <地址> [--workspace-id <ID>] [--branch <分支>] [--token <令牌>]\n  lanxi-sync status  --project-dir <目录> [--json]\n  lanxi-sync config  --project-dir <目录> [--policy high|12h|24h|on-enter] [--json]\n  lanxi-sync sync    --project-dir <目录> [--scheduled|--manual] [--json]\n  lanxi-sync merge   --project-dir <目录> [--json]\n  lanxi-sync enter   --project-dir <目录> [--delay-ms 5000] [--no-sync] [--json]\n  lanxi-sync lease   acquire|renew|release|status --project-dir <目录> [--json]\n  lanxi-sync conflict list|resolve --project-dir <目录> [--conflict-id <id> --action keep-local|keep-remote|merge|accept-delete] [--file <合并结果>] [--json]\n服务地址只支持 http://，正式桌面集成使用 HTTPS 客户端。"
     );
+}
+
+fn lease_json(lease: &lanxi_sync::protocol::Lease) -> Value {
+    Value::object(vec![
+        ("lease_id", Value::str(lease.lease_id.clone())),
+        ("device_id", Value::str(lease.device_id.clone())),
+        ("fencing_token", Value::Int(lease.fencing_token)),
+        ("expires_at", Value::Int(lease.expires_at)),
+    ])
+}
+
+fn conflict_json(conflict: &lanxi_sync::store::ConflictRecord) -> Value {
+    Value::object(vec![
+        ("id", Value::Int(conflict.id)),
+        ("path", Value::str(conflict.path.clone())),
+        ("reason", Value::str(conflict.reason.clone())),
+        ("local_sha256", option_string(&conflict.local_sha256)),
+        ("remote_sha256", option_string(&conflict.remote_sha256)),
+        ("local_copy", option_string(&conflict.local_copy)),
+        ("remote_copy", option_string(&conflict.remote_copy)),
+        ("remote_deleted", Value::Bool(conflict.remote_deleted)),
+        ("event_key", option_string(&conflict.event_key)),
+        ("created_at", Value::Int(conflict.created_at)),
+    ])
+}
+
+fn option_string(value: &Option<String>) -> Value {
+    match value {
+        Some(text) => Value::str(text.clone()),
+        None => Value::Null,
+    }
 }
 
 fn print_status(status: &lanxi_sync::StatusReport) {
@@ -224,6 +469,19 @@ fn print_status(status: &lanxi_sync::StatusReport) {
         status.sqlite_version,
         status.unfinished_applications
     );
+    println!(
+        "schedule: policy={} due={} next_due_at={:?} last_success_at={:?}",
+        status.schedule.policy.as_str(),
+        status.schedule.is_due(lanxi_sync::store::now_epoch()),
+        status.schedule.next_due_at,
+        status.schedule.last_success_at
+    );
+    if let Some(lease) = &status.lease {
+        println!(
+            "lease: {} token={} expires_at={}",
+            lease.lease_id, lease.fencing_token, lease.expires_at
+        );
+    }
     for file in &status.local_files {
         println!("file {} {} {}", file.path, file.sha256, file.size);
     }

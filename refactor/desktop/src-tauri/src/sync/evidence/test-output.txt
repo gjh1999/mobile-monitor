@@ -1,8 +1,7 @@
-   Compiling lanxi-sync v0.1.0 (C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\desktop\src-tauri\src\sync)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 16.92s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.01s
      Running unittests lib.rs (target\debug\build\lanxi-sync/0d7d43a6fddfc952\out\lanxi_sync-0d7d43a6fddfc952.exe)
 
-running 21 tests
+running 23 tests
 test branch::tests::branch_checks ... ok
 test branch::tests::non_git_project_is_allowed ... ok
 test engine::tests::generated_operation_ids_are_stable ... ok
@@ -19,13 +18,15 @@ test protocol::tests::op1_digest_matches_protocol_fixture ... ok
 test scan::tests::outbox_copy_is_content_addressed ... ok
 test scan::tests::rejects_unsafe_paths ... ok
 test scan::tests::scans_and_filters ... ok
+test schedule::tests::enter_coalesces_and_delays_five_seconds ... ok
+test schedule::tests::twelve_hour_policy_waits_for_last_success ... ok
 test sha256::tests::known_vectors ... ok
 test sha256::tests::streaming_matches_one_shot ... ok
 test sqlite::tests::dynamic_sqlite_crud_and_rollback ... ok
 test store::tests::cursor_must_be_continuous ... ok
 test store::tests::queue_rules_preserve_inflight_operation ... ok
 
-test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.30s
 
      Running unittests bin\lanxi-fixture-server.rs (target\debug\build\lanxi-sync/acd29e6524367091\out\lanxi_fixture_server-acd29e6524367091.exe)
 
@@ -41,21 +42,28 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
      Running tests\end_to_end.rs (target\debug\build\lanxi-sync/c4ec7b633e9957b7\out\end_to_end-c4ec7b633e9957b7.exe)
 
-running 12 tests
+running 19 tests
+test accept_delete_rejected_when_remote_file_still_exists ... ok
 test blackbox_cli_status_and_sync_demo_writes_evidence ... ok
 test branch_switch_and_unresolved_merge_pause_before_any_ack ... ok
+test conflict_commands_resolve_keep_remote_then_resubmit_keep_local ... ok
 test conflict_copy_write_failure_blocks_ack_until_retry ... ok
+test enter_records_delay_and_syncs_when_due ... ok
 test interruption_after_file_write_before_cursor_commit_recovers_then_acks ... ok
+test lease_commands_acquire_renew_release_and_status ... ok
 test lost_response_retries_same_operation_id_without_duplicate_event ... ok
+test manual_merge_checks_branch_before_upload ... ok
 test protocol_fixtures_json_hashes_and_digests_match ... ok
 test reconnect_fork_retains_both_sides_and_still_acks ... ok
 test rename_event_moves_target_and_records_source_tombstone ... ok
+test schedule_policy_persists_and_gates_scheduled_sync ... ok
 test snapshot_recovery_acknowledges_snapshot_before_later_events ... ok
 test stale_writer_conflict_retains_local_and_remote_bytes ... ok
+test transient_ack_connection_reset_is_retried_without_failing_the_report ... ok
 test two_device_sync_records_file_hashes_and_acks ... ok
 test write_failure_does_not_advance_cursor_or_ack ... ok
 
-test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.04s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.18s
 
    Doc-tests lanxi_sync
 

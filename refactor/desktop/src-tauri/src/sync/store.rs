@@ -4,6 +4,8 @@
 //! 保证事务提交后才认为结果持久化。
 
 use crate::error::{Result, SyncError};
+use crate::json::Value;
+use crate::protocol::Lease;
 use crate::sqlite::{Connection, SqlValue};
 use std::collections::BTreeMap;
 use std::fs;
@@ -243,6 +245,39 @@ impl Store {
             &[SqlValue::from(key), SqlValue::from(value)],
         )?;
         Ok(())
+    }
+
+    pub fn delete_meta(&self, key: &str) -> Result<()> {
+        self.conn.execute(
+            "DELETE FROM meta WHERE key = ?1",
+            &[SqlValue::from(key)],
+        )?;
+        Ok(())
+    }
+
+    pub fn save_lease(&self, lease: &Lease) -> Result<()> {
+        let value = Value::object(vec![
+            ("lease_id", Value::str(lease.lease_id.clone())),
+            ("device_id", Value::str(lease.device_id.clone())),
+            ("fencing_token", Value::Int(lease.fencing_token)),
+            ("expires_at", Value::Int(lease.expires_at)),
+        ]);
+        self.set_meta("lease", &value.serialize())
+    }
+
+    pub fn load_lease(&self) -> Result<Option<Lease>> {
+        let Some(text) = self.get_meta("lease")? else {
+            return Ok(None);
+        };
+        if text.trim().is_empty() {
+            return Ok(None);
+        }
+        let value = Value::parse(&text).map_err(SyncError::Json)?;
+        Ok(Some(Lease::parse(&value)?))
+    }
+
+    pub fn clear_lease(&self) -> Result<()> {
+        self.delete_meta("lease")
     }
 
     pub fn get_path_state(&self, path: &str) -> Result<Option<PathState>> {
@@ -604,22 +639,7 @@ impl Store {
                     local_copy, remote_copy, remote_deleted, reason, resolved, created_at
              FROM conflicts WHERE resolved = 0 ORDER BY id",
             &[],
-            |row| {
-                Ok(ConflictRecord {
-                    id: row.int64(0),
-                    workspace_id: row.required_text(1)?,
-                    event_key: row.text(2)?,
-                    path: row.required_text(3)?,
-                    local_sha256: row.text(4)?,
-                    remote_sha256: row.text(5)?,
-                    local_copy: row.text(6)?,
-                    remote_copy: row.text(7)?,
-                    remote_deleted: row.int64(8) != 0,
-                    reason: row.required_text(9)?,
-                    resolved: row.int64(10) != 0,
-                    created_at: row.int64(11),
-                })
-            },
+            map_conflict,
         )
     }
 
@@ -630,6 +650,31 @@ impl Store {
             |row| Ok(row.int64(0)),
         )?;
         Ok(count.unwrap_or(0) > 0)
+    }
+
+    pub fn get_conflict(&self, id: i64) -> Result<Option<ConflictRecord>> {
+        self.conn.query_one(
+            "SELECT id, workspace_id, event_key, path, local_sha256, remote_sha256,
+                    local_copy, remote_copy, remote_deleted, reason, resolved, created_at
+             FROM conflicts WHERE id = ?1",
+            &[SqlValue::from(id)],
+            map_conflict,
+        )
+    }
+
+    pub fn mark_conflict_resolved(&self, id: i64) -> Result<bool> {
+        let changed = self.conn.execute(
+            "UPDATE conflicts SET resolved = 1 WHERE id = ?1 AND resolved = 0",
+            &[SqlValue::from(id)],
+        )?;
+        Ok(changed > 0)
+    }
+
+    pub fn delete_pending_for_path(&self, path: &str) -> Result<usize> {
+        self.conn.execute(
+            "DELETE FROM pending_uploads WHERE path = ?1",
+            &[SqlValue::from(path)],
+        )
     }
 
     pub fn insert_ack_log(
@@ -751,6 +796,23 @@ fn map_pending(row: &crate::sqlite::Statement<'_>) -> Result<PendingUpload> {
         last_error: row.text(14)?,
         created_at: row.int64(15),
         updated_at: row.int64(16),
+    })
+}
+
+fn map_conflict(row: &crate::sqlite::Statement<'_>) -> Result<ConflictRecord> {
+    Ok(ConflictRecord {
+        id: row.int64(0),
+        workspace_id: row.required_text(1)?,
+        event_key: row.text(2)?,
+        path: row.required_text(3)?,
+        local_sha256: row.text(4)?,
+        remote_sha256: row.text(5)?,
+        local_copy: row.text(6)?,
+        remote_copy: row.text(7)?,
+        remote_deleted: row.int64(8) != 0,
+        reason: row.required_text(9)?,
+        resolved: row.int64(10) != 0,
+        created_at: row.int64(11),
     })
 }
 
