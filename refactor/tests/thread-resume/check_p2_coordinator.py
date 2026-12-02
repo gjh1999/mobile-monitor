@@ -10,7 +10,7 @@ import shutil
 import socket
 import subprocess
 import tempfile
-from threading import Thread
+from threading import Event, Thread
 import time
 import sys
 from urllib.error import HTTPError
@@ -112,10 +112,25 @@ def check_r51_file_entry(sync, root, url):
     for key, path in worktrees.items():
         profile = root / f"r51-profile-{key}"
         profile.mkdir()
-        flow = PersonalSync(profile, {"rustFileSync": {"project": project, "executable": str(sync)}})
-        flow._sync_project_code(path, project, spec)
+        flow = PersonalSync(profile, {
+            "codeOnly": True, "memory": False,
+            "projects": [{**spec, "path": str(path)}],
+            "rustFileSync": {"project": project, "executable": str(sync)},
+        }, home=profile / "codex-home")
+        future = flow.request_manual_sync()
+        stop = Event()
+        worker = Thread(target=flow.worker, args=(stop,), daemon=True)
+        worker.start()
+        try:
+            result = future.result(timeout=30)
+            assert result and result["status"][project] == "已同步", result
+            assert result["projectPaths"][project] == str(path), result
+        finally:
+            stop.set()
+            worker.join(timeout=5)
+            assert not worker.is_alive()
     assert (worktrees["B"] / "r51-entry.txt").read_bytes() == b"R51 project synchronization\n"
-    print("R51 project sync backend wrote the file through the real Rust and PostgreSQL path")
+    print("R51 manual-sync future resolved with the original status after real Rust/PostgreSQL sync")
 
 
 def check_clients(sync, root, url, model_port):
