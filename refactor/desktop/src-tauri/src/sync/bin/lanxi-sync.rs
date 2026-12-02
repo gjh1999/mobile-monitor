@@ -31,7 +31,7 @@ use lanxi_sync::{
     ConversationFaults, ConversationKind, DeletionRequest, NativeDelete, Result,
     SyncEngine, SyncError,
 };
-use std::io::{Read, Write};
+use std::io::{BufRead, Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, ExitCode, Stdio};
 use std::time::Duration;
@@ -67,6 +67,7 @@ struct Args {
     target_thread_id: Option<String>,
     target_item_id: Option<String>,
     adapter_result: Option<String>,
+    native_stdio: bool,
     sync: bool,
     handoff_id: Option<String>,
     target_device_id: Option<String>,
@@ -344,7 +345,28 @@ impl ConversationAdapter for SimulatedAdapter {
     }
 }
 
-fn native_adapter() -> Option<Box<dyn ConversationAdapter>> {
+fn read_native_frame() -> Result<Value> {
+    let mut frame = Vec::new();
+    std::io::stdin().lock().take(65_537).read_until(b'\n', &mut frame)?;
+    if frame.len() > 65_536 || frame.last() != Some(&b'\n') {
+        return Err(SyncError::Protocol("原生桥接输入缺少完整帧".to_string()));
+    }
+    let text = std::str::from_utf8(&frame)
+        .map_err(|error| SyncError::Protocol(format!("原生桥接输入不是 UTF-8: {error}")))?;
+    Value::parse(text).map_err(SyncError::Json)
+}
+
+fn native_adapter(native_stdio: bool) -> Option<Box<dyn ConversationAdapter>> {
+    if native_stdio {
+        return Some(Box::new(NativeConversationAdapter::new(|request| {
+            let mut stdout = std::io::stdout().lock();
+            let frame = Value::object(vec![("native_request", request)]);
+            writeln!(stdout, "{}", frame.serialize()).ok()?;
+            stdout.flush().ok()?;
+            drop(stdout);
+            read_native_frame().ok()
+        })));
+    }
     let executable = std::env::var_os("LANXI_NATIVE_BRIDGE")?;
     let script = std::env::var_os("LANXI_NATIVE_BRIDGE_SCRIPT");
     Some(Box::new(NativeConversationAdapter::new(
@@ -378,6 +400,9 @@ fn unavailable_native_adapter() -> Box<dyn ConversationAdapter> {
 }
 
 fn run_conversation(args: &Args) -> Result<u8> {
+    if args.native_stdio && (args.adapter_result.is_some() || args.content.is_some()) {
+        return Err(SyncError::Config("原生管道模式需要从首帧读取发送内容".to_string()));
+    }
     let config = resolve_config(args)?;
     let action = args.subcommand.as_deref().ok_or_else(|| {
         SyncError::Config(
@@ -440,7 +465,12 @@ fn run_conversation(args: &Args) -> Result<u8> {
                 item_id,
                 kind,
                 role: args.role.clone().unwrap_or_else(|| "user".to_string()),
-                content: args.content.clone().unwrap_or_default(),
+                content: if args.native_stdio {
+                    read_native_frame()?.string_field("content")
+                        .ok_or_else(|| SyncError::Config("原生桥接首帧缺少 content".to_string()))?
+                } else {
+                    args.content.clone().unwrap_or_default()
+                },
                 status: "pending".to_string(),
                 timestamp: args.timestamp.unwrap_or_else(lanxi_sync::store::now_epoch),
             };
@@ -467,7 +497,7 @@ fn run_conversation(args: &Args) -> Result<u8> {
             }
             let mut adapter = match args.adapter_result.as_deref() {
                 Some(result) => Box::new(SimulatedAdapter::new(result)?),
-                None => native_adapter().unwrap_or_else(unavailable_native_adapter),
+                None => native_adapter(args.native_stdio).unwrap_or_else(unavailable_native_adapter),
             };
             let report = engine.send(event, adapter.as_mut())?;
             let value = Value::object(vec![
@@ -479,7 +509,7 @@ fn run_conversation(args: &Args) -> Result<u8> {
         }
         "sync" => {
             let mut engine = ConversationEngine::new(config)?;
-            let mut adapter = native_adapter().unwrap_or_else(unavailable_native_adapter);
+            let mut adapter = native_adapter(args.native_stdio).unwrap_or_else(unavailable_native_adapter);
             let report = engine.sync(adapter.as_mut())?;
             let value = Value::object(vec![
                 ("report", report.to_json()),
@@ -498,7 +528,7 @@ fn run_conversation(args: &Args) -> Result<u8> {
                 )
             })?;
             let mut engine = ConversationEngine::new(config)?;
-            let mut adapter = match native_adapter() {
+            let mut adapter = match native_adapter(args.native_stdio) {
                 Some(adapter) if args.adapter_result.is_none() => adapter,
                 _ => Box::new(SimulatedAdapter::new(
                     args.adapter_result.as_deref().unwrap_or("unknown"),
@@ -542,7 +572,7 @@ fn run_conversation(args: &Args) -> Result<u8> {
                 target_item_id,
             };
             let mut engine = ConversationEngine::new(config)?;
-            let mut adapter = native_adapter().unwrap_or_else(unavailable_native_adapter);
+            let mut adapter = native_adapter(args.native_stdio).unwrap_or_else(unavailable_native_adapter);
             if args.sync {
                 engine.sync(adapter.as_mut())?;
             }
@@ -934,6 +964,7 @@ fn parse_args() -> std::result::Result<Args, String> {
     let mut kind = None;
     let mut role = None;
     let mut content = None;
+    let mut native_stdio = false;
     let mut timestamp = None;
     let mut deletion_id = None;
     let mut summary_file = None;
@@ -960,6 +991,7 @@ fn parse_args() -> std::result::Result<Args, String> {
                 std::process::exit(0);
             }
             "--json" => json = true,
+            "--native-stdio" => native_stdio = true,
             "--no-sync" => no_sync = true,
             "--scheduled" => scheduled = true,
             "--manual" => manual = true,
@@ -1101,6 +1133,7 @@ fn parse_args() -> std::result::Result<Args, String> {
         target_thread_id,
         target_item_id,
         adapter_result,
+        native_stdio,
         sync,
         handoff_id,
         target_device_id,

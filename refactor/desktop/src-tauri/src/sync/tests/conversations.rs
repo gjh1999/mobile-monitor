@@ -15,8 +15,9 @@ use lanxi_sync::sha256::sha256_hex;
 use lanxi_sync::{Config, SyncError};
 use std::collections::VecDeque;
 use std::fs;
+use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 fn test_dir(name: &str) -> PathBuf {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -854,6 +855,40 @@ fn cli_without_native_bridge_keeps_the_message_pending() {
     assert_eq!(send.bool_field("persisted"), Some(true));
     assert_eq!(send.string_field("status").as_deref(), Some("pending"));
     assert_eq!(send.get("mirror_seq"), Some(&Value::Null));
+}
+
+#[test]
+fn native_stdio_dispatches_only_after_persisting_the_input() {
+    let server = FixtureServer::start(FixtureOptions::default()).unwrap();
+    let root = test_dir("p2-native-pipe");
+    run_cli(&root, &["init", "--device-id", fixture::DEVICE_A, "--server-url", &server.base_url,
+        "--workspace-id", fixture::WORKSPACE]);
+    let mut process = Command::new(env!("CARGO_BIN_EXE_lanxi-sync"))
+        .arg("--project-dir")
+        .arg(&root)
+        .args(["conversation", "send", "--thread-id", "t1", "--item-id", "pipe-1", "--native-stdio", "--json"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = process.stdin.take().unwrap();
+    let mut output = BufReader::new(process.stdout.take().unwrap());
+    writeln!(input, r#"{{"content":"正文\nsecond line"}}"#).unwrap();
+    let mut line = String::new();
+    output.read_line(&mut line).unwrap();
+    let frame = Value::parse(&line).unwrap();
+    let request = frame.get("native_request").unwrap();
+    assert_eq!(request.string_field("operation").as_deref(), Some("deliver"));
+    assert_eq!(request.string_field("content").as_deref(), Some("正文\nsecond line"));
+    let shown = cli_json(&run_cli(&root, &["conversation", "messages", "--thread-id", "t1", "--json"]));
+    assert!(shown.get("messages").unwrap().as_array().unwrap().iter()
+        .any(|row| row.string_field("item_id").as_deref() == Some("pipe-1")));
+    writeln!(input, r#"{{"state":"confirmed","turn_id":"native-turn"}}"#).unwrap();
+    line.clear();
+    output.read_line(&mut line).unwrap();
+    let result = Value::parse(&line).unwrap();
+    assert_eq!(result.get("send").unwrap().string_field("status").as_deref(), Some("confirmed"));
+    assert!(process.wait().unwrap().success());
 }
 
 #[test]
