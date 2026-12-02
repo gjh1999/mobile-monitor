@@ -33,9 +33,10 @@ def command(*args):
 
 
 @contextmanager
-def process(log, *args, stop=None):
+def process(log, *args, stop=None, cwd=None, env=None):
     with log.open("wb") as output:
-        child = subprocess.Popen(list(map(str, args)), stdout=output, stderr=subprocess.STDOUT)
+        child = subprocess.Popen(list(map(str, args)), stdout=output, stderr=subprocess.STDOUT,
+                                 cwd=cwd, env=env)
         try:
             yield child
         finally:
@@ -123,13 +124,15 @@ def check_clients(sync, root, url, model_port):
         command(sync, "init", "--project-dir", root / key, "--device-id", f"device_{key}",
                 "--server-url", url, "--workspace-id", "workspace_W", "--token", f"token-{key}")
 
+    def bridge_env(key):
+        return dict(os.environ, LANXI_P2_FIXTURE_ROOT=str(native_roots[key]),
+                    LANXI_NATIVE_BRIDGE=sys.executable,
+                    LANXI_NATIVE_BRIDGE_SCRIPT=str(Path(__file__).with_name("p2_native_bridge.py")))
+
     def cli(key, *args):
-        env = dict(os.environ, LANXI_P2_FIXTURE_ROOT=str(native_roots[key]),
-                   LANXI_NATIVE_BRIDGE=sys.executable,
-                   LANXI_NATIVE_BRIDGE_SCRIPT=str(Path(__file__).with_name("p2_native_bridge.py")))
         return json.loads(subprocess.check_output(
             [str(sync), "conversation", *map(str, args), "--project-dir", str(root / key), "--json"],
-            encoding="utf-8", env=env, timeout=45,
+            encoding="utf-8", env=bridge_env(key), timeout=45,
         ))
 
     send = cli("A", "send", "--thread-id", source, "--item-id", "m1", "--content", PROMPT_A)["send"]
@@ -137,6 +140,9 @@ def check_clients(sync, root, url, model_port):
     pull = cli("B", "sync")["report"]
     assert pull["events_applied"] == 1, pull
     assert cli("B", "sync")["report"]["events_applied"] == 0
+    check_pilot_send(sync, root, bridge_env("A"), source)
+    pull = cli("B", "sync")["report"]
+    assert pull["events_applied"] == 1, pull
 
     event = verified_summary_event(homes["A"], "workspace_W", source, target, "s1", summary)
     def api(path, payload=None, expected=200):
@@ -181,6 +187,40 @@ def check_clients(sync, root, url, model_port):
     api("/events", {**event, "thread_id": source, "source_event_id": "late"}, expected=410)
     assert api(progress_path) == complete
     print("P2 real PostgreSQL coordinator passed replay, offline deletion and cleanup receipts")
+
+
+def check_pilot_send(sync, root, env, thread_id):
+    desktop = Path(__file__).resolve().parents[2] / "desktop"
+    env.update(LANXI_P2_SYNC_EXE=str(sync), LANXI_P2_PROJECT=str(root / "A"))
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    origin = f"http://127.0.0.1:{port}"
+    local = f"{origin}/local/conversations"
+
+    def read_status():
+        try:
+            with urlopen(f"{local}/status", timeout=2) as response:
+                return json.load(response)
+        except (OSError, ValueError):
+            return None
+
+    with process(root / "vite.log", "node", desktop / "node_modules/vite/bin/vite.js",
+                 "--port", port, "--strictPort", cwd=desktop, env=env) as vite:
+        assert wait_for(vite, read_status)["device_id"] == "device_A"
+        data = json.dumps({"threadId": thread_id, "itemId": "desktop-m2",
+                           "content": PROMPT_A}).encode("utf-8")
+        request = Request(f"{local}/send", data, {
+            "Content-Type": "application/json", "Origin": origin,
+        })
+        with urlopen(request, timeout=65) as response:
+            sent = json.load(response)["send"]
+        assert sent["persisted"] and sent["adapter_called"] and sent["status"] == "confirmed", sent
+        assert sent["mirror_status"] == "confirmed" and sent["mirror_seq"] == 2, sent
+        with urlopen(request, timeout=20) as response:
+            replay = json.load(response)["send"]
+        assert replay["persisted"] and not replay["adapter_called"] and replay["mirror_seq"] == 2, replay
+    print("P2 local desktop HTTP send persisted, reached Codex and replayed without a second send")
 
 
 if __name__ == "__main__":
