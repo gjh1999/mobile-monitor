@@ -68,6 +68,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/workspaces/{workspaceID}/lease/renew", s.wrap(s.handleLeaseRenew))
 	mux.HandleFunc("POST /api/v1/workspaces/{workspaceID}/lease/release", s.wrap(s.handleLeaseRelease))
 	mux.HandleFunc("GET /api/v1/workspaces/{workspaceID}/manifest", s.wrap(s.handleManifest))
+	mux.HandleFunc("POST /api/v1/conversations/events", s.wrap(s.handleConversationEvent))
+	mux.HandleFunc("GET /api/v1/conversations", s.wrap(s.handleConversationList))
+	mux.HandleFunc("GET /api/v1/conversations/{threadID}", s.wrap(s.handleConversationDetail))
+	mux.HandleFunc("GET /api/v1/conversations/{threadID}/events", s.wrap(s.handleConversationEvents))
+	mux.HandleFunc("POST /api/v1/conversations/{threadID}/deletions", s.wrap(s.handleConversationDeletion))
+	mux.HandleFunc("GET /api/v1/conversations/{threadID}/deletions/{deletionID}", s.wrap(s.handleConversationDeletionProgress))
+	mux.HandleFunc("POST /api/v1/conversations/{threadID}/deletions/{deletionID}/ack", s.wrap(s.handleConversationDeletionAck))
 	return mux
 }
 
@@ -160,12 +167,14 @@ func statusForCode(code string) int {
 		return http.StatusUnauthorized
 	case "forbidden", "lease_required", "lease_expired", "lease_fenced":
 		return http.StatusForbidden
-	case "receipt_not_found", "object_not_found":
+	case "receipt_not_found", "object_not_found", "thread_not_found", "target_thread_not_found", "deletion_not_found":
 		return http.StatusNotFound
 	case "operation_id_conflict", "base_version_mismatch", "branch_mismatch", "object_missing",
-		"lease_held", "ack_regression", "ack_ahead":
+		"lease_held", "ack_regression", "ack_ahead",
+		"event_id_conflict", "deletion_id_conflict", "thread_already_deleted",
+		"summary_mismatch", "summary_target_not_found", "target_thread_deleted":
 		return http.StatusConflict
-	case "history_expired", "object_expired", "snapshot_expired":
+	case "history_expired", "object_expired", "snapshot_expired", "conversation_deleted":
 		return http.StatusGone
 	case "rate_limited":
 		return http.StatusTooManyRequests

@@ -108,6 +108,41 @@ func (s *Store) DumpState(ctx context.Context, workspaceID string) (map[string]a
 	}
 	state["file_versions"] = versions
 
+	conversationThreads, err := s.queryRows(ctx,
+		`SELECT workspace_id, thread_id, head_seq, created_at, updated_at
+		   FROM conversation_threads WHERE workspace_id = $1 ORDER BY thread_id COLLATE "C"`, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	state["conversation_threads"] = conversationThreads
+
+	conversationEvents, err := s.queryRows(ctx,
+		`SELECT event_id, thread_id, seq, device_id, source_event_id, turn_id, item_id,
+		        kind, role, content, status, timestamp, content_sha256, committed_at
+		   FROM conversation_events WHERE workspace_id = $1 ORDER BY thread_id COLLATE "C", seq`, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	state["conversation_events"] = conversationEvents
+
+	conversationDeletions, err := s.queryRows(ctx,
+		`SELECT thread_id, deletion_id, seq, summary_sha256, target_thread_id, target_item_id,
+		        source_device_id, created_at
+		   FROM conversation_deletions WHERE workspace_id = $1 ORDER BY thread_id COLLATE "C"`, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	state["conversation_deletions"] = conversationDeletions
+
+	conversationAcks, err := s.queryRows(ctx,
+		`SELECT thread_id, deletion_id, device_id, acked_at
+		   FROM conversation_deletion_acks WHERE workspace_id = $1
+		  ORDER BY thread_id COLLATE "C", device_id COLLATE "C"`, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	state["conversation_deletion_acks"] = conversationAcks
+
 	return state, nil
 }
 
