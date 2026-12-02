@@ -1,0 +1,123 @@
+{
+  "case": "C0 原线程跨目录接续",
+  "run_id": "20261202T075038Z-a2e046",
+  "executed_at_utc": "2026-12-02T07:55:28.368058+00:00",
+  "environment": {
+    "codex_cli": "codex-cli 0.172.0",
+    "git": "git version 2.45.1.windows.1",
+    "python": "3.10.11",
+    "platform": "Windows-10-10.0.26100-SP0",
+    "model_backend": "真实 ChatGPT 登录（本机 auth.json 的隔离副本，同一账户）",
+    "model": "gpt-6.2-astra",
+    "real_login": true,
+    "sandbox": "danger-full-access（一次性隔离夹具目录）"
+  },
+  "devices": {
+    "A": {
+      "identity": "office",
+      "codex_home": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-real-run2\\device-a\\codex-home",
+      "project": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-real-run2\\device-a\\project-a",
+      "base_sha": "2ade6105ed8ab2a221a3448556562ddd6f1d111b",
+      "head_sha": "76c92827e82f87d9d727d9e6fff1d716776233e9",
+      "thread": "01a235bb-f2e0-7882-a75a-39e8426b340a",
+      "turn": "01a235bb-f866-7b62-9c90-f4544aa84e02",
+      "cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-real-run2\\device-a\\project-a"
+    },
+    "B": {
+      "identity": "laptop",
+      "codex_home": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-real-run2\\device-b\\codex-home",
+      "project": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-real-run2\\device-b\\project-b",
+      "head_sha": "76c92827e82f87d9d727d9e6fff1d716776233e9",
+      "thread": "01a235bb-f2e0-7882-a75a-39e8426b340a",
+      "turn": "01a235be-2a63-7082-9a73-daeee2528355",
+      "cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-real-run2\\device-b\\project-b"
+    }
+  },
+  "thread": "01a235bb-f2e0-7882-a75a-39e8426b340a",
+  "turns": {
+    "a": "01a235bb-f866-7b62-9c90-f4544aa84e02",
+    "b": "01a235be-2a63-7082-9a73-daeee2528355"
+  },
+  "marker": {
+    "after_a": {
+      "lines": [
+        "A-marker"
+      ],
+      "sha256": "f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629"
+    },
+    "before_b": {
+      "lines": [
+        "A-marker"
+      ],
+      "sha256": "f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629"
+    },
+    "after_b": {
+      "lines": [
+        "A-marker",
+        "B-marker"
+      ],
+      "sha256": "12090e4d1e61a1c2b1c595463a202d49d95ad92bb5cfe0b510aa30109b268b30"
+    },
+    "a_after_b": {
+      "lines": [
+        "A-marker"
+      ],
+      "sha256": "f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629"
+    },
+    "a_unchanged_after_b": true,
+    "a_occurrences_after_b": 1,
+    "b_occurrences_after_b": 1
+  },
+  "execution_paths": {
+    "A": {
+      "call_id": "call_4826fe3116aa4bfe9a5dbf49cae76c27",
+      "command": "Add-Content -LiteralPath 'marker.txt' -Value 'A-marker'; Write-Output ('CWD=' + (Get-Location).Path)",
+      "output_cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-real-run2\\device-a\\project-a",
+      "expected_cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-real-run2\\device-a\\project-a",
+      "matches": true
+    },
+    "B": {
+      "call_id": "call_47b58ab46e0a4266b46e19237d074308",
+      "command": "Add-Content -LiteralPath 'marker.txt' -Value 'B-marker'; Write-Output ('CWD=' + (Get-Location).Path)",
+      "output_cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-real-run2\\device-b\\project-b",
+      "expected_cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-real-run2\\device-b\\project-b",
+      "matches": true
+    }
+  },
+  "checks": {
+    "same_thread": true,
+    "history_prefix_byte_identical": true,
+    "a_completed_turn_present": true,
+    "new_turn_distinct": true,
+    "new_turn_cwd_is_b": true,
+    "marker_a_then_b": true,
+    "old_tool_call_not_replayed": true,
+    "a_tool_ran_in_a_dir": true,
+    "b_tool_ran_in_b_dir": true,
+    "a_marker_unchanged_after_b": true,
+    "git_head_matches": true,
+    "git_status_matches": true
+  },
+  "capture_receipt": {
+    "project": "c0-thread-resume",
+    "head": "76c92827e82f87d9d727d9e6fff1d716776233e9",
+    "thread": "01a235bb-f2e0-7882-a75a-39e8426b340a",
+    "turn": "01a235bb-f866-7b62-9c90-f4544aa84e02",
+    "sha256": "bb54a04cf6f87c308bc5fff63621beb0045442a877a1975c03cbe02f61c87c31",
+    "snapshot": "7dc1bed97a32518c8fadc65baa132ddb5b8b5d078d38482792457b105227a739"
+  },
+  "restore_receipt": {
+    "project": "c0-thread-resume",
+    "cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-real-run2\\device-b\\project-b",
+    "head": "76c92827e82f87d9d727d9e6fff1d716776233e9",
+    "thread": "01a235bb-f2e0-7882-a75a-39e8426b340a",
+    "turn": "01a235bb-f866-7b62-9c90-f4544aa84e02"
+  },
+  "unverified": [
+    "同一登录账户的两个隔离 CODEX_HOME；独立第二登录账号未验证",
+    "第二台物理 Windows 设备与独立登录身份",
+    "Codex CLI 0.169.1（本机实测 0.172.0；HANDOFF 的 advance_session 仅验证 0.169.1）"
+  ],
+  "full_session_logs_local": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\real-login-evidence-2",
+  "privacy_note": "完整真实会话日志因 session_meta 含 creator_account_id/creator_user_id，保留在本机未提交；本目录仅存放摘要、工具输出与 marker 证据。"
+}

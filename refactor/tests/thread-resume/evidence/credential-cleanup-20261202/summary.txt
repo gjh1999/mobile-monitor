@@ -1,0 +1,15 @@
+C0 凭据生命周期补验（假凭据，未调用真实模型）
+
+检查脚本：py -3.10 refactor/tests/thread-resume/check_credential_cleanup.py
+状态：全部通过
+
+覆盖路径：
+- normal：两份复制后正常结束，无 auth.json 残留，源文件保留。
+- first-copy-error：第一份复制抛错，已登记副本被清理，源文件保留。
+- after-first-copy：第一份复制成功、第二份目标被占用，已复制件被清理，源文件保留。
+- init-error：两份复制完成后初始化异常，两份副本均被清理，源文件保留。
+
+实际主流程失败补验：
+使用假凭据与假 codex（--version 正常、执行轮返回 7）运行 --real-login。
+A 轮在复制凭据后失败，两个隔离 CODEX_HOME 中均无 auth.json 残留，仅保留配置。
+源假凭据文件内容未变。

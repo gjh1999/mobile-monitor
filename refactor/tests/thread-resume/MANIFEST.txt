@@ -1,0 +1,201 @@
+C0 候选交付清单（refactor/tests/thread-resume/）
+
+基线 SHA（工作副本初始 HEAD）：b691127c99366f82dbc47d3f2e4bb23a595ce616
+基线父提交：03e90d9fadc525b78214e916aa8db34ee9133364
+架构基线：fb2bb250
+执行模型：deepseek-v4.1-flash（Claude Code 会话实际模型标识）
+工具：Claude Code / Git 2.45.1 / Python 3.10.11 / 原生 Codex CLI 0.172.0 / Windows 10.0.26100
+候选提交 SHA：本文件随候选提交封存后，由工单回执记录
+
+补验要点（二审）：
+- 凭据复制前登记目标，外层 try/finally 覆盖第一份复制之前至测试退出；只删本次创建副本。
+- 目标已存在时拒绝覆盖；源 auth.json 不修改。
+- 假凭据覆盖正常结束、首份复制失败、首份复制后失败、初始化异常，均无残留。
+- 实际主流程假凭据 + 假 codex 失败补验：两个 CODEX_HOME 均无 auth.json 残留。
+
+新增路径：
+A  refactor/tests/thread-resume/.gitattributes
+A  refactor/tests/thread-resume/check_credential_cleanup.py
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/a-marker-after-a.txt
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/a-marker-after-b.txt
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/a-session.jsonl
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/b-marker-after-b.txt
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/b-resume-request.json
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/b-session-after.jsonl
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/b-session-before-b.jsonl
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/capture-receipt.json
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/commands.txt
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/fixture-requests.json
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/git-log-base-head.txt
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/git-status-a.txt
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/git-status-b.txt
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/handoff.json
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/marker-before-b.txt
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/restore-receipt.json
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/result.json
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/sha256sums.txt
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/stderr-a.txt
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/stderr-b.txt
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/stdout-a.jsonl
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/stdout-b.jsonl
+A  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/tool-executions.json
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/a-marker-after-a.txt
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/a-marker-after-b.txt
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/a-session.jsonl
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/b-marker-after-b.txt
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/b-resume-request.json
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/b-session-after.jsonl
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/b-session-before-b.jsonl
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/capture-receipt.json
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/commands.txt
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/fixture-requests.json
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/git-log-base-head.txt
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/git-status-a.txt
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/git-status-b.txt
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/handoff.json
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/marker-before-b.txt
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/restore-receipt.json
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/result.json
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/sha256sums.txt
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/stderr-a.txt
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/stderr-b.txt
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/stdout-a.jsonl
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/stdout-b.jsonl
+A  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/tool-executions.json
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/a-marker-after-a.txt
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/a-marker-after-b.txt
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/a-session.jsonl
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/b-marker-after-b.txt
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/b-resume-request.json
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/b-session-after.jsonl
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/b-session-before-b.jsonl
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/capture-receipt.json
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/commands.txt
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/fixture-requests.json
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/git-log-base-head.txt
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/git-status-a.txt
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/git-status-b.txt
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/handoff.json
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/marker-before-b.txt
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/restore-receipt.json
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/result.json
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/sha256sums.txt
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/stderr-a.txt
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/stderr-b.txt
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/stdout-a.jsonl
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/stdout-b.jsonl
+A  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/tool-executions.json
+A  refactor/tests/thread-resume/evidence/credential-cleanup-20261202/check.json
+A  refactor/tests/thread-resume/evidence/credential-cleanup-20261202/sha256sums.txt
+A  refactor/tests/thread-resume/evidence/credential-cleanup-20261202/summary.txt
+A  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/a-marker-after-a.txt
+A  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/a-marker-after-b.txt
+A  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/b-marker-after-b.txt
+A  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/capture-receipt.json
+A  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/commands.txt
+A  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/git-log-base-head.txt
+A  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/git-status-a.txt
+A  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/git-status-b.txt
+A  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/real-login-summary.json
+A  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/restore-receipt.json
+A  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/tool-executions.json
+A  refactor/tests/thread-resume/README.md
+A  refactor/tests/thread-resume/run_c0_thread_resume.py
+
+文件 SHA-256：
+b962ccd939818ebc9f613a161e977a2ad9c4768f7e15513284931321a82f9347  refactor/tests/thread-resume/.gitattributes
+46f31035f7deeb4c7e3cf844e17af5ed89b56ab4f92013d3287f89955cbfcdb5  refactor/tests/thread-resume/check_credential_cleanup.py
+f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/a-marker-after-a.txt
+f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/a-marker-after-b.txt
+84987257d5fbea4f13a7688dae19ec9a7333c0a3b5bab47ce7724ca4d1a5e9fb  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/a-session.jsonl
+12090e4d1e61a1c2b1c595463a202d49d95ad92bb5cfe0b510aa30109b268b30  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/b-marker-after-b.txt
+67a7ac7f7aac839ebf7524b6f70883a5afc4e4bc851a8edf15c4b2923b1ed1eb  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/b-resume-request.json
+176afbba0f93d797e4874f92839e4546d8dd8cbefc6488305d1867156c6163e9  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/b-session-after.jsonl
+84987257d5fbea4f13a7688dae19ec9a7333c0a3b5bab47ce7724ca4d1a5e9fb  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/b-session-before-b.jsonl
+40377a91169fb94b11475b1a272ec045f2c075b2b6e17390d62da599e939651d  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/capture-receipt.json
+f79f3e7c3c859a1d507a75cddc56eaa3ba7d1bd94b9e9545e466a448a095d45a  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/commands.txt
+6339ef3a073209ee97ca177595859d9fde87d3df89a1ad82e107b112bb65b799  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/fixture-requests.json
+f34be1adf4a519a27eb4fa71cf445f53c082f3822bf43238edfb34f3e472724e  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/git-log-base-head.txt
+5b6e9dbac22c2ed052bbd4052384b352865ba825475a8c35f84ecf0f612b2414  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/git-status-a.txt
+5b6e9dbac22c2ed052bbd4052384b352865ba825475a8c35f84ecf0f612b2414  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/git-status-b.txt
+058f57b8bc5752546004acbc4d0009808540622d1166b7012ed8f104d5dd7f4b  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/handoff.json
+f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/marker-before-b.txt
+5e4e5b8ccd003708bcdf60b357e036c2bb43c55f064f6dab703bdad1b2b6f8bb  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/restore-receipt.json
+ab68747a7018bd7fceced667667c7d0b61148216a509b0dafba87c9a75237bc3  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/result.json
+6d54a1fe9c069f4c5bcccdaada839e2d655108d235a2ece5e8fd32a8395f95f7  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/sha256sums.txt
+c6b5053c67cc6f7dda29a58e5d2b8c97f3880785a6526eff66f2491c756abfb7  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/stderr-a.txt
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/stderr-b.txt
+de56da88c39feb9890a5121642b3dd1f994366f3eababadc477eb07c466818c5  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/stdout-a.jsonl
+13a5163609403821a2e435858f768dd57a094a8b033f159891ffcdaa0e79f8c1  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/stdout-b.jsonl
+33e1c164715c9eaf9d45fccc0db5f6162bfdb558385e05abfe4c28b080f7c4f9  refactor/tests/thread-resume/evidence/20261202T075558Z-14905e/tool-executions.json
+f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/a-marker-after-a.txt
+f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/a-marker-after-b.txt
+6197b7236677c6fbbdc5e0fcc6b515cbc061396d1be400636cbff656114a189b  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/a-session.jsonl
+12090e4d1e61a1c2b1c595463a202d49d95ad92bb5cfe0b510aa30109b268b30  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/b-marker-after-b.txt
+e00110a77b14da6171a1ad911cef58fd472b0c8ae34a0bc467304215f3a9c45a  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/b-resume-request.json
+e9c3b2411100e58b089b461863c184ecd1db4aa278839e80da1ced83187ddd1b  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/b-session-after.jsonl
+6197b7236677c6fbbdc5e0fcc6b515cbc061396d1be400636cbff656114a189b  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/b-session-before-b.jsonl
+fa2e8615599872fffcdd8ec6fae26079749b90fb9445c386b7aa8ab266fdf7f0  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/capture-receipt.json
+f09952d43a206d5097866e30ba3f6daa4697bfa68b6871c8757eaf302af9f292  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/commands.txt
+6339ef3a073209ee97ca177595859d9fde87d3df89a1ad82e107b112bb65b799  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/fixture-requests.json
+371d53981b6feceed31cc05ba5995f1484f99ffb85e8ff9a1978bfe981524545  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/git-log-base-head.txt
+5b6e9dbac22c2ed052bbd4052384b352865ba825475a8c35f84ecf0f612b2414  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/git-status-a.txt
+5b6e9dbac22c2ed052bbd4052384b352865ba825475a8c35f84ecf0f612b2414  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/git-status-b.txt
+d49803faef538551d0415fb939375b41e97f8d1e05aebfb0c28fa2c25ef79f52  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/handoff.json
+f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/marker-before-b.txt
+6d707d740ce83aaa0e94d4723a63c69cc24b087f386fd173e4c1cda644ee6021  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/restore-receipt.json
+eba5276605ac55be9fefcdceb9d6019576cfd04b2afb08de0c459b6534704aec  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/result.json
+53de2414cd036cf035b34c49d6eaeaf21e835255fcad07030a35b502a3841909  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/sha256sums.txt
+c6b5053c67cc6f7dda29a58e5d2b8c97f3880785a6526eff66f2491c756abfb7  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/stderr-a.txt
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/stderr-b.txt
+8191ddedaa8a86d18ba0ca2c6ac0907f4d82f3cf6dbca656ab7920dc66c435a2  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/stdout-a.jsonl
+51563dfcaa5195282d394fc0bbe976028e1377adfd9be3d3e5ea616f0f8c2600  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/stdout-b.jsonl
+db0a0ecb159e2b19c0a6cd9865352f6809fd8be05f0eb7019e380f9b1f7d2fe3  refactor/tests/thread-resume/evidence/20261202T075613Z-9113e7/tool-executions.json
+f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/a-marker-after-a.txt
+f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/a-marker-after-b.txt
+a2e6d40ab5997a4781c56d91899bd7edf4b4a82bdfe68d57398130101c656d9e  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/a-session.jsonl
+12090e4d1e61a1c2b1c595463a202d49d95ad92bb5cfe0b510aa30109b268b30  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/b-marker-after-b.txt
+365725fcf7a69a8caeb2a303be8341aa87f4688a76d5005f5952672be49a012e  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/b-resume-request.json
+d6f10163fa9a972cf98dd397897c5fe6c6fbc4ca437ddd7e2b35677304ed7254  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/b-session-after.jsonl
+a2e6d40ab5997a4781c56d91899bd7edf4b4a82bdfe68d57398130101c656d9e  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/b-session-before-b.jsonl
+612845ee8176d5af4b5ea662ae054462f816ec5da49ba5afeda7e61718442ab7  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/capture-receipt.json
+dfe9a047423730bd3773b9a8c182800a20953bd1fc4bcedce1fde5d034473286  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/commands.txt
+6339ef3a073209ee97ca177595859d9fde87d3df89a1ad82e107b112bb65b799  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/fixture-requests.json
+00dac5e11263862c97d9841e7d740565d5241e7ec68470a035178e664b045fab  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/git-log-base-head.txt
+5b6e9dbac22c2ed052bbd4052384b352865ba825475a8c35f84ecf0f612b2414  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/git-status-a.txt
+5b6e9dbac22c2ed052bbd4052384b352865ba825475a8c35f84ecf0f612b2414  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/git-status-b.txt
+ea6ccc0233d79e53186cec632b357168a4940e5ae9e067e69f198c03bffdd82f  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/handoff.json
+f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/marker-before-b.txt
+3601f0ac6c78ed1542d5a6790777e34646766896c634cbf49ef370025fb1bd1f  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/restore-receipt.json
+be1e96e9d6b36cf9190b00026cc1e54af4d4c95057538395518db1fe78426a1e  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/result.json
+de79130a28e7d12f41069b47e2cd563445bd04897ab2d1919556804cabce4920  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/sha256sums.txt
+c6b5053c67cc6f7dda29a58e5d2b8c97f3880785a6526eff66f2491c756abfb7  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/stderr-a.txt
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/stderr-b.txt
+33cfe4a50332469ca9cf55eb2ea3435cd3c16e1c15e2eadbb80ff299416bc3dd  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/stdout-a.jsonl
+c6c75ee3f1484a7034e0b7de6e5188cece9dd687673859b5a5acf1fc024d3910  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/stdout-b.jsonl
+c2375ce5613a722a27df33f8bae60177ae6b877b2ff66a0477327feb4505ed44  refactor/tests/thread-resume/evidence/20261202T085917Z-252df0/tool-executions.json
+ffd0f425ea965902351450e3f8f7f264bb51a5f8fe615d19003c2aee8936b7c2  refactor/tests/thread-resume/evidence/credential-cleanup-20261202/check.json
+40d7fdcdb4990fa66380d0fe65d8bb3e283b78e30b87bafb7dd286746d74fe9c  refactor/tests/thread-resume/evidence/credential-cleanup-20261202/sha256sums.txt
+a9b31d8c85dd81cb359c14c15e06be2cf0aa9eeaa776c7492c0313265d8d4623  refactor/tests/thread-resume/evidence/credential-cleanup-20261202/summary.txt
+f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/a-marker-after-a.txt
+f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/a-marker-after-b.txt
+12090e4d1e61a1c2b1c595463a202d49d95ad92bb5cfe0b510aa30109b268b30  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/b-marker-after-b.txt
+c0e3a1a3715660a5e281601c58d93bfc9dec4a758d0e3d76e01dc240c4231855  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/capture-receipt.json
+2d0c2ed16674f5eaee365e8e0df43bf1e0d4411312ff4ee01334d7326dd89697  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/commands.txt
+e31f5ca2ffbd508a38c9684c4cdc1a0cd16b12dbbb55969ab7ac21cc03a0f856  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/git-log-base-head.txt
+5b6e9dbac22c2ed052bbd4052384b352865ba825475a8c35f84ecf0f612b2414  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/git-status-a.txt
+5b6e9dbac22c2ed052bbd4052384b352865ba825475a8c35f84ecf0f612b2414  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/git-status-b.txt
+2715b3af7535f38f00d40337fdf68fe70305f19412303a29f6e7d7288ced0b28  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/real-login-summary.json
+c65610654be4ddda767ec0e868fa7378a0ee6a478748e43faad7647a6438ea77  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/restore-receipt.json
+8dc98cb8860b5c3f3de33ce34627537f4720d30b9dafeb7edf78307c01cc0016  refactor/tests/thread-resume/evidence/real-login-20261202T075038Z-a2e046/tool-executions.json
+a2d0d006f652a1f6d12789b4d7f53bd9be8f644d4be6895c225abd66d9127dad  refactor/tests/thread-resume/README.md
+0568264066c96e2b68515fdab8dc5a36ec10ee12d0b152e6be8184ca1cb6dd65  refactor/tests/thread-resume/run_c0_thread_resume.py
+
+证据：
+- 凭据生命周期：evidence/credential-cleanup-20261202/。
+- 凭据修改后回环回归：evidence/20261202T085917Z-252df0/。
+- 此前回环两次与真实登录摘要仍保留在原证据目录。
+
+未验证项：
+- 第二台物理 Windows 设备与独立第二登录账号（真实登录为同账户的两个隔离 CODEX_HOME）。
+- Codex CLI 0.169.1（实测 0.172.0；A→B 单向恢复不经过 advance_session）。

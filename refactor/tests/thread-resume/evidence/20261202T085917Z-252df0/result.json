@@ -1,0 +1,255 @@
+{
+  "case": "C0 原线程跨目录接续",
+  "run_id": "20261202T085917Z-252df0",
+  "executed_at_utc": "2026-12-02T08:59:22.445084+00:00",
+  "environment": {
+    "codex_cli": "codex-cli 0.173.0",
+    "git": "git version 2.45.1.windows.1",
+    "python": "3.10.11",
+    "platform": "Windows-10-10.0.26100-SP0",
+    "model_backend": "本机回环 Responses 夹具（非真实模型服务）",
+    "model": "gpt-5.4",
+    "real_login": false,
+    "sandbox": "danger-full-access（一次性隔离夹具目录）"
+  },
+  "devices": {
+    "A": {
+      "identity": "office",
+      "codex_home": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-run10\\device-a\\codex-home",
+      "project": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-run10\\device-a\\project-a",
+      "base_sha": "072404e3ebdec26d4d38e65ae443ff2dc471fb19",
+      "head_sha": "c91664fea25fee2da2f14cda27bc6a322c34b3f5",
+      "thread": "01a235fa-cc60-7021-87c8-4bdca926f733",
+      "turn": "01a235fa-ccc1-7350-bc3f-35b14e0e72dd",
+      "cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-run10\\device-a\\project-a"
+    },
+    "B": {
+      "identity": "laptop",
+      "codex_home": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-run10\\device-b\\codex-home",
+      "project": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-run10\\device-b\\project-b",
+      "head_sha": "c91664fea25fee2da2f14cda27bc6a322c34b3f5",
+      "thread": "01a235fa-cc60-7021-87c8-4bdca926f733",
+      "turn": "01a235fa-d83d-7e92-96c0-f49a99d310e4",
+      "cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-run10\\device-b\\project-b"
+    }
+  },
+  "thread": "01a235fa-cc60-7021-87c8-4bdca926f733",
+  "turns": {
+    "a": "01a235fa-ccc1-7350-bc3f-35b14e0e72dd",
+    "b": "01a235fa-d83d-7e92-96c0-f49a99d310e4"
+  },
+  "paths": {
+    "package": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-run10\\packages\\a-to-b.zip",
+    "evidence": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0"
+  },
+  "marker": {
+    "after_a": {
+      "lines": [
+        "A-marker"
+      ],
+      "sha256": "f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629"
+    },
+    "before_b": {
+      "lines": [
+        "A-marker"
+      ],
+      "sha256": "f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629"
+    },
+    "after_b": {
+      "lines": [
+        "A-marker",
+        "B-marker"
+      ],
+      "sha256": "12090e4d1e61a1c2b1c595463a202d49d95ad92bb5cfe0b510aa30109b268b30"
+    },
+    "a_after_b": {
+      "lines": [
+        "A-marker"
+      ],
+      "sha256": "f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629"
+    },
+    "a_unchanged_after_b": true,
+    "a_occurrences_after_b": 1,
+    "b_occurrences_after_b": 1
+  },
+  "execution_paths": {
+    "A": {
+      "call_id": "call_A",
+      "command": "Add-Content -LiteralPath 'marker.txt' -Value 'A-marker'; Write-Output ('CWD=' + (Get-Location).Path)",
+      "output_cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-run10\\device-a\\project-a",
+      "expected_cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-run10\\device-a\\project-a",
+      "matches": true
+    },
+    "B": {
+      "call_id": "call_B",
+      "command": "Add-Content -LiteralPath 'marker.txt' -Value 'B-marker'; Write-Output ('CWD=' + (Get-Location).Path)",
+      "output_cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-run10\\device-b\\project-b",
+      "expected_cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-run10\\device-b\\project-b",
+      "matches": true
+    }
+  },
+  "checks": {
+    "same_thread": true,
+    "history_prefix_byte_identical": true,
+    "a_completed_turn_present": true,
+    "new_turn_distinct": true,
+    "new_turn_cwd_is_b": true,
+    "marker_a_then_b": true,
+    "old_tool_call_not_replayed": true,
+    "a_tool_ran_in_a_dir": true,
+    "b_tool_ran_in_b_dir": true,
+    "a_marker_unchanged_after_b": true,
+    "git_head_matches": true,
+    "git_status_matches": true,
+    "b_model_request_contains_a_history": true
+  },
+  "fixture_requests": [
+    {
+      "index": 1,
+      "label": "A",
+      "followup": false,
+      "prior_turn_a_token": true,
+      "prior_turn_b_token": false,
+      "function_call_outputs": 0
+    },
+    {
+      "index": 2,
+      "label": "A",
+      "followup": true,
+      "prior_turn_a_token": true,
+      "prior_turn_b_token": false,
+      "function_call_outputs": 1
+    },
+    {
+      "index": 3,
+      "label": "B",
+      "followup": false,
+      "prior_turn_a_token": true,
+      "prior_turn_b_token": true,
+      "function_call_outputs": 1
+    },
+    {
+      "index": 4,
+      "label": "B",
+      "followup": true,
+      "prior_turn_a_token": true,
+      "prior_turn_b_token": true,
+      "function_call_outputs": 2
+    }
+  ],
+  "b_request_history": {
+    "input_items": 10,
+    "prior_function_calls": 1,
+    "prior_function_call_outputs": 1,
+    "contains_turn_a_prompt": true
+  },
+  "capture_receipt": {
+    "project": "c0-thread-resume",
+    "head": "c91664fea25fee2da2f14cda27bc6a322c34b3f5",
+    "thread": "01a235fa-cc60-7021-87c8-4bdca926f733",
+    "turn": "01a235fa-ccc1-7350-bc3f-35b14e0e72dd",
+    "sha256": "a133cb14923c9fa526f86b64af4b6305cd035797c717b5eb938469aefc15e045",
+    "snapshot": "6c8379ab7185b00611658e7b43356de36271f1fe6cc31a150652defe85b9d95e"
+  },
+  "restore_receipt": {
+    "project": "c0-thread-resume",
+    "cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-run10\\device-b\\project-b",
+    "head": "c91664fea25fee2da2f14cda27bc6a322c34b3f5",
+    "thread": "01a235fa-cc60-7021-87c8-4bdca926f733",
+    "turn": "01a235fa-ccc1-7350-bc3f-35b14e0e72dd"
+  },
+  "unverified": [
+    "真实已登录 Codex 模型服务（本用例使用本地回环 Responses 夹具）",
+    "第二台物理 Windows 设备与独立登录身份",
+    "Codex CLI 0.169.1（本机实测 0.172.0；HANDOFF 的 advance_session 仅验证 0.169.1）"
+  ],
+  "evidence": {
+    "dir": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0",
+    "files": {
+      "a-marker-after-a.txt": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\a-marker-after-a.txt",
+        "sha256": "f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629"
+      },
+      "a-marker-after-b.txt": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\a-marker-after-b.txt",
+        "sha256": "f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629"
+      },
+      "a-session.jsonl": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\a-session.jsonl",
+        "sha256": "a2e6d40ab5997a4781c56d91899bd7edf4b4a82bdfe68d57398130101c656d9e"
+      },
+      "b-marker-after-b.txt": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\b-marker-after-b.txt",
+        "sha256": "12090e4d1e61a1c2b1c595463a202d49d95ad92bb5cfe0b510aa30109b268b30"
+      },
+      "b-resume-request.json": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\b-resume-request.json",
+        "sha256": "365725fcf7a69a8caeb2a303be8341aa87f4688a76d5005f5952672be49a012e"
+      },
+      "b-session-after.jsonl": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\b-session-after.jsonl",
+        "sha256": "d6f10163fa9a972cf98dd397897c5fe6c6fbc4ca437ddd7e2b35677304ed7254"
+      },
+      "b-session-before-b.jsonl": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\b-session-before-b.jsonl",
+        "sha256": "a2e6d40ab5997a4781c56d91899bd7edf4b4a82bdfe68d57398130101c656d9e"
+      },
+      "capture-receipt.json": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\capture-receipt.json",
+        "sha256": "612845ee8176d5af4b5ea662ae054462f816ec5da49ba5afeda7e61718442ab7"
+      },
+      "commands.txt": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\commands.txt",
+        "sha256": "dfe9a047423730bd3773b9a8c182800a20953bd1fc4bcedce1fde5d034473286"
+      },
+      "fixture-requests.json": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\fixture-requests.json",
+        "sha256": "6339ef3a073209ee97ca177595859d9fde87d3df89a1ad82e107b112bb65b799"
+      },
+      "git-log-base-head.txt": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\git-log-base-head.txt",
+        "sha256": "00dac5e11263862c97d9841e7d740565d5241e7ec68470a035178e664b045fab"
+      },
+      "git-status-a.txt": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\git-status-a.txt",
+        "sha256": "5b6e9dbac22c2ed052bbd4052384b352865ba825475a8c35f84ecf0f612b2414"
+      },
+      "git-status-b.txt": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\git-status-b.txt",
+        "sha256": "5b6e9dbac22c2ed052bbd4052384b352865ba825475a8c35f84ecf0f612b2414"
+      },
+      "handoff.json": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\handoff.json",
+        "sha256": "ea6ccc0233d79e53186cec632b357168a4940e5ae9e067e69f198c03bffdd82f"
+      },
+      "marker-before-b.txt": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\marker-before-b.txt",
+        "sha256": "f13be4e9727be8ab35b3e0df40c2df714f91cd9f04074aa5e00695b30a745629"
+      },
+      "restore-receipt.json": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\restore-receipt.json",
+        "sha256": "3601f0ac6c78ed1542d5a6790777e34646766896c634cbf49ef370025fb1bd1f"
+      },
+      "stderr-a.txt": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\stderr-a.txt",
+        "sha256": "c6b5053c67cc6f7dda29a58e5d2b8c97f3880785a6526eff66f2491c756abfb7"
+      },
+      "stderr-b.txt": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\stderr-b.txt",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stdout-a.jsonl": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\stdout-a.jsonl",
+        "sha256": "33cfe4a50332469ca9cf55eb2ea3435cd3c16e1c15e2eadbb80ff299416bc3dd"
+      },
+      "stdout-b.jsonl": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\stdout-b.jsonl",
+        "sha256": "c6c75ee3f1484a7034e0b7de6e5188cece9dd687673859b5a5acf1fc024d3910"
+      },
+      "tool-executions.json": {
+        "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\thread-resume\\evidence\\20261202T085917Z-252df0\\tool-executions.json",
+        "sha256": "c2375ce5613a722a27df33f8bae60177ae6b877b2ff66a0477327feb4505ed44"
+      }
+    }
+  }
+}

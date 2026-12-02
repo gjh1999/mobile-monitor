@@ -1,0 +1,24 @@
+{
+  "A": [
+    {
+      "call_id": "call_A",
+      "command": "Add-Content -LiteralPath 'marker.txt' -Value 'A-marker'; Write-Output ('CWD=' + (Get-Location).Path)",
+      "output": "Chunk ID: 46ddf8\nWall time: 0.1230 seconds\nProcess exited with code 0\nOriginal token count: 31\nOutput:\nCWD=C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-run8\\device-a\\project-a\r\n",
+      "cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-run8\\device-a\\project-a"
+    }
+  ],
+  "B": [
+    {
+      "call_id": "call_A",
+      "command": "Add-Content -LiteralPath 'marker.txt' -Value 'A-marker'; Write-Output ('CWD=' + (Get-Location).Path)",
+      "output": "Chunk ID: 46ddf8\nWall time: 0.1230 seconds\nProcess exited with code 0\nOriginal token count: 31\nOutput:\nCWD=C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-run8\\device-a\\project-a\r\n",
+      "cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-run8\\device-a\\project-a"
+    },
+    {
+      "call_id": "call_B",
+      "command": "Add-Content -LiteralPath 'marker.txt' -Value 'B-marker'; Write-Output ('CWD=' + (Get-Location).Path)",
+      "output": "Chunk ID: baed25\nWall time: 0.3624 seconds\nProcess exited with code 0\nOriginal token count: 31\nOutput:\nCWD=C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-run8\\device-b\\project-b\r\n",
+      "cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-run8\\device-b\\project-b"
+    }
+  ]
+}

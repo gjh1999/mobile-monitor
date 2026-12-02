@@ -1,0 +1,24 @@
+{
+  "A": [
+    {
+      "call_id": "call_4826fe3116aa4bfe9a5dbf49cae76c27",
+      "command": "Add-Content -LiteralPath 'marker.txt' -Value 'A-marker'; Write-Output ('CWD=' + (Get-Location).Path)",
+      "output": "Script completed\nWall time 0.3 seconds\nOutput:\n\nCWD=C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-real-run2\\device-a\\project-a\r\n",
+      "cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-real-run2\\device-a\\project-a"
+    }
+  ],
+  "B": [
+    {
+      "call_id": "call_4826fe3116aa4bfe9a5dbf49cae76c27",
+      "command": "Add-Content -LiteralPath 'marker.txt' -Value 'A-marker'; Write-Output ('CWD=' + (Get-Location).Path)",
+      "output": "Script completed\nWall time 0.3 seconds\nOutput:\n\nCWD=C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-real-run2\\device-a\\project-a\r\n",
+      "cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-real-run2\\device-a\\project-a"
+    },
+    {
+      "call_id": "call_47b58ab46e0a4266b46e19237d074308",
+      "command": "Add-Content -LiteralPath 'marker.txt' -Value 'B-marker'; Write-Output ('CWD=' + (Get-Location).Path)",
+      "output": "Script completed\nWall time 0.3 seconds\nOutput:\n\nCWD=C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-real-run2\\device-b\\project-b\r\n",
+      "cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\work-real-run2\\device-b\\project-b"
+    }
+  ]
+}

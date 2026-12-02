@@ -1,0 +1,34 @@
+[
+  {
+    "index": 1,
+    "label": "A",
+    "followup": false,
+    "prior_turn_a_token": true,
+    "prior_turn_b_token": false,
+    "function_call_outputs": 0
+  },
+  {
+    "index": 2,
+    "label": "A",
+    "followup": true,
+    "prior_turn_a_token": true,
+    "prior_turn_b_token": false,
+    "function_call_outputs": 1
+  },
+  {
+    "index": 3,
+    "label": "B",
+    "followup": false,
+    "prior_turn_a_token": true,
+    "prior_turn_b_token": true,
+    "function_call_outputs": 1
+  },
+  {
+    "index": 4,
+    "label": "B",
+    "followup": true,
+    "prior_turn_a_token": true,
+    "prior_turn_b_token": true,
+    "function_call_outputs": 2
+  }
+]

@@ -1,0 +1,37 @@
+{
+  "cases": [
+    {
+      "mode": "normal",
+      "copies_registered": 2,
+      "raised": null,
+      "auth_residue": [],
+      "source_preserved": true,
+      "passed": true
+    },
+    {
+      "mode": "first-copy-error",
+      "copies_registered": 1,
+      "raised": "OSError: simulated first copy failure",
+      "auth_residue": [],
+      "source_preserved": true,
+      "passed": true
+    },
+    {
+      "mode": "after-first-copy",
+      "copies_registered": 1,
+      "raised": "FileExistsError: [WinError 183] 当文件已存在时，无法创建该文件。: 'C:\\\\Users\\\\gjh\\\\AppData\\\\Local\\\\Temp\\\\c0-cred-after-first-copy-wjadsctf\\\\device-b\\\\codex-home'",
+      "auth_residue": [],
+      "source_preserved": true,
+      "passed": true
+    },
+    {
+      "mode": "init-error",
+      "copies_registered": 2,
+      "raised": "RuntimeError: simulated later initialization failure",
+      "auth_residue": [],
+      "source_preserved": true,
+      "passed": true
+    }
+  ],
+  "passed": true
+}
