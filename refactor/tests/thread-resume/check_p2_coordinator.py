@@ -22,7 +22,7 @@ from check_p2_native import (
 )
 from p2_native_bridge import wait_for_idle
 from run_c0_thread_resume import FixtureHandler, PROMPT_A, write_codex_config
-from personal_sync import PersonalSync
+from personal_sync import PersonalSync, save_retirement_summary
 from coordination_client import ControlClient
 
 
@@ -107,7 +107,7 @@ def run(args):
                     check_clients(args.sync, root, url, model.server_port)
                     if args.p3_approvals:
                         from check_p3_approvals import run as check_approvals
-                        project = root / "r51-file-A"
+                        project = root / "A"
                         lease = json.loads(command(args.sync, "lease", "acquire",
                                                    "--project-dir", project, "--json"))["lease"]
                         client = ControlClient({"url": url, "device": "device_A", "projects": {
@@ -117,20 +117,44 @@ def run(args):
                         approval_root.mkdir()
                         check_approvals(approval_root, model.server_port, client, lease, qt=args.qt, sync=args.sync)
                         if args.qt:
-                            bundle = root / "approval-rollback"
-                            exported = json.loads(command(
-                                args.sync, "rollback", "export", "--project-dir", project, "--output", bundle, "--json",
-                            ))
-                            assert exported["approvals"] == 3, exported
-                            rows = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))["approvals"]
-                            assert sorted(row["decision"] for row in rows) == ["accept_once", "accept_once", "deny"]
-                            for row in rows:
-                                assert row["status"] == "executed" and row["fencing_token"] == lease["fencing_token"], row
-                                receipt = client.handoff_approval_decision("workspace_W", row["request_id"], row["decision_id"])
-                                assert receipt["thread_id"] == row["thread_id"] and receipt["reported_at"] == row["reported_at"]
-                            print("P3 rollback export retained verified local and relayed approval receipts", flush=True)
+                            check_combined_rollback(args.sync, root, project, client, lease)
                 finally:
                     model.shutdown()
+
+
+def check_combined_rollback(sync, root, project, client, lease):
+    bundle = root / "combined-rollback"
+    restored = root / "combined-rollback-restored"
+    command(sync, "sync", "--project-dir", project, "--json")
+
+    def rollback(action, *args):
+        return json.loads(command(sync, "rollback", action, "--project-dir", project, "--json", *args))
+
+    exported = rollback("export", "--output", bundle)
+    assert exported["approvals"] == 3 and exported["summaries"] == 1 and exported["tombstones"] == 1, exported
+    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+    rows = manifest["approvals"]
+    assert sorted(row["decision"] for row in rows) == ["accept_once", "accept_once", "deny"]
+    for row in rows:
+        assert row["status"] == "executed" and row["fencing_token"] == lease["fencing_token"], row
+        receipt = client.handoff_approval_decision("workspace_W", row["request_id"], row["decision_id"])
+        assert receipt["thread_id"] == row["thread_id"] and receipt["reported_at"] == row["reported_at"]
+    verification = rollback("verify", "--bundle", bundle)
+    assert verification["ok"] and verification["summaries_checked"] == 1, verification
+    assert rollback("apply", "--bundle", bundle, "--target-dir", restored)["applied"]
+    assert (restored / "r51-entry.txt").read_bytes() == b"R51 project synchronization\n"
+    summary, = manifest["summaries"]
+    tombstone, = manifest["tombstones"]
+    assert summary["thread_id"] == tombstone["thread_id"]
+    assert summary["summary_sha256"] == tombstone["summary_sha256"]
+    profile = root / "r51-rollback-profile"
+    profile.mkdir()
+    summary_bytes = (bundle / summary["summary_file"]).read_bytes()
+    restored_summary = save_retirement_summary(
+        profile, summary["thread_id"], summary_bytes.decode("utf-8"), summary["summary_sha256"],
+    )
+    assert restored_summary.read_bytes() == summary_bytes
+    print("P3 verified a single rollback bundle with project files, conversation summary, tombstone and approvals")
 
 
 def check_r51_file_entry(sync, root, url, qt=False):
