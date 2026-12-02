@@ -26,6 +26,8 @@ const EXCLUDED_DIRS: &[&str] = &[
     ".idea",
     ".vscode",
     ".cache",
+    ".ssh",
+    ".aws",
 ];
 
 const EXCLUDED_FILE_SUFFIXES: &[&str] = &[
@@ -154,10 +156,12 @@ fn walk(project: &Path, current: &Path, state_dir: &Path, report: &mut ScanRepor
 }
 
 fn is_excluded_dir(name: &str) -> bool {
-    EXCLUDED_DIRS.contains(&name)
+    EXCLUDED_DIRS.iter().any(|excluded| name.eq_ignore_ascii_case(excluded))
 }
 
 fn is_excluded_file(name: &str) -> bool {
+    let ascii_lower = name.to_ascii_lowercase();
+    let name = ascii_lower.as_str();
     if name.starts_with(".lanxi-sync-tmp-") {
         return true;
     }
@@ -167,7 +171,7 @@ fn is_excluded_file(name: &str) -> bool {
     if name.ends_with('~') {
         return true;
     }
-    if EXCLUDED_FILE_NAMES.contains(&name) {
+    if EXCLUDED_FILE_NAMES.iter().any(|excluded| name.eq_ignore_ascii_case(excluded)) {
         return true;
     }
     EXCLUDED_FILE_SUFFIXES
@@ -308,6 +312,9 @@ mod tests {
         fs::write(project.join("node_modules/pkg/x.js"), b"x").unwrap();
         fs::write(project.join(".git/HEAD"), b"ref").unwrap();
         fs::write(project.join(".env"), b"secret").unwrap();
+        fs::write(project.join("src/.ENV.Local"), b"secret").unwrap();
+        fs::create_dir_all(project.join("src/.SSH")).unwrap();
+        fs::write(project.join("src/.SSH/id_ed25519"), b"secret").unwrap();
         fs::write(project.join("a.txt.swp"), b"swap").unwrap();
         let report = scan_project(&project, &project.join(STATE_DIR_NAME)).unwrap();
         assert_eq!(
