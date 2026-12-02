@@ -85,7 +85,7 @@ def run(args):
                      "-objects-dir", root / "objects", "-listen", "127.0.0.1:0",
                      "-address-file", address) as server:
             url = wait_for(server, lambda: address.read_text().strip() if address.exists() else None)
-            check_r51_file_entry(args.sync, root, url)
+            check_r51_file_entry(args.sync, root, url, args.qt)
             with ThreadingHTTPServer(("127.0.0.1", 0), FixtureHandler) as model:
                 Thread(target=model.serve_forever, daemon=True).start()
                 try:
@@ -94,7 +94,7 @@ def run(args):
                     model.shutdown()
 
 
-def check_r51_file_entry(sync, root, url):
+def check_r51_file_entry(sync, root, url, qt=False):
     project = "fixture-owner/p2-r51"
     remote = f"https://github.com/{project}.git"
     worktrees = {key: root / f"r51-file-{key}" for key in "AB"}
@@ -117,7 +117,12 @@ def check_r51_file_entry(sync, root, url):
             "projects": [{**spec, "path": str(path)}],
             "rustFileSync": {"project": project, "executable": str(sync)},
         }, home=profile / "codex-home")
-        future = flow.request_manual_sync()
+        dialog = None
+        if qt:
+            app, window, dialog = open_r51_sync_dialog(flow)
+            future = dialog.future
+        else:
+            future = flow.request_manual_sync()
         stop = Event()
         worker = Thread(target=flow.worker, args=(stop,), daemon=True)
         worker.start()
@@ -125,12 +130,37 @@ def check_r51_file_entry(sync, root, url):
             result = future.result(timeout=30)
             assert result and result["status"][project] == "已同步", result
             assert result["projectPaths"][project] == str(path), result
+            if dialog is not None:
+                dialog.refresh_result()
+                assert "已同步 1 个，未同步 0 个" in dialog.body.toPlainText()
+                assert project in dialog.body.toPlainText()
         finally:
             stop.set()
             worker.join(timeout=5)
             assert not worker.is_alive()
+            if dialog is not None:
+                dialog.close()
+                window.close()
+                app.processEvents()
     assert (worktrees["B"] / "r51-entry.txt").read_bytes() == b"R51 project synchronization\n"
     print("R51 manual-sync future resolved with the original status after real Rust/PostgreSQL sync")
+
+
+def open_r51_sync_dialog(flow):
+    from unittest.mock import patch
+    from PySide6.QtWidgets import QApplication, QMainWindow
+    from desktop_qt import MainWindow
+    import monitor
+
+    app = QApplication.instance() or QApplication([])
+    window = QMainWindow()
+    window.manual_sync_dialog = None
+    with patch.object(monitor, "personal_sync", flow):
+        MainWindow.open_manual_sync(window)
+    dialog = window.manual_sync_dialog
+    assert dialog.windowTitle() == "合流 · 手动同步"
+    assert "等待后台开始" in dialog.body.toPlainText()
+    return app, window, dialog
 
 
 def check_clients(sync, root, url, model_port):
@@ -268,4 +298,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("pgbin", "server", "sync", "work"):
         parser.add_argument(f"--{name}", type=lambda path: Path(path).resolve(), required=True)
+    parser.add_argument("--qt", action="store_true", help="also exercise the original Qt sync dialog")
     run(parser.parse_args())
