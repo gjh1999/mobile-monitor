@@ -27,18 +27,24 @@ def main():
             rpc.call("thread/resume", {"threadId": request["thread_id"]})
         result = handle_native_request(rpc, request, state_dir=root, codex_home=home)
         if request["operation"] == "deliver" and result["state"] == "confirmed":
-            wait_for_idle(rpc, request["thread_id"])
+            wait_for_idle(rpc, request["thread_id"], result["turn_id"])
         print(json.dumps(result))
     finally:
         rpc.close()
         process.wait(timeout=5)
 
 
-def wait_for_idle(rpc, thread_id):
+def wait_for_idle(rpc, thread_id, turn_id=None):
     deadline = time.monotonic() + 25
     while time.monotonic() < deadline:
-        thread = rpc.call("thread/read", {"threadId": thread_id, "includeTurns": False})["thread"]
-        if thread["status"]["type"] == "idle":
+        thread = rpc.call("thread/read", {
+            "threadId": thread_id, "includeTurns": turn_id is not None,
+        })["thread"]
+        recorded = turn_id is None or any(
+            turn["id"] == turn_id and turn["status"] in {"completed", "failed", "interrupted"}
+            for turn in thread.get("turns", [])
+        )
+        if recorded and thread["status"]["type"] == "idle":
             return
         time.sleep(0.25)
     raise TimeoutError("native P2 fixture thread did not become idle")
