@@ -107,7 +107,89 @@ CREATE TABLE IF NOT EXISTS receipts (
   json TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
-PRAGMA user_version = 1;
+CREATE TABLE IF NOT EXISTS conversation_threads (
+  thread_id TEXT PRIMARY KEY,
+  workspace_id TEXT NOT NULL,
+  head_seq INTEGER NOT NULL DEFAULT 0,
+  last_applied_seq INTEGER NOT NULL DEFAULT 0,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS conversation_events (
+  thread_id TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  workspace_id TEXT NOT NULL,
+  device_id TEXT NOT NULL,
+  source_event_id TEXT NOT NULL,
+  turn_id TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  role TEXT NOT NULL,
+  content TEXT NOT NULL,
+  status TEXT NOT NULL,
+  timestamp INTEGER NOT NULL,
+  applied_at INTEGER NOT NULL,
+  PRIMARY KEY(thread_id, seq),
+  UNIQUE(thread_id, device_id, source_event_id)
+);
+CREATE INDEX IF NOT EXISTS conversation_events_thread_idx
+  ON conversation_events(thread_id, seq);
+CREATE TABLE IF NOT EXISTS conversation_outbox (
+  workspace_id TEXT NOT NULL,
+  device_id TEXT NOT NULL,
+  thread_id TEXT NOT NULL,
+  source_event_id TEXT NOT NULL,
+  turn_id TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  role TEXT NOT NULL,
+  content TEXT NOT NULL,
+  status TEXT NOT NULL,
+  timestamp INTEGER NOT NULL,
+  request_digest TEXT NOT NULL,
+  mirror_status TEXT NOT NULL,
+  mirror_seq INTEGER,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  last_error TEXT,
+  adapter_receipt TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY(device_id, thread_id, source_event_id)
+);
+CREATE INDEX IF NOT EXISTS conversation_outbox_mirror_idx
+  ON conversation_outbox(mirror_status, updated_at);
+CREATE TABLE IF NOT EXISTS conversation_tombstones (
+  workspace_id TEXT NOT NULL,
+  thread_id TEXT NOT NULL,
+  deletion_id TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  summary_sha256 TEXT NOT NULL,
+  target_thread_id TEXT NOT NULL,
+  target_item_id TEXT NOT NULL,
+  applied INTEGER NOT NULL DEFAULT 0,
+  acked INTEGER NOT NULL DEFAULT 0,
+  ack_json TEXT,
+  received_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY(workspace_id, thread_id, deletion_id)
+);
+CREATE TABLE IF NOT EXISTS conversation_deletions (
+  workspace_id TEXT NOT NULL,
+  thread_id TEXT NOT NULL,
+  deletion_id TEXT NOT NULL,
+  summary_sha256 TEXT NOT NULL,
+  target_thread_id TEXT NOT NULL,
+  target_item_id TEXT NOT NULL,
+  summary_path TEXT NOT NULL,
+  status TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  last_error TEXT,
+  response_json TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY(workspace_id, thread_id, deletion_id)
+);
+PRAGMA user_version = 2;
 "#;
 
 pub fn now_epoch() -> i64 {
@@ -220,6 +302,12 @@ impl Store {
 
     pub fn state_dir(&self) -> &Path {
         &self.state_dir
+    }
+
+    /// 会话同步模块与文件同步共用同一个 SQLite 文件；只暴露 crate 内的连接，
+    /// 由 `conversation_store` 在自己的事务里写入会话表。
+    pub(crate) fn connection(&self) -> &Connection {
+        &self.conn
     }
 
     pub fn sqlite_version(&self) -> String {

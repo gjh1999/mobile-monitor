@@ -72,6 +72,29 @@ pub struct FixtureReceipt {
     pub value: Value,
 }
 
+/// P2 会话事件样例。`request` 是去重用的协议字段，`event` 含服务端分配的
+/// `seq` 与来源设备；不保存任何环境值或原始事件。
+#[derive(Clone, Debug)]
+pub struct FixtureConversationEvent {
+    pub device_id: String,
+    pub request_digest: String,
+    pub request: Value,
+    pub event: Value,
+}
+
+#[derive(Clone, Debug)]
+pub struct FixtureConversationDeletion {
+    pub deletion_id: String,
+    pub thread_id: String,
+    pub seq: i64,
+    pub summary_sha256: String,
+    pub target_thread_id: String,
+    pub target_item_id: String,
+    pub request_digest: String,
+    pub response: Value,
+    pub acks: BTreeMap<String, Value>,
+}
+
 #[derive(Clone, Debug)]
 pub struct FixtureSnapshotEntry {
     pub path: String,
@@ -106,6 +129,20 @@ pub struct FixtureState {
     pub snapshots: BTreeMap<String, FixtureSnapshot>,
     pub request_log: Vec<String>,
     pub now: i64,
+    /// P2：线程头序号。
+    pub conversation_heads: BTreeMap<String, i64>,
+    /// P2：按线程保存的事件，已按 seq 升序。
+    pub conversation_events: BTreeMap<String, Vec<FixtureConversationEvent>>,
+    /// P2：`device|thread|source_event_id` -> (请求摘要, 原始回执)。
+    pub conversation_receipts: BTreeMap<String, (String, Value)>,
+    /// P2：`thread|deletion_id` -> 删除登记。
+    pub conversation_deletions: BTreeMap<String, FixtureConversationDeletion>,
+    /// P2：`thread_id` -> 当前墓碑。
+    pub conversation_tombstones: BTreeMap<String, FixtureConversationDeletion>,
+    /// 接下来 N 次会话事件响应在提交后丢弃（可复现回执丢失）。
+    pub conversation_drop_responses: usize,
+    /// 接下来 N 次会话事件请求在提交前丢弃（可复现确认未投递）。
+    pub conversation_drop_before_commit: usize,
 }
 
 impl FixtureState {
@@ -165,6 +202,13 @@ impl FixtureState {
             snapshots: BTreeMap::new(),
             request_log: Vec::new(),
             now: fixture::T0,
+            conversation_heads: BTreeMap::new(),
+            conversation_events: BTreeMap::new(),
+            conversation_receipts: BTreeMap::new(),
+            conversation_deletions: BTreeMap::new(),
+            conversation_tombstones: BTreeMap::new(),
+            conversation_drop_responses: 0,
+            conversation_drop_before_commit: 0,
         }
     }
 
@@ -337,6 +381,83 @@ impl FixtureServer {
         let mut state = self.state.lock().unwrap();
         state.lease = None;
     }
+
+    /// 直接以指定设备身份写入一条会话事件，返回服务端分配的线程序号。
+    #[allow(clippy::too_many_arguments)]
+    pub fn seed_conversation_event(
+        &self,
+        device_id: &str,
+        thread_id: &str,
+        source_event_id: &str,
+        turn_id: &str,
+        item_id: &str,
+        kind: &str,
+        role: &str,
+        content: &str,
+        status: &str,
+        timestamp: i64,
+    ) -> std::result::Result<i64, String> {
+        let mut state = self.state.lock().unwrap();
+        let workspace_id = state.workspace_id.clone();
+        let request = Value::object(vec![
+            ("workspace_id", Value::str(workspace_id)),
+            ("thread_id", Value::str(thread_id)),
+            ("source_event_id", Value::str(source_event_id)),
+            ("turn_id", Value::str(turn_id)),
+            ("item_id", Value::str(item_id)),
+            ("kind", Value::str(kind)),
+            ("role", Value::str(role)),
+            ("content", Value::str(content)),
+            ("status", Value::str(status)),
+            ("timestamp", Value::Int(timestamp)),
+        ]);
+        let response = commit_conversation_event(&mut state, device_id, &request)
+            .map_err(|error| format!("{}: {}", error.code, error.message))?;
+        Ok(response
+            .get("receipt")
+            .and_then(|receipt| receipt.int_field("seq"))
+            .or_else(|| response.int_field("seq"))
+            .unwrap_or(0))
+    }
+
+    /// 直接登记删除墓碑，模拟另一台设备完成的摘要转入与删除。
+    #[allow(clippy::too_many_arguments)]
+    pub fn seed_conversation_deletion(
+        &self,
+        device_id: &str,
+        thread_id: &str,
+        deletion_id: &str,
+        summary_sha256: &str,
+        target_thread_id: &str,
+        target_item_id: &str,
+    ) -> std::result::Result<i64, String> {
+        let mut state = self.state.lock().unwrap();
+        let workspace_id = state.workspace_id.clone();
+        let request = Value::object(vec![
+            ("workspace_id", Value::str(workspace_id)),
+            ("deletion_id", Value::str(deletion_id)),
+            ("summary_sha256", Value::str(summary_sha256)),
+            ("target_thread_id", Value::str(target_thread_id)),
+            ("target_item_id", Value::str(target_item_id)),
+        ]);
+        let response = commit_conversation_deletion(&mut state, device_id, thread_id, &request)
+            .map_err(|error| format!("{}: {}", error.code, error.message))?;
+        Ok(response
+            .get("tombstone")
+            .and_then(|tombstone| tombstone.int_field("seq"))
+            .or_else(|| response.int_field("seq"))
+            .unwrap_or(0))
+    }
+
+    pub fn set_drop_conversation_responses(&self, count: usize) {
+        let mut state = self.state.lock().unwrap();
+        state.conversation_drop_responses = count;
+    }
+
+    pub fn set_drop_conversation_before_commit(&self, count: usize) {
+        let mut state = self.state.lock().unwrap();
+        state.conversation_drop_before_commit = count;
+    }
 }
 
 impl Drop for FixtureServer {
@@ -502,6 +623,9 @@ fn route(state: &mut FixtureState, request: &HttpRequest) -> RouteResult {
     if request.method == "GET" && segments == ["__fixture", "state"] {
         return RouteResult::Response(json_response(200, &fixture_state_json(state)));
     }
+    if segments.starts_with(&["api", "v1", "conversations"]) {
+        return route_conversations(state, request, &segments[3..], &query);
+    }
     if segments.len() >= 4
         && segments[0] == "api"
         && segments[1] == "v1"
@@ -643,6 +767,573 @@ fn route(state: &mut FixtureState, request: &HttpRequest) -> RouteResult {
             ApiError::new(404, "not_found", "未知路径"),
         ))
     }
+}
+
+// ----------------------------------------------------------------------
+// P2 会话端点
+// ----------------------------------------------------------------------
+
+fn route_conversations(
+    state: &mut FixtureState,
+    request: &HttpRequest,
+    rest: &[&str],
+    query: &BTreeMap<String, String>,
+) -> RouteResult {
+    let workspace = state.workspace_id.clone();
+    let Some(device) = authenticate(request) else {
+        return RouteResult::Response(error_response(
+            &workspace,
+            ApiError::new(401, "unauthorized", "缺少设备令牌"),
+        ));
+    };
+    if let Some(requested) = query.get("workspace_id") {
+        if requested != &state.workspace_id {
+            return RouteResult::Response(error_response(
+                &workspace,
+                ApiError::new(404, "workspace_not_found", "未知工作区"),
+            ));
+        }
+    }
+    let result: std::result::Result<Value, ApiError> = match (request.method.as_str(), rest.len()) {
+        ("GET", 0) => Ok(conversation_list_json(state)),
+        ("POST", 1) if rest[0] == "events" => {
+            let body = match parse_request_body(request) {
+                Ok(body) => body,
+                Err(error) => {
+                    return RouteResult::Response(error_response(&workspace, error))
+                }
+            };
+            if state.conversation_drop_before_commit > 0 {
+                state.conversation_drop_before_commit -= 1;
+                return RouteResult::DropConnection;
+            }
+            let response = match commit_conversation_event(state, &device, &body) {
+                Ok(response) => response,
+                Err(error) => {
+                    return RouteResult::Response(error_response(&workspace, error))
+                }
+            };
+            if state.conversation_drop_responses > 0 {
+                state.conversation_drop_responses -= 1;
+                return RouteResult::DropConnection;
+            }
+            Ok(response)
+        }
+        ("GET", 1) => {
+            let thread_id = percent_decode(rest[0]);
+            conversation_detail_json(state, &thread_id)
+        }
+        ("GET", 2) if rest[1] == "events" => {
+            let thread_id = percent_decode(rest[0]);
+            conversation_events_json(state, &thread_id, query)
+        }
+        ("POST", 2) if rest[1] == "deletions" => {
+            let thread_id = percent_decode(rest[0]);
+            let body = match parse_request_body(request) {
+                Ok(body) => body,
+                Err(error) => {
+                    return RouteResult::Response(error_response(&workspace, error))
+                }
+            };
+            commit_conversation_deletion(state, &device, &thread_id, &body)
+        }
+        ("GET", 3) if rest[1] == "deletions" => {
+            let thread_id = percent_decode(rest[0]);
+            let deletion_id = percent_decode(rest[2]);
+            deletion_progress_json(state, &thread_id, &deletion_id)
+        }
+        ("POST", 4) if rest[1] == "deletions" && rest[3] == "ack" => {
+            let thread_id = percent_decode(rest[0]);
+            let deletion_id = percent_decode(rest[2]);
+            let body = match parse_request_body(request) {
+                Ok(body) => body,
+                Err(error) => {
+                    return RouteResult::Response(error_response(&workspace, error))
+                }
+            };
+            ack_conversation_deletion(state, &device, &thread_id, &deletion_id, &body)
+        }
+        _ => Err(ApiError::new(404, "not_found", "未知会话接口")),
+    };
+    match result {
+        Ok(value) => RouteResult::Response(json_response(200, &value)),
+        Err(error) => RouteResult::Response(error_response(&workspace, error)),
+    }
+}
+
+fn parse_request_body(request: &HttpRequest) -> std::result::Result<Value, ApiError> {
+    let text = String::from_utf8(request.body.clone())
+        .map_err(|_| ApiError::new(400, "bad_request", "请求正文不是 UTF-8"))?;
+    Value::parse(&text).map_err(|error| ApiError::new(400, "bad_request", error))
+}
+
+fn required_text(value: &Value, key: &str) -> std::result::Result<String, ApiError> {
+    value
+        .string_field(key)
+        .filter(|text| !text.is_empty())
+        .ok_or_else(|| ApiError::new(400, "bad_request", format!("缺少 {key}")))
+}
+
+fn canonical_conversation_request(
+    body: &Value,
+    fallback_workspace: &str,
+    fallback_timestamp: i64,
+) -> std::result::Result<Value, ApiError> {
+    let source_event_id = required_text(body, "source_event_id")?;
+    let kind = required_text(body, "kind")?;
+    if !matches!(
+        kind.as_str(),
+        "message" | "tool_call" | "tool_result" | "approval" | "turn_status"
+    ) {
+        return Err(ApiError::new(400, "bad_request", "未知会话事件类型"));
+    }
+    Ok(Value::object(vec![
+        (
+            "workspace_id",
+            Value::str(
+                body.string_field("workspace_id")
+                    .unwrap_or_else(|| fallback_workspace.to_string()),
+            ),
+        ),
+        ("thread_id", Value::str(required_text(body, "thread_id")?)),
+        ("source_event_id", Value::str(source_event_id)),
+        (
+            "turn_id",
+            Value::str(body.string_field("turn_id").unwrap_or_default()),
+        ),
+        (
+            "item_id",
+            Value::str(
+                body.string_field("item_id")
+                    .unwrap_or_else(|| body.string_field("source_event_id").unwrap_or_default()),
+            ),
+        ),
+        ("kind", Value::str(kind)),
+        (
+            "role",
+            Value::str(body.string_field("role").unwrap_or_default()),
+        ),
+        (
+            "content",
+            Value::str(body.string_field("content").unwrap_or_default()),
+        ),
+        (
+            "status",
+            Value::str(body.string_field("status").unwrap_or_default()),
+        ),
+        (
+            "timestamp",
+            Value::Int(
+                body.int_field("timestamp")
+                    .unwrap_or(fallback_timestamp),
+            ),
+        ),
+    ]))
+}
+
+fn commit_conversation_event(
+    state: &mut FixtureState,
+    device_id: &str,
+    body: &Value,
+) -> std::result::Result<Value, ApiError> {
+    let request = canonical_conversation_request(body, &state.workspace_id, state.now)?;
+    let workspace = request.string_field("workspace_id").unwrap_or_default();
+    if workspace != state.workspace_id {
+        return Err(ApiError::new(404, "workspace_not_found", "未知工作区"));
+    }
+    let thread_id = request.string_field("thread_id").unwrap_or_default();
+    let source_event_id = request
+        .string_field("source_event_id")
+        .unwrap_or_default();
+    if state.conversation_tombstones.contains_key(&thread_id) {
+        return Err(ApiError::new(410, "conversation_deleted", "会话已删除"));
+    }
+    let digest = sha256_hex(request.serialize().as_bytes());
+    let key = format!("{device_id}|{thread_id}|{source_event_id}");
+    if let Some((existing_digest, receipt)) = state.conversation_receipts.get(&key) {
+        if existing_digest != &digest {
+            return Err(ApiError::new(
+                409,
+                "source_event_conflict",
+                "相同来源事件 ID 的内容不同",
+            ));
+        }
+        return Ok(Value::object(vec![
+            ("replayed", Value::Bool(true)),
+            ("receipt", receipt.clone()),
+        ]));
+    }
+    let seq = state
+        .conversation_heads
+        .get(&thread_id)
+        .copied()
+        .unwrap_or(0)
+        + 1;
+    let mut fields = request
+        .as_object()
+        .map(|map| {
+            map.iter()
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    fields.push(("device_id".to_string(), Value::str(device_id.to_string())));
+    fields.push(("seq".to_string(), Value::Int(seq)));
+    let event = Value::Object(fields.into_iter().collect());
+    let receipt = Value::object(vec![
+        ("thread_id", Value::str(thread_id.clone())),
+        ("source_event_id", Value::str(source_event_id.clone())),
+        ("seq", Value::Int(seq)),
+        ("event", event.clone()),
+    ]);
+    state.conversation_heads.insert(thread_id.clone(), seq);
+    state
+        .conversation_events
+        .entry(thread_id)
+        .or_default()
+        .push(FixtureConversationEvent {
+            device_id: device_id.to_string(),
+            request_digest: digest.clone(),
+            request,
+            event,
+        });
+    state
+        .conversation_receipts
+        .insert(key, (digest, receipt.clone()));
+    Ok(Value::object(vec![
+        ("replayed", Value::Bool(false)),
+        ("receipt", receipt),
+    ]))
+}
+
+fn commit_conversation_deletion(
+    state: &mut FixtureState,
+    _device_id: &str,
+    thread_id: &str,
+    body: &Value,
+) -> std::result::Result<Value, ApiError> {
+    let workspace = body
+        .string_field("workspace_id")
+        .unwrap_or_else(|| state.workspace_id.clone());
+    if workspace != state.workspace_id {
+        return Err(ApiError::new(404, "workspace_not_found", "未知工作区"));
+    }
+    let deletion_id = required_text(body, "deletion_id")?;
+    let summary_sha256 = required_text(body, "summary_sha256")?;
+    if summary_sha256.len() != 64
+        || !summary_sha256.bytes().all(|byte| byte.is_ascii_hexdigit())
+    {
+        return Err(ApiError::new(
+            400,
+            "bad_request",
+            "summary_sha256 必须是 64 位十六进制",
+        ));
+    }
+    let target_thread_id = required_text(body, "target_thread_id")?;
+    let target_item_id = required_text(body, "target_item_id")?;
+    if target_thread_id == thread_id {
+        return Err(ApiError::new(
+            400,
+            "bad_request",
+            "删除目标线程必须与来源线程不同",
+        ));
+    }
+    let canonical = Value::object(vec![
+        ("workspace_id", Value::str(workspace.clone())),
+        ("deletion_id", Value::str(deletion_id.clone())),
+        ("summary_sha256", Value::str(summary_sha256.clone())),
+        ("target_thread_id", Value::str(target_thread_id.clone())),
+        ("target_item_id", Value::str(target_item_id.clone())),
+    ]);
+    let digest = sha256_hex(canonical.serialize().as_bytes());
+    let key = format!("{thread_id}|{deletion_id}");
+    if let Some(existing) = state.conversation_deletions.get(&key) {
+        if existing.request_digest != digest {
+            return Err(ApiError::new(
+                409,
+                "deletion_id_conflict",
+                "相同删除 ID 的参数不同",
+            ));
+        }
+        return Ok(Value::object(vec![
+            ("replayed", Value::Bool(true)),
+            ("deletion_id", Value::str(deletion_id.clone())),
+            ("thread_id", Value::str(thread_id.to_string())),
+            ("seq", Value::Int(existing.seq)),
+            ("tombstone", tombstone_json(existing)),
+        ]));
+    }
+    if state.conversation_tombstones.contains_key(thread_id) {
+        return Err(ApiError::new(410, "conversation_deleted", "会话已删除"));
+    }
+    let target_events = state
+        .conversation_events
+        .get(&target_thread_id)
+        .ok_or_else(|| ApiError::new(409, "summary_not_found", "目标线程不存在"))?;
+    let summary_committed = target_events.iter().any(|event| {
+        event.request.string_field("item_id").as_deref() == Some(target_item_id.as_str())
+            && event
+                .request
+                .string_field("content")
+                .map(|content| sha256_hex(content.as_bytes()) == summary_sha256)
+                .unwrap_or(false)
+    });
+    if !summary_committed {
+        return Err(ApiError::new(
+            409,
+            "summary_not_found",
+            "目标线程没有匹配的摘要事件",
+        ));
+    }
+    let seq = state
+        .conversation_heads
+        .get(thread_id)
+        .copied()
+        .unwrap_or(0)
+        + 1;
+    state
+        .conversation_heads
+        .insert(thread_id.to_string(), seq);
+    let response = Value::object(vec![
+        ("replayed", Value::Bool(false)),
+        ("deletion_id", Value::str(deletion_id.clone())),
+        ("thread_id", Value::str(thread_id.to_string())),
+        ("seq", Value::Int(seq)),
+        (
+            "tombstone",
+            Value::object(vec![
+                ("workspace_id", Value::str(workspace.clone())),
+                ("thread_id", Value::str(thread_id.to_string())),
+                ("deletion_id", Value::str(deletion_id.clone())),
+                ("seq", Value::Int(seq)),
+                (
+                    "summary_sha256",
+                    Value::str(summary_sha256.clone()),
+                ),
+                (
+                    "target_thread_id",
+                    Value::str(target_thread_id.clone()),
+                ),
+                ("target_item_id", Value::str(target_item_id.clone())),
+            ]),
+        ),
+    ]);
+    let deletion = FixtureConversationDeletion {
+        deletion_id: deletion_id.clone(),
+        thread_id: thread_id.to_string(),
+        seq,
+        summary_sha256,
+        target_thread_id,
+        target_item_id,
+        request_digest: digest,
+        response: response.clone(),
+        acks: BTreeMap::new(),
+    };
+    state
+        .conversation_deletions
+        .insert(key, deletion.clone());
+    state
+        .conversation_tombstones
+        .insert(thread_id.to_string(), deletion);
+    Ok(response)
+}
+
+fn ack_conversation_deletion(
+    state: &mut FixtureState,
+    device_id: &str,
+    thread_id: &str,
+    deletion_id: &str,
+    body: &Value,
+) -> std::result::Result<Value, ApiError> {
+    let workspace = body
+        .string_field("workspace_id")
+        .unwrap_or_else(|| state.workspace_id.clone());
+    if workspace != state.workspace_id {
+        return Err(ApiError::new(404, "workspace_not_found", "未知工作区"));
+    }
+    let key = format!("{thread_id}|{deletion_id}");
+    let deletion = state
+        .conversation_deletions
+        .get_mut(&key)
+        .ok_or_else(|| ApiError::new(404, "deletion_not_found", "删除记录不存在"))?;
+    if let Some(existing) = deletion.acks.get(device_id) {
+        return Ok(Value::object(vec![
+            ("replayed", Value::Bool(true)),
+            ("ack", existing.clone()),
+        ]));
+    }
+    let ack = Value::object(vec![
+        ("acknowledged", Value::Bool(true)),
+        ("device_id", Value::str(device_id.to_string())),
+        ("thread_id", Value::str(thread_id.to_string())),
+        ("deletion_id", Value::str(deletion_id.to_string())),
+        ("seq", Value::Int(deletion.seq)),
+        ("acked_at", Value::Int(state.now)),
+    ]);
+    deletion.acks.insert(device_id.to_string(), ack.clone());
+    Ok(Value::object(vec![
+        ("replayed", Value::Bool(false)),
+        ("ack", ack),
+    ]))
+}
+
+fn conversation_list_json(state: &FixtureState) -> Value {
+    let conversations = state
+        .conversation_heads
+        .iter()
+        .filter(|(thread_id, _)| !state.conversation_tombstones.contains_key(*thread_id))
+        .map(|(thread_id, head_seq)| {
+            Value::object(vec![
+                ("thread_id", Value::str(thread_id.clone())),
+                ("head_seq", Value::Int(*head_seq)),
+                ("updated_at", Value::Int(state.now)),
+            ])
+        })
+        .collect();
+    let tombstones = state
+        .conversation_tombstones
+        .values()
+        .map(tombstone_json)
+        .collect();
+    Value::object(vec![
+        ("workspace_id", Value::str(state.workspace_id.clone())),
+        ("conversations", Value::Array(conversations)),
+        ("tombstones", Value::Array(tombstones)),
+    ])
+}
+
+fn conversation_detail_json(
+    state: &FixtureState,
+    thread_id: &str,
+) -> std::result::Result<Value, ApiError> {
+    if let Some(tombstone) = state.conversation_tombstones.get(thread_id) {
+        return Err(ApiError::new(410, "conversation_deleted", "会话已删除")
+            .with_details(Value::object(vec![(
+                "tombstone",
+                tombstone_json(tombstone),
+            )])));
+    }
+    let events = state
+        .conversation_events
+        .get(thread_id)
+        .ok_or_else(|| ApiError::new(404, "conversation_not_found", "会话不存在"))?;
+    Ok(Value::object(vec![
+        ("thread_id", Value::str(thread_id.to_string())),
+        (
+            "head_seq",
+            Value::Int(
+                state
+                    .conversation_heads
+                    .get(thread_id)
+                    .copied()
+                    .unwrap_or(0),
+            ),
+        ),
+        ("event_count", Value::Int(events.len() as i64)),
+    ]))
+}
+
+fn conversation_events_json(
+    state: &FixtureState,
+    thread_id: &str,
+    query: &BTreeMap<String, String>,
+) -> std::result::Result<Value, ApiError> {
+    if let Some(tombstone) = state.conversation_tombstones.get(thread_id) {
+        return Err(ApiError::new(410, "conversation_deleted", "会话已删除")
+            .with_details(Value::object(vec![(
+                "tombstone",
+                tombstone_json(tombstone),
+            )])));
+    }
+    let events = state
+        .conversation_events
+        .get(thread_id)
+        .ok_or_else(|| ApiError::new(404, "conversation_not_found", "会话不存在"))?;
+    let after_seq = query
+        .get("after_seq")
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(0);
+    let limit = query
+        .get("limit")
+        .and_then(|value| value.parse::<usize>().ok())
+        .unwrap_or(100)
+        .clamp(1, 100);
+    let filtered = events
+        .iter()
+        .filter(|event| event.event.int_field("seq").unwrap_or(0) > after_seq)
+        .collect::<Vec<_>>();
+    let has_more = filtered.len() > limit;
+    let page = filtered
+        .into_iter()
+        .take(limit)
+        .map(|event| event.event.clone())
+        .collect();
+    Ok(Value::object(vec![
+        ("events", Value::Array(page)),
+        (
+            "head_seq",
+            Value::Int(
+                state
+                    .conversation_heads
+                    .get(thread_id)
+                    .copied()
+                    .unwrap_or(0),
+            ),
+        ),
+        ("has_more", Value::Bool(has_more)),
+    ]))
+}
+
+fn deletion_progress_json(
+    state: &FixtureState,
+    thread_id: &str,
+    deletion_id: &str,
+) -> std::result::Result<Value, ApiError> {
+    let key = format!("{thread_id}|{deletion_id}");
+    let deletion = state
+        .conversation_deletions
+        .get(&key)
+        .ok_or_else(|| ApiError::new(404, "deletion_not_found", "删除记录不存在"))?;
+    let acks = deletion
+        .acks
+        .iter()
+        .map(|(device, ack)| (device.clone(), ack.clone()))
+        .collect::<BTreeMap<_, _>>();
+    Ok(Value::object(vec![
+        ("thread_id", Value::str(thread_id.to_string())),
+        ("deletion_id", Value::str(deletion_id.to_string())),
+        ("seq", Value::Int(deletion.seq)),
+        ("tombstone", tombstone_json(deletion)),
+        ("acks", Value::Object(acks)),
+        (
+            "acknowledged_devices",
+            Value::Array(
+                deletion
+                    .acks
+                    .keys()
+                    .cloned()
+                    .map(Value::str)
+                    .collect(),
+            ),
+        ),
+    ]))
+}
+
+fn tombstone_json(deletion: &FixtureConversationDeletion) -> Value {
+    Value::object(vec![
+        ("thread_id", Value::str(deletion.thread_id.clone())),
+        ("deletion_id", Value::str(deletion.deletion_id.clone())),
+        ("seq", Value::Int(deletion.seq)),
+        (
+            "summary_sha256",
+            Value::str(deletion.summary_sha256.clone()),
+        ),
+        (
+            "target_thread_id",
+            Value::str(deletion.target_thread_id.clone()),
+        ),
+        ("target_item_id", Value::str(deletion.target_item_id.clone())),
+    ])
 }
 
 fn authenticate(request: &HttpRequest) -> Option<String> {
@@ -1385,6 +2076,107 @@ fn fixture_state_json(state: &FixtureState) -> Value {
                         Value::object(vec![
                             ("snapshot_id", Value::str(snapshot.snapshot_id.clone())),
                             ("snapshot_seq", Value::Int(snapshot.snapshot_seq)),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
+        (
+            "conversation_heads",
+            Value::Object(
+                state
+                    .conversation_heads
+                    .iter()
+                    .map(|(thread_id, head)| (thread_id.clone(), Value::Int(*head)))
+                    .collect(),
+            ),
+        ),
+        (
+            "conversation_events",
+            Value::Array(
+                state
+                    .conversation_events
+                    .iter()
+                    .flat_map(|(thread_id, events)| {
+                        events.iter().map(move |event| {
+                            Value::object(vec![
+                                ("thread_id", Value::str(thread_id.clone())),
+                                (
+                                    "seq",
+                                    Value::Int(event.event.int_field("seq").unwrap_or(0)),
+                                ),
+                                (
+                                    "source_event_id",
+                                    Value::str(
+                                        event
+                                            .request
+                                            .string_field("source_event_id")
+                                            .unwrap_or_default(),
+                                    ),
+                                ),
+                                (
+                                    "item_id",
+                                    Value::str(
+                                        event
+                                            .request
+                                            .string_field("item_id")
+                                            .unwrap_or_default(),
+                                    ),
+                                ),
+                                (
+                                    "kind",
+                                    Value::str(
+                                        event
+                                            .request
+                                            .string_field("kind")
+                                            .unwrap_or_default(),
+                                    ),
+                                ),
+                                ("request_digest", Value::str(event.request_digest.clone())),
+                            ])
+                        })
+                    })
+                    .collect(),
+            ),
+        ),
+        (
+            "conversation_tombstones",
+            Value::Array(
+                state
+                    .conversation_tombstones
+                    .values()
+                    .map(tombstone_json)
+                    .collect(),
+            ),
+        ),
+        (
+            "conversation_deletions",
+            Value::Array(
+                state
+                    .conversation_deletions
+                    .values()
+                    .map(|deletion| {
+                        Value::object(vec![
+                            (
+                                "thread_id",
+                                Value::str(deletion.thread_id.clone()),
+                            ),
+                            (
+                                "deletion_id",
+                                Value::str(deletion.deletion_id.clone()),
+                            ),
+                            ("seq", Value::Int(deletion.seq)),
+                            (
+                                "acknowledged_devices",
+                                Value::Array(
+                                    deletion
+                                        .acks
+                                        .keys()
+                                        .cloned()
+                                        .map(Value::str)
+                                        .collect(),
+                                ),
+                            ),
                         ])
                     })
                     .collect(),

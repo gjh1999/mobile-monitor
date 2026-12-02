@@ -9,6 +9,7 @@
 //! lanxi-sync enter   --project-dir <目录> [--delay-ms 5000] [--no-sync] [--json]
 //! lanxi-sync lease   acquire|renew|release|status --project-dir <目录> [--json]
 //! lanxi-sync conflict list|resolve --project-dir <目录> [--conflict-id <id> --action ...] [--json]
+//! lanxi-sync conversation status|messages|send|sync|reconcile|delete --project-dir <目录> [--json]
 //! ```
 //!
 //! 退出码：0 完成/跳过；2 因分支或租约暂停；3 完成但有错误；1 致命错误。
@@ -16,7 +17,12 @@
 use lanxi_sync::engine::Config;
 use lanxi_sync::json::Value;
 use lanxi_sync::schedule::parse_policy;
-use lanxi_sync::{Result, SyncEngine, SyncError};
+use lanxi_sync::sha256::sha256_hex;
+use lanxi_sync::{
+    AdapterOutcome, ConversationAdapter, ConversationEngine, ConversationEvent,
+    ConversationFaults, ConversationKind, DeletionRequest, NativeDelete, NoopAdapter, Result,
+    SyncEngine, SyncError,
+};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
@@ -39,6 +45,20 @@ struct Args {
     no_sync: bool,
     scheduled: bool,
     manual: bool,
+    thread_id: Option<String>,
+    source_event_id: Option<String>,
+    turn_id: Option<String>,
+    item_id: Option<String>,
+    kind: Option<String>,
+    role: Option<String>,
+    content: Option<String>,
+    timestamp: Option<i64>,
+    deletion_id: Option<String>,
+    summary_file: Option<PathBuf>,
+    target_thread_id: Option<String>,
+    target_item_id: Option<String>,
+    adapter_result: Option<String>,
+    sync: bool,
 }
 
 fn main() -> ExitCode {
@@ -108,6 +128,7 @@ fn run() -> Result<u8> {
         "enter" => run_enter(&args),
         "lease" => run_lease(&args),
         "conflict" => run_conflict(&args),
+        "conversation" => run_conversation(&args),
         other => Err(SyncError::Config(format!("未知命令 {other}"))),
     }
 }
@@ -261,6 +282,211 @@ fn run_conflict(args: &Args) -> Result<u8> {
     Ok(0)
 }
 
+struct SimulatedAdapter {
+    result: AdapterOutcome,
+}
+
+impl SimulatedAdapter {
+    fn new(text: &str) -> Result<Self> {
+        let result = match text {
+            "delivered" | "ok" => AdapterOutcome::Delivered { receipt: None },
+            // crash 由 ConversationFaults 模拟进程退出，适配器不会被调用。
+            "crash" => AdapterOutcome::Delivered { receipt: None },
+            "not-delivered" | "not_delivered" => AdapterOutcome::NotDelivered {
+                reason: "simulated_not_delivered".to_string(),
+            },
+            "unknown" | "lost" => AdapterOutcome::Unknown {
+                reason: "simulated_unknown".to_string(),
+            },
+            other => {
+                return Err(SyncError::Config(format!(
+                    "未知 --adapter-result {other}；可选 delivered|not-delivered|unknown"
+                )))
+            }
+        };
+        Ok(SimulatedAdapter { result })
+    }
+}
+
+impl ConversationAdapter for SimulatedAdapter {
+    fn deliver(&mut self, _event: &ConversationEvent) -> AdapterOutcome {
+        self.result.clone()
+    }
+
+    fn probe(&mut self, _event: &ConversationEvent) -> AdapterOutcome {
+        self.result.clone()
+    }
+
+    fn prepare_delete(&mut self, _thread_id: &str, _summary: &str) -> NativeDelete {
+        NativeDelete::Ready
+    }
+}
+
+fn run_conversation(args: &Args) -> Result<u8> {
+    let config = resolve_config(args)?;
+    let action = args.subcommand.as_deref().ok_or_else(|| {
+        SyncError::Config(
+            "conversation 需要 status|send|sync|reconcile|delete|messages".to_string(),
+        )
+    })?;
+    match action {
+        "status" => {
+            let engine = ConversationEngine::new(config)?;
+            println!("{}", engine.status()?.to_json().serialize());
+            Ok(0)
+        }
+        "messages" => {
+            let thread_id = args.thread_id.as_deref().ok_or_else(|| {
+                SyncError::Config("conversation messages 需要 --thread-id".to_string())
+            })?;
+            let engine = ConversationEngine::new(config)?;
+            let messages = engine
+                .list_messages(thread_id)?
+                .iter()
+                .map(|message| message.to_json())
+                .collect();
+            println!(
+                "{}",
+                Value::object(vec![("messages", Value::Array(messages))]).serialize()
+            );
+            Ok(0)
+        }
+        "send" => {
+            let thread_id = args.thread_id.clone().ok_or_else(|| {
+                SyncError::Config("conversation send 需要 --thread-id".to_string())
+            })?;
+            let item_id = args
+                .item_id
+                .clone()
+                .or_else(|| args.source_event_id.clone())
+                .ok_or_else(|| {
+                    SyncError::Config(
+                        "conversation send 需要 --item-id 或 --source-event-id".to_string(),
+                    )
+                })?;
+            let source_event_id = args
+                .source_event_id
+                .clone()
+                .unwrap_or_else(|| item_id.clone());
+            let kind_text = args.kind.as_deref().unwrap_or("message");
+            let kind = ConversationKind::parse(kind_text).ok_or_else(|| {
+                SyncError::Config(format!(
+                    "未知 --kind {kind_text}；可选 message|tool_call|tool_result|approval|turn_status"
+                ))
+            })?;
+            let event = ConversationEvent {
+                workspace_id: config.workspace_id.clone(),
+                thread_id,
+                source_event_id,
+                turn_id: args
+                    .turn_id
+                    .clone()
+                    .unwrap_or_else(|| format!("turn-{item_id}")),
+                item_id,
+                kind,
+                role: args.role.clone().unwrap_or_else(|| "user".to_string()),
+                content: args.content.clone().unwrap_or_default(),
+                status: "pending".to_string(),
+                timestamp: args.timestamp.unwrap_or_else(lanxi_sync::store::now_epoch),
+            };
+            let adapter_text = args.adapter_result.as_deref().unwrap_or("delivered");
+            let mut engine = if adapter_text == "crash" {
+                ConversationEngine::with_faults(
+                    config,
+                    ConversationFaults {
+                        exit_during_adapter_call: true,
+                        ..ConversationFaults::default()
+                    },
+                )?
+            } else {
+                ConversationEngine::new(config)?
+            };
+            let mut adapter = SimulatedAdapter::new(adapter_text)?;
+            let report = engine.send(event, &mut adapter)?;
+            let value = Value::object(vec![
+                ("send", report.to_json()),
+                ("status", engine.status()?.to_json()),
+            ]);
+            println!("{}", value.serialize());
+            Ok(0)
+        }
+        "sync" => {
+            let mut engine = ConversationEngine::new(config)?;
+            let report = engine.sync(&mut NoopAdapter)?;
+            let value = Value::object(vec![
+                ("report", report.to_json()),
+                ("status", engine.status()?.to_json()),
+            ]);
+            println!("{}", value.serialize());
+            Ok(0)
+        }
+        "reconcile" => {
+            let thread_id = args.thread_id.as_deref().ok_or_else(|| {
+                SyncError::Config("conversation reconcile 需要 --thread-id".to_string())
+            })?;
+            let source_event_id = args.source_event_id.as_deref().ok_or_else(|| {
+                SyncError::Config(
+                    "conversation reconcile 需要 --source-event-id".to_string(),
+                )
+            })?;
+            let mut engine = ConversationEngine::new(config)?;
+            let mut adapter =
+                SimulatedAdapter::new(args.adapter_result.as_deref().unwrap_or("unknown"))?;
+            let report = engine.reconcile_send(thread_id, source_event_id, &mut adapter)?;
+            let value = Value::object(vec![
+                ("reconcile", report.to_json()),
+                ("status", engine.status()?.to_json()),
+            ]);
+            println!("{}", value.serialize());
+            Ok(0)
+        }
+        "delete" => {
+            let thread_id = args.thread_id.clone().ok_or_else(|| {
+                SyncError::Config("conversation delete 需要 --thread-id".to_string())
+            })?;
+            let deletion_id = args.deletion_id.clone().ok_or_else(|| {
+                SyncError::Config("conversation delete 需要 --deletion-id".to_string())
+            })?;
+            let summary_file = args.summary_file.as_ref().ok_or_else(|| {
+                SyncError::Config("conversation delete 需要 --summary-file".to_string())
+            })?;
+            let target_thread_id = args.target_thread_id.clone().ok_or_else(|| {
+                SyncError::Config("conversation delete 需要 --target-thread-id".to_string())
+            })?;
+            let target_item_id = args.target_item_id.clone().ok_or_else(|| {
+                SyncError::Config("conversation delete 需要 --target-item-id".to_string())
+            })?;
+            let bytes = std::fs::read(summary_file).map_err(|error| {
+                SyncError::Config(format!(
+                    "读取摘要 {} 失败: {error}",
+                    summary_file.display()
+                ))
+            })?;
+            let request = DeletionRequest {
+                thread_id,
+                deletion_id,
+                summary_sha256: sha256_hex(&bytes),
+                target_thread_id,
+                target_item_id,
+            };
+            let mut engine = ConversationEngine::new(config)?;
+            if args.sync {
+                engine.sync(&mut NoopAdapter)?;
+            }
+            let report = engine.request_deletion(request, summary_file, &mut NoopAdapter)?;
+            let value = Value::object(vec![
+                ("deletion", report.to_json()),
+                ("status", engine.status()?.to_json()),
+            ]);
+            println!("{}", value.serialize());
+            Ok(0)
+        }
+        other => Err(SyncError::Config(format!(
+            "未知 conversation 动作 {other}；可选 status|send|sync|reconcile|delete|messages"
+        ))),
+    }
+}
+
 fn print_sync(report: &lanxi_sync::SyncReport, status: &lanxi_sync::StatusReport, json: bool) {
     if json {
         let value = Value::object(vec![
@@ -331,6 +557,20 @@ fn parse_args() -> std::result::Result<Args, String> {
     let mut no_sync = false;
     let mut scheduled = false;
     let mut manual = false;
+    let mut thread_id = None;
+    let mut source_event_id = None;
+    let mut turn_id = None;
+    let mut item_id = None;
+    let mut kind = None;
+    let mut role = None;
+    let mut content = None;
+    let mut timestamp = None;
+    let mut deletion_id = None;
+    let mut summary_file = None;
+    let mut target_thread_id = None;
+    let mut target_item_id = None;
+    let mut adapter_result = None;
+    let mut sync = false;
     let mut iterator = std::env::args().skip(1);
     while let Some(argument) = iterator.next() {
         match argument.as_str() {
@@ -342,6 +582,38 @@ fn parse_args() -> std::result::Result<Args, String> {
             "--no-sync" => no_sync = true,
             "--scheduled" => scheduled = true,
             "--manual" => manual = true,
+            "--sync" => sync = true,
+            "--thread-id" => thread_id = Some(next_value(&mut iterator, "--thread-id")?),
+            "--source-event-id" => {
+                source_event_id = Some(next_value(&mut iterator, "--source-event-id")?)
+            }
+            "--turn-id" => turn_id = Some(next_value(&mut iterator, "--turn-id")?),
+            "--item-id" => item_id = Some(next_value(&mut iterator, "--item-id")?),
+            "--kind" => kind = Some(next_value(&mut iterator, "--kind")?),
+            "--role" => role = Some(next_value(&mut iterator, "--role")?),
+            "--content" => content = Some(next_value(&mut iterator, "--content")?),
+            "--timestamp" => {
+                timestamp = Some(
+                    next_value(&mut iterator, "--timestamp")?
+                        .parse::<i64>()
+                        .map_err(|_| "--timestamp 需要整数".to_string())?,
+                )
+            }
+            "--deletion-id" => {
+                deletion_id = Some(next_value(&mut iterator, "--deletion-id")?)
+            }
+            "--summary-file" => {
+                summary_file = Some(PathBuf::from(next_value(&mut iterator, "--summary-file")?))
+            }
+            "--target-thread-id" => {
+                target_thread_id = Some(next_value(&mut iterator, "--target-thread-id")?)
+            }
+            "--target-item-id" => {
+                target_item_id = Some(next_value(&mut iterator, "--target-item-id")?)
+            }
+            "--adapter-result" => {
+                adapter_result = Some(next_value(&mut iterator, "--adapter-result")?)
+            }
             "--project-dir" => {
                 project_dir = Some(PathBuf::from(next_value(&mut iterator, "--project-dir")?))
             }
@@ -372,7 +644,9 @@ fn parse_args() -> std::result::Result<Args, String> {
     let mut positionals = positionals.into_iter();
     let command = positionals
         .next()
-        .ok_or_else(|| "缺少命令 init|status|config|sync|merge|enter|lease|conflict".to_string())?;
+        .ok_or_else(|| {
+            "缺少命令 init|status|config|sync|merge|enter|lease|conflict|conversation".to_string()
+        })?;
     let subcommand = positionals.next();
     if positionals.next().is_some() {
         return Err("多余的参数".to_string());
@@ -396,6 +670,20 @@ fn parse_args() -> std::result::Result<Args, String> {
         no_sync,
         scheduled,
         manual,
+        thread_id,
+        source_event_id,
+        turn_id,
+        item_id,
+        kind,
+        role,
+        content,
+        timestamp,
+        deletion_id,
+        summary_file,
+        target_thread_id,
+        target_item_id,
+        adapter_result,
+        sync,
     })
 }
 
@@ -410,7 +698,7 @@ fn next_value(
 
 fn print_usage() {
     eprintln!(
-        "用法:\n  lanxi-sync init    --project-dir <目录> --device-id <设备> --server-url <地址> [--workspace-id <ID>] [--branch <分支>] [--token <令牌>]\n  lanxi-sync status  --project-dir <目录> [--json]\n  lanxi-sync config  --project-dir <目录> [--policy high|12h|24h|on-enter] [--json]\n  lanxi-sync sync    --project-dir <目录> [--scheduled|--manual] [--json]\n  lanxi-sync merge   --project-dir <目录> [--json]\n  lanxi-sync enter   --project-dir <目录> [--delay-ms 5000] [--no-sync] [--json]\n  lanxi-sync lease   acquire|renew|release|status --project-dir <目录> [--json]\n  lanxi-sync conflict list|resolve --project-dir <目录> [--conflict-id <id> --action keep-local|keep-remote|merge|accept-delete] [--file <合并结果>] [--json]\n服务地址只支持 http://，正式桌面集成使用 HTTPS 客户端。"
+        "用法:\n  lanxi-sync init    --project-dir <目录> --device-id <设备> --server-url <地址> [--workspace-id <ID>] [--branch <分支>] [--token <令牌>]\n  lanxi-sync status  --project-dir <目录> [--json]\n  lanxi-sync config  --project-dir <目录> [--policy high|12h|24h|on-enter] [--json]\n  lanxi-sync sync    --project-dir <目录> [--scheduled|--manual] [--json]\n  lanxi-sync merge   --project-dir <目录> [--json]\n  lanxi-sync enter   --project-dir <目录> [--delay-ms 5000] [--no-sync] [--json]\n  lanxi-sync lease   acquire|renew|release|status --project-dir <目录> [--json]\n  lanxi-sync conflict list|resolve --project-dir <目录> [--conflict-id <id> --action keep-local|keep-remote|merge|accept-delete] [--file <合并结果>] [--json]\n  lanxi-sync conversation status|messages|send|sync|reconcile|delete --project-dir <目录> [--thread-id <线程>] [--item-id <条目>] [--content <文本>] [--adapter-result delivered|not-delivered|unknown|crash] [--json]\n服务地址只支持 http://，正式桌面集成使用 HTTPS 客户端。"
     );
 }
 
