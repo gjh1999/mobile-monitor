@@ -669,6 +669,37 @@ def verify_native_inventory(root, home, threads):
     return [verified[thread] for thread in sorted(verified)]
 
 
+def install_native_inventory(root, home, project, sealed_dir, threads, executable=None):
+    """Install already authorized native records after checking the entire inventory."""
+    root = Path(root).resolve(strict=True)
+    home = Path(home).resolve(strict=True)
+    sealed_dir = Path(sealed_dir).resolve(strict=True)
+    threads = tuple(threads)
+    contexts = []
+    seen = set()
+    for record in threads:
+        thread = record['thread_id']
+        require(str(uuid.UUID(thread)) == thread and thread not in seen, '交接清单线程标识无效或重复')
+        seen.add(thread)
+        private = local_path(sealed_dir, thread)
+        transcript = limited(local_path(private, 'session.jsonl'))
+        turn = record['last_completed_turn_id']
+        checksum = record['native_sha256']
+        require(sha(transcript) == checksum and session_info(transcript)[:2] == (thread, turn),
+                '封存原生记录与交接清单不一致')
+        relative = record['mapped_cwd']
+        mapped = root if relative == '.' else local_path(root, relative)
+        require(mapped.is_dir(), '目标会话工作目录已不存在')
+        rollout = record['rollout']
+        session_location(rollout, thread)
+        state, _, _ = session_progress(home, thread, transcript, distinguish_ahead=True)
+        require(state != 'ahead', '目标原生记录已超过交接检查点')
+        contexts.append(ResumeContext(project, thread, mapped, private, rollout, turn, checksum))
+    for context in contexts:
+        install_resume(context, home, executable)
+    return verify_native_inventory(root, home, threads)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='action', required=True)
