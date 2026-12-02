@@ -23,7 +23,8 @@ def apply_decision(path, approvals, rpc, token, decision, *, verify_authority):
         ).fetchone()
         if previous:
             return _replay(previous, payload)
-        verify_authority(decision)
+        if verify_authority(decision) is not True:
+            raise ValueError("handoff approval source authority was not confirmed")
         with approvals.lock:
             item = approvals.items.get(token)
             if (not item or item["rpc"] is not rpc or
@@ -32,6 +33,8 @@ def apply_decision(path, approvals, rpc, token, decision, *, verify_authority):
                 return "rejected"
             if item["expires"] <= approvals.clock():
                 return "rejected"
+            if item["decision"] is not None:
+                return "unknown"
         with db:
             claim = db.execute(
                 "INSERT OR IGNORE INTO handoff_approval_receipts VALUES (?, ?, 'unknown')",
