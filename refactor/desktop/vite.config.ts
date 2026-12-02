@@ -43,14 +43,19 @@ function conversationPilot(): Plugin {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [vue(), conversationPilot()],
   server: {
     host: '127.0.0.1',
     port: 5173,
   },
+  define: {
+    'import.meta.env.VITE_LANXI_P2_PILOT': JSON.stringify(
+      command === 'serve' && Boolean(process.env.LANXI_P2_SYNC_EXE && process.env.LANXI_P2_PROJECT),
+    ),
+  },
   build: {
     outDir: 'dist',
     emptyOutDir: true,
   },
-})
+}))

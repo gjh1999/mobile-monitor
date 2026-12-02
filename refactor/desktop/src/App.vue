@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import ConflictCard from './components/ConflictCard.vue'
 import ConversationDemoPanel from './components/ConversationDemoPanel.vue'
+import ConversationPilotPanel from './components/ConversationPilotPanel.vue'
 import StatusBadge from './components/StatusBadge.vue'
 import SyncStatusCard from './components/SyncStatusCard.vue'
 import { useDemoStore } from './demoStore.js'
@@ -11,6 +12,7 @@ const store = useDemoStore()
 const { state, selected, fixtureId, protocolVersion } = store
 
 const mode = ref<'files' | 'conversations'>('files')
+const conversationPilot = import.meta.env.VITE_LANXI_P2_PILOT === true
 const project = computed(() => selected.value?.project)
 
 function onResolve(conflictId: string, action: ConflictAction, mergedText?: string): void {
@@ -31,7 +33,7 @@ function onPolicyChange(policy: SyncPolicy): void {
         <p v-if="mode === 'files'" class="subtitle">
           P1 固定样例 · 协议 {{ protocolVersion }} · 夹具 {{ fixtureId }}
         </p>
-        <p v-else class="subtitle">P2 会话同步 · 固定样例 · 协议输入 fdb58bd2</p>
+        <p v-else class="subtitle">{{ conversationPilot ? '会话同步 · 本地试点' : '会话同步 · 固定样例' }}</p>
       </div>
       <p class="build-note">Vue 3 + TypeScript / C2 候选</p>
     </header>
@@ -107,6 +109,7 @@ function onPolicyChange(policy: SyncPolicy): void {
       </main>
     </div>
 
+    <ConversationPilotPanel v-else-if="conversationPilot" />
     <ConversationDemoPanel v-else />
 
     <footer class="app-footer">
@@ -114,7 +117,7 @@ function onPolicyChange(policy: SyncPolicy): void {
         固定样例只使用 B0 夹具字节与回环测试数据。真实 A/B 双客户端联调入口见
         <code>refactor/tests/desktop/README.md</code>；A1、B1 未交付前单列待验。
       </p>
-      <p v-else>
+      <p v-else-if="!conversationPilot">
         会话样例只使用 P2 协议固定数据与内存替身。真实 A2 Rust outbox 与 B2 Go
         服务未交付到本副本前，真实双端联调单列待验。
       </p>
