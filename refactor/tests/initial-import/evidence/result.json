@@ -1,0 +1,8 @@
+{
+  "snapshot_id": "sha256:c1c7dcee07e736a31165cbf20033eaa01b6939bfde2c17a8360ab2a767fefd67",
+  "entries": 8,
+  "objects": 7,
+  "backup_zip_sha256": "e87a7dd880b6899d82d16a134f61f3da59aa0830cc9150a18e4a66a49f74f107",
+  "index_tree": "b161327a101346352618068eb77488fad7fee97b",
+  "result": "PASS"
+}

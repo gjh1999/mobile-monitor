@@ -16,6 +16,16 @@ R35 补审退回的两项修复已在 R36 发布。R35 已配对客户端可从�
 | [B0](../refactor/docs/工单/B0.md) | Claude Code · DeepSeek 官网 Flash | 协议草案与故障样例 | 已合入 refactor/r51-workspace-sync | 候选 f685fba8 → 0aeb322ecd480c386a187f042a36ab8211f17a57，协议夹具 160/160 |
 | [C0](../refactor/docs/工单/C0.md) | Claude Code · DeepSeek 官网 Flash | 原线程跨目录实测 | 已合入 refactor/r51-workspace-sync | 候选 99473710 → f5b7ea19a9f2df48c355d2807b88525189613da8，凭据清理 4/4、回环接续 13/13 |
 
+### P1 文件同步开发
+
+P0 隔离导入已通过。A0、B0、C0 已在原工单收到续单，状态为已派发，等待各执行者接单。[验收证据及共用入口](../refactor/docs/P0验收与P1输入.md)
+
+| 窗口与原单 | 本次交付 |
+|---|---|
+| [A0](../refactor/docs/工单/A0.md) | Rust / SQLite 本机同步核心 |
+| [B0](../refactor/docs/工单/B0.md) | Go / PostgreSQL 协调服务 |
+| [C0](../refactor/docs/工单/C0.md) | 桌面同步状态、冲突视图与双端验收 |
+
 <a id="hook-approval-decisions"></a>
 
 ### 独立 Codex 会话的可操作审批弹窗
