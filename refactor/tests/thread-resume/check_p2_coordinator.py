@@ -116,6 +116,19 @@ def run(args):
                         approval_root = root / "p3-approvals"
                         approval_root.mkdir()
                         check_approvals(approval_root, model.server_port, client, lease, qt=args.qt, sync=args.sync)
+                        if args.qt:
+                            bundle = root / "approval-rollback"
+                            exported = json.loads(command(
+                                args.sync, "rollback", "export", "--project-dir", project, "--output", bundle, "--json",
+                            ))
+                            assert exported["approvals"] == 3, exported
+                            rows = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))["approvals"]
+                            assert sorted(row["decision"] for row in rows) == ["accept_once", "accept_once", "deny"]
+                            for row in rows:
+                                assert row["status"] == "executed" and row["fencing_token"] == lease["fencing_token"], row
+                                receipt = client.handoff_approval_decision("workspace_W", row["request_id"], row["decision_id"])
+                                assert receipt["thread_id"] == row["thread_id"] and receipt["reported_at"] == row["reported_at"]
+                            print("P3 rollback export retained verified local and relayed approval receipts", flush=True)
                 finally:
                     model.shutdown()
 

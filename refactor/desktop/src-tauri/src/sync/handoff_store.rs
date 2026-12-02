@@ -116,7 +116,7 @@ pub struct ApprovalReceiptRecord {
 
 impl ApprovalReceiptRecord {
     pub fn to_json(&self) -> Value {
-        Value::object(vec![
+        let mut fields = vec![
             ("decision_id", Value::str(self.decision_id.clone())),
             ("request_id", Value::str(self.request_id.clone())),
             ("thread_id", Value::str(self.thread_id.clone())),
@@ -127,7 +127,15 @@ impl ApprovalReceiptRecord {
             ("decision", Value::str(self.decision.clone())),
             ("status", Value::str(self.status.clone())),
             ("recorded_at", Value::Int(self.recorded_at)),
-        ])
+        ];
+        if let Ok(receipt) = Value::parse(&self.receipt_json) {
+            for key in ["fencing_token", "native_verified", "decided_at", "reported_at"] {
+                if let Some(value) = receipt.get(key) {
+                    fields.push((key, value.clone()));
+                }
+            }
+        }
+        Value::object(fields)
     }
 }
 
@@ -286,13 +294,15 @@ impl Store {
                receipt_json, recorded_at)
              VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
              ON CONFLICT(decision_id) DO UPDATE SET
-               request_id = excluded.request_id,
-               thread_id = excluded.thread_id,
-               source_device_id = excluded.source_device_id,
-               decision = excluded.decision,
                status = excluded.status,
                receipt_json = excluded.receipt_json,
-               recorded_at = excluded.recorded_at",
+               recorded_at = excluded.recorded_at
+             WHERE handoff_approval_receipts.request_id = excluded.request_id
+               AND handoff_approval_receipts.thread_id = excluded.thread_id
+               AND handoff_approval_receipts.source_device_id = excluded.source_device_id
+               AND handoff_approval_receipts.decision = excluded.decision
+               AND handoff_approval_receipts.status = 'unknown'
+               AND excluded.status != 'unknown'",
             &[
                 SqlValue::from(receipt.decision_id.as_str()),
                 SqlValue::from(receipt.request_id.as_str()),

@@ -419,20 +419,7 @@ pub fn export(
     let approvals = store
         .list_approval_receipts()?
         .iter()
-        .map(|row| {
-            Value::object(vec![
-                ("decision_id", Value::str(row.decision_id.clone())),
-                ("request_id", Value::str(row.request_id.clone())),
-                ("thread_id", Value::str(row.thread_id.clone())),
-                (
-                    "source_device_id",
-                    Value::str(row.source_device_id.clone()),
-                ),
-                ("decision", Value::str(row.decision.clone())),
-                ("status", Value::str(row.status.clone())),
-                ("recorded_at", Value::Int(row.recorded_at)),
-            ])
-        })
+        .map(|row| row.to_json())
         .collect::<Vec<_>>();
 
     let (cursor, manifest_sha256) = match &record {

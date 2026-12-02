@@ -64,6 +64,13 @@ def decide_source_request(client, project, project_dir, executable, ledger, appr
         record = report_source_decision(
             client, project, ledger, approvals, rpc, token, decision_id, verify_authority,
         )
+        if record["execution"] in {"executed", "rejected", "unknown"}:
+            subprocess.run(
+                [str(binary), "handoff", "approval", "--project-dir", str(project_dir), "--file", "-", "--json"],
+                input=json.dumps([{**record, "status": record["execution"]}]),
+                capture_output=True, text=True, encoding="utf-8", timeout=5, check=True,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
     except ControlDenied as error:
         return "control_lost" if error.code in (403, 409) else "unknown_delivery"
     except (OSError, ValueError, KeyError, TypeError, sqlite3.Error, subprocess.SubprocessError):

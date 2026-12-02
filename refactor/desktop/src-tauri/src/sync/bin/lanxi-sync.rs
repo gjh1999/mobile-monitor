@@ -708,9 +708,18 @@ fn run_handoff(args: &Args) -> Result<u8> {
             let file = args.file.as_ref().ok_or_else(|| {
                 SyncError::Config("handoff approval 需要 --file <回执 JSON>".to_string())
             })?;
-            let text = std::fs::read_to_string(file).map_err(|error| {
-                SyncError::Config(format!("读取审批回执 {} 失败: {error}", file.display()))
-            })?;
+            let text = if file.as_os_str() == "-" {
+                let mut text = String::new();
+                std::io::stdin().take(65_537).read_to_string(&mut text)?;
+                if text.len() > 65_536 {
+                    return Err(SyncError::Config("审批回执超过 65536 字节".to_string()));
+                }
+                text
+            } else {
+                std::fs::read_to_string(file).map_err(|error| {
+                    SyncError::Config(format!("读取审批回执 {} 失败: {error}", file.display()))
+                })?
+            };
             let value = Value::parse(&text).map_err(SyncError::Json)?;
             let items = match &value {
                 Value::Array(items) => items.clone(),
