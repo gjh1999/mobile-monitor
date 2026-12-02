@@ -1,13 +1,14 @@
 """Run two Rust outboxes against isolated Go and PostgreSQL processes."""
 
 import argparse
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
 import shutil
 import socket
+import ssl
 import subprocess
 import tempfile
 from threading import Event, Thread
@@ -82,10 +83,12 @@ def run(args):
             command(*admin, "create-device", "-database-url", db, "-tenant", "tenant_default",
                     "-device", f"device_{key}", "-workspace", "workspace_W", "-token", f"token-{key}")
         address = root / "address"
-        with process(root / "server.log", args.server, "serve", "-database-url", db,
+        with ExitStack() as resources, process(root / "server.log", args.server, "serve", "-database-url", db,
                      "-objects-dir", root / "objects", "-listen", "127.0.0.1:0",
                      "-address-file", address, "-manifest-page-size", 1 if args.p3_handoff else 1000) as server:
             url = wait_for(server, lambda: address.read_text().strip() if address.exists() else None)
+            if args.https_cert:
+                url = resources.enter_context(https_fixture(url, args.https_cert, args.https_key))
             check_r51_file_entry(args.sync, root, url, args.qt)
             if args.exe:
                 check_packaged_file_entry(args.sync, root, args.exe)
@@ -140,6 +143,48 @@ def run(args):
 def backup_get(url, path, binary=False):
     with urlopen(Request(url + path, headers={"Authorization": "Bearer token-A"}), timeout=10) as response:
         return response.read() if binary else json.load(response)
+
+
+@contextmanager
+def https_fixture(upstream, cert, key):
+    """Terminate TLS in the isolated fixture using a caller-supplied localhost certificate."""
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(cert, key)
+
+    class Relay(BaseHTTPRequestHandler):
+        def log_message(self, *_args):
+            pass
+
+        def forward(self):
+            length = int(self.headers.get("Content-Length", "0"))
+            body = self.rfile.read(length) if length else None
+            request = Request(upstream + self.path, data=body, method=self.command, headers={
+                key: self.headers[key] for key in ("Authorization", "Content-Type") if key in self.headers
+            })
+            try:
+                response = urlopen(request, timeout=15)
+            except HTTPError as error:
+                response = error
+            with response:
+                content = response.read()
+                self.send_response(response.status)
+                self.send_header("Content-Type", response.headers.get("Content-Type", "application/json"))
+                self.send_header("Content-Length", str(len(content)))
+                self.end_headers()
+                self.wfile.write(content)
+
+        do_GET = do_POST = do_PUT = forward
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Relay) as relay:
+        relay.socket = context.wrap_socket(relay.socket, server_side=True)
+        thread = Thread(target=relay.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield f"https://localhost:{relay.server_port}"
+        finally:
+            relay.shutdown()
+            thread.join()
 
 
 def check_server_backup(args, root, snapshot, expected):
@@ -725,7 +770,11 @@ if __name__ == "__main__":
     parser.add_argument("--codex", type=lambda path: Path(path).resolve(), help="add two native threads to the P3 handoff")
     parser.add_argument("--exe", type=lambda path: Path(path).resolve(), help="exercise bundled sync in the Windows EXE")
     parser.add_argument("--p3-backup", action="store_true", help="restore a stopped PostgreSQL fixture into empty data directories")
+    parser.add_argument("--https-cert", type=Path, help="PEM certificate chain for localhost, trusted by Windows")
+    parser.add_argument("--https-key", type=Path, help="PEM private key for the localhost fixture")
     args = parser.parse_args()
+    if bool(args.https_cert) != bool(args.https_key) or (args.https_cert and not args.exe):
+        parser.error("--https-cert and --https-key must be supplied together with --exe")
     if args.p3_backup and (not args.qt or not args.p3_approvals or args.p3_handoff or args.exe):
         parser.error("--p3-backup requires --qt and --p3-approvals")
     run(args)
