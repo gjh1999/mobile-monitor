@@ -1,0 +1,563 @@
+# A0 git-import command log
+# generated: 2026-12-02T15:19:05
+
+$ git --version
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0
+  exit: 0
+  stdout:
+    git version 2.45.1.windows.1
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0' rev-parse HEAD
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0
+  exit: 0
+  stdout:
+    79929b31d530454ec627f7a5c32dd515691ae7a3
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0' branch --show-current
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0
+  exit: 0
+  stdout:
+    candidate/a0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' init --quiet -b feature
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' config user.name 'A0 fixture'
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' config user.email a0@example.invalid
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' config core.autocrlf false
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' config core.eol lf
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' config core.safecrlf false
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' config commit.gpgsign false
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' add --all
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' commit --quiet -m 'shared baseline'
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' rev-parse HEAD
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    8cfd4cd63cbbc851b8771f762bce4ca33172a922
+
+$ git clone --quiet --no-local 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B'
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B' config core.autocrlf false
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B' config core.eol lf
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B' remote remove origin
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B' rev-parse HEAD
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B
+  exit: 0
+  stdout:
+    8cfd4cd63cbbc851b8771f762bce4ca33172a922
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B' status --porcelain=v1 -z
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B' rev-list --count HEAD
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B
+  exit: 0
+  stdout:
+    1
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B' remote
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' archive --format=zip '--output=C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\older-backup.zip' 8cfd4cd63cbbc851b8771f762bce4ca33172a922
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' add --all
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' commit --quiet -m 'unpushed: add local.txt'
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' rev-parse HEAD
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    e3464f18326135f26b8c269bf18c3187d9f27946
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' add -- note.txt
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' status --porcelain=v1 -z
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    MM note.txt\0 D remove.txt\0?? notes/\0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' ls-files -z
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    .gitignore\0kept.txt\0local.txt\0note.txt\0remove.txt\0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' ls-files --others --exclude-standard -z
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    notes/a0-note.md\0notes/private.txt\0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' ls-files -v --stage -z
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    H 100644 fd0ee0b84f61f19b6d67300a879c9111a1f1e024 0	.gitignore\0H 100644 08e95d6d40ffe73a29c69cd481273796774276a6 0	kept.txt\0H 100644 f7e827cd0d8550d5d2f1dcfac5f360945897768c 0	local.txt\0H 100644 c8aa9804188a497ab5b488dadc590243bb8d1ea0 0	note.txt\0H 100644 24b3305672a7fb45d3bcc44c97802879ec736749 0	remove.txt\0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' show :note.txt
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    index-version
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' show HEAD:note.txt
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    baseline-version
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' branch --show-current
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    feature
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' rev-parse HEAD
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    e3464f18326135f26b8c269bf18c3187d9f27946
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' rev-parse 'HEAD^{tree}'
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    043d18cd645fb296adc3b24f7c99e0319b1e7166
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' log --format=%H 8cfd4cd63cbbc851b8771f762bce4ca33172a922..HEAD
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    e3464f18326135f26b8c269bf18c3187d9f27946
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' write-tree
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    b161327a101346352618068eb77488fad7fee97b
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' remote
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+
+$ 'C:\Users\gjh\AppData\Local\Programs\Python\Python314\python.exe' 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\handoff.py' capture --codex-home 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\home-A' --project a0-git-import --repo 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' --base 8cfd4cd63cbbc851b8771f762bce4ca33172a922 --thread dc8b280f-0e18-4acf-ae41-7c7eb566fe46 --out 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\sealed.zip' --include notes/a0-note.md
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0
+  exit: 0
+  stdout:
+    {"project": "a0-git-import", "head": "e3464f18326135f26b8c269bf18c3187d9f27946", "thread": "dc8b280f-0e18-4acf-ae41-7c7eb566fe46", "turn": "12f4ef62-c3d8-4a08-b291-4b3803118132", "sha256": "e69cd4ad58546ac3669899c13bf5a34c2ccd7b057b0c60453cfb3ea2ecbdc4d9", "snapshot": "2a90c7efa3e24bf035ed6e2593197159afa7d96020a2953aa8175ba2d8eafd2e"}
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' status --porcelain=v1 -z
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    MM note.txt\0 D remove.txt\0?? notes/\0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' ls-files -z
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    .gitignore\0kept.txt\0local.txt\0note.txt\0remove.txt\0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' ls-files --others --exclude-standard -z
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    notes/a0-note.md\0notes/private.txt\0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' ls-files -v --stage -z
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    H 100644 fd0ee0b84f61f19b6d67300a879c9111a1f1e024 0	.gitignore\0H 100644 08e95d6d40ffe73a29c69cd481273796774276a6 0	kept.txt\0H 100644 f7e827cd0d8550d5d2f1dcfac5f360945897768c 0	local.txt\0H 100644 c8aa9804188a497ab5b488dadc590243bb8d1ea0 0	note.txt\0H 100644 24b3305672a7fb45d3bcc44c97802879ec736749 0	remove.txt\0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' show :note.txt
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    index-version
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' show HEAD:note.txt
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    baseline-version
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' branch --show-current
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    feature
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' rev-parse HEAD
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    e3464f18326135f26b8c269bf18c3187d9f27946
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' rev-parse 'HEAD^{tree}'
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    043d18cd645fb296adc3b24f7c99e0319b1e7166
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' log --format=%H 8cfd4cd63cbbc851b8771f762bce4ca33172a922..HEAD
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    e3464f18326135f26b8c269bf18c3187d9f27946
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' write-tree
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    b161327a101346352618068eb77488fad7fee97b
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' remote
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+
+$ 'C:\Users\gjh\AppData\Local\Programs\Python\Python314\python.exe' 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\handoff.py' restore --project a0-git-import --package 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\sealed.zip' --sha256 e69cd4ad58546ac3669899c13bf5a34c2ccd7b057b0c60453cfb3ea2ecbdc4d9 --seed 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B' --dest 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored'
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0
+  exit: 0
+  stdout:
+    {"project": "a0-git-import", "cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\A0\\refactor\\tests\\git-import\\build\\run-20261202-151905\\restored", "head": "e3464f18326135f26b8c269bf18c3187d9f27946", "thread": "dc8b280f-0e18-4acf-ae41-7c7eb566fe46", "turn": "12f4ef62-c3d8-4a08-b291-4b3803118132"}
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored' status --porcelain=v1 -z
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored
+  exit: 0
+  stdout:
+    MM note.txt\0 D remove.txt\0?? notes/\0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored' ls-files -z
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored
+  exit: 0
+  stdout:
+    .gitignore\0kept.txt\0local.txt\0note.txt\0remove.txt\0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored' ls-files --others --exclude-standard -z
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored
+  exit: 0
+  stdout:
+    notes/a0-note.md\0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored' ls-files -v --stage -z
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored
+  exit: 0
+  stdout:
+    H 100644 fd0ee0b84f61f19b6d67300a879c9111a1f1e024 0	.gitignore\0H 100644 08e95d6d40ffe73a29c69cd481273796774276a6 0	kept.txt\0H 100644 f7e827cd0d8550d5d2f1dcfac5f360945897768c 0	local.txt\0H 100644 c8aa9804188a497ab5b488dadc590243bb8d1ea0 0	note.txt\0H 100644 24b3305672a7fb45d3bcc44c97802879ec736749 0	remove.txt\0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored' show :note.txt
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored
+  exit: 0
+  stdout:
+    index-version
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored' show HEAD:note.txt
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored
+  exit: 0
+  stdout:
+    baseline-version
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored' branch --show-current
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored
+  exit: 0
+  stdout:
+    feature
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored' rev-parse HEAD
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored
+  exit: 0
+  stdout:
+    e3464f18326135f26b8c269bf18c3187d9f27946
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored' rev-parse 'HEAD^{tree}'
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored
+  exit: 0
+  stdout:
+    043d18cd645fb296adc3b24f7c99e0319b1e7166
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored' log --format=%H 8cfd4cd63cbbc851b8771f762bce4ca33172a922..HEAD
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored
+  exit: 0
+  stdout:
+    e3464f18326135f26b8c269bf18c3187d9f27946
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored' write-tree
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored
+  exit: 0
+  stdout:
+    b161327a101346352618068eb77488fad7fee97b
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored' remote
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored' diff --cached -- note.txt
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored
+  exit: 0
+  stdout:
+    diff --git a/note.txt b/note.txt
+    index 1f04f93..c8aa980 100644
+    --- a/note.txt
+    +++ b/note.txt
+    @@ -1 +1 @@
+    -baseline-version
+    +index-version
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored' diff -- note.txt
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\restored
+  exit: 0
+  stdout:
+    diff --git a/note.txt b/note.txt
+    index c8aa980..01e9d5d 100644
+    --- a/note.txt
+    +++ b/note.txt
+    @@ -1 +1 @@
+    -index-version
+    +worktree-version
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B' rev-parse HEAD
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B
+  exit: 0
+  stdout:
+    8cfd4cd63cbbc851b8771f762bce4ca33172a922
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B' status --porcelain=v1 -z
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B' rev-list --count HEAD
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B
+  exit: 0
+  stdout:
+    1
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B' remote
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\seed-B
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' show HEAD:.gitignore
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    ignored.*
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' show :.gitignore
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    ignored.*
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' show HEAD:kept.txt
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    kept-baseline
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' show :kept.txt
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    kept-baseline
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' show HEAD:local.txt
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    unpushed-local
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' show :local.txt
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    unpushed-local
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' show HEAD:note.txt
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    baseline-version
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' show :note.txt
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    index-version
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' show HEAD:remove.txt
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    remove-me
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A' show :remove.txt
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\source-A
+  exit: 0
+  stdout:
+    remove-me
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' init --quiet -b main
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' config user.name 'A0 fixture'
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' config user.email a0@example.invalid
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' config core.autocrlf false
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' config core.eol lf
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' config core.safecrlf false
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' config commit.gpgsign false
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' add --all
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' commit --quiet -m 'merge baseline'
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' rev-parse HEAD
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+  stdout:
+    528d9c25a21c77812569fd36f4ef225ac29100f4
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' switch --quiet -c left
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' add --all
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' commit --quiet -m 'left change'
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' rev-parse HEAD
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+  stdout:
+    e45bfcbd47550c13d2b540905e1209e364c1491f
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' switch --quiet main
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' add --all
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' commit --quiet -m 'right change'
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' rev-parse HEAD
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+  stdout:
+    4c3233f4b9c70ee73fb1d87b8ef44a1ac49d2c3e
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' merge --no-ff left
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 1
+  stdout:
+    Auto-merging conflict.txt
+    CONFLICT (content): Merge conflict in conflict.txt
+    Automatic merge failed; fix conflicts and then commit the result.
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' status --porcelain=v1 -z
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+  stdout:
+    UU conflict.txt\0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' ls-files --unmerged -z
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+  stdout:
+    100644 df967b96a579e45a18b8251732d16804b2e56a55 1	conflict.txt\0100644 cd59b78aa93f14938bbe59b824dcf4f7af9608b7 2	conflict.txt\0100644 a41dc4f3877fd51c87cde39c03cca47467be07bb 3	conflict.txt\0
+
+$ 'C:\Users\gjh\AppData\Local\Programs\Python\Python314\python.exe' 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\handoff.py' capture --codex-home 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\home-merge' --project a0-git-import --repo 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' --base 528d9c25a21c77812569fd36f4ef225ac29100f4 --thread a45b9fee-0e60-4fb1-bfd1-95b0e52efb10 --out 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-blocked.zip'
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0
+  exit: 1
+  stderr:
+    交接失败：请先结束正在进行的 Git 操作
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' status --porcelain=v1 -z
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+  stdout:
+    UU conflict.txt\0
+
+$ git -C 'C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source' ls-files --unmerged -z
+  cwd: C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\tests\git-import\build\run-20261202-151905\merge-source
+  exit: 0
+  stdout:
+    100644 df967b96a579e45a18b8251732d16804b2e56a55 1	conflict.txt\0100644 cd59b78aa93f14938bbe59b824dcf4f7af9608b7 2	conflict.txt\0100644 a41dc4f3877fd51c87cde39c03cca47467be07bb 3	conflict.txt\0
+

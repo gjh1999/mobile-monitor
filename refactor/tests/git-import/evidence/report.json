@@ -1,0 +1,713 @@
+{
+  "run_id": "run-20261202-151905",
+  "started": "2026-12-02T15:19:05",
+  "status": "PASS",
+  "checks": [
+    {
+      "name": "capture 退出码为 0",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "name": "封存包 SHA-256（独立计算）",
+      "pass": true,
+      "expected": "e69cd4ad58546ac3669899c13bf5a34c2ccd7b057b0c60453cfb3ea2ecbdc4d9",
+      "actual": "e69cd4ad58546ac3669899c13bf5a34c2ccd7b057b0c60453cfb3ea2ecbdc4d9"
+    },
+    {
+      "name": "封存包位于项目之外且存在",
+      "pass": true,
+      "expected": "项目外新文件",
+      "actual": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\A0\\refactor\\tests\\git-import\\build\\run-20261202-151905\\sealed.zip"
+    },
+    {
+      "name": "封存回执 HEAD 与源端一致",
+      "pass": true,
+      "expected": "e3464f18326135f26b8c269bf18c3187d9f27946",
+      "actual": "e3464f18326135f26b8c269bf18c3187d9f27946"
+    },
+    {
+      "name": "封存回执线程与轮次一致",
+      "pass": true,
+      "expected": [
+        "dc8b280f-0e18-4acf-ae41-7c7eb566fe46",
+        "12f4ef62-c3d8-4a08-b291-4b3803118132"
+      ],
+      "actual": [
+        "dc8b280f-0e18-4acf-ae41-7c7eb566fe46",
+        "12f4ef62-c3d8-4a08-b291-4b3803118132"
+      ]
+    },
+    {
+      "name": "封存后源端工作树未变",
+      "pass": true,
+      "expected": "逐文件 SHA-256 不变",
+      "actual": "不变"
+    },
+    {
+      "name": "封存后源端状态与索引未变",
+      "pass": true,
+      "expected": "HEAD/索引树/状态/索引散列一致",
+      "actual": "一致"
+    },
+    {
+      "name": "清单基线为共同提交",
+      "pass": true,
+      "expected": "8cfd4cd63cbbc851b8771f762bce4ca33172a922",
+      "actual": "8cfd4cd63cbbc851b8771f762bce4ca33172a922"
+    },
+    {
+      "name": "清单分支与 HEAD",
+      "pass": true,
+      "expected": [
+        "feature",
+        "e3464f18326135f26b8c269bf18c3187d9f27946"
+      ],
+      "actual": [
+        "feature",
+        "e3464f18326135f26b8c269bf18c3187d9f27946"
+      ]
+    },
+    {
+      "name": "清单索引散列与源端一致",
+      "pass": true,
+      "expected": "482dad10858e08153f876224f857f0b77b02d1429753537696f7f992025018ab",
+      "actual": "482dad10858e08153f876224f857f0b77b02d1429753537696f7f992025018ab"
+    },
+    {
+      "name": "清单线程与轮次",
+      "pass": true,
+      "expected": [
+        "dc8b280f-0e18-4acf-ae41-7c7eb566fe46",
+        "12f4ef62-c3d8-4a08-b291-4b3803118132"
+      ],
+      "actual": [
+        "dc8b280f-0e18-4acf-ae41-7c7eb566fe46",
+        "12f4ef62-c3d8-4a08-b291-4b3803118132"
+      ]
+    },
+    {
+      "name": "清单文件恰为两层修改、删除与选入文件",
+      "pass": true,
+      "expected": [
+        "note.txt",
+        "remove.txt",
+        "notes/a0-note.md"
+      ],
+      "actual": [
+        "note.txt",
+        "notes/a0-note.md",
+        "remove.txt"
+      ]
+    },
+    {
+      "name": "清单对象散列全部匹配",
+      "pass": true,
+      "expected": "全部匹配",
+      "actual": "全部匹配"
+    },
+    {
+      "name": "清单对象集合与包内文件一致",
+      "pass": true,
+      "expected": "清单即成员表",
+      "actual": [
+        "commits.bundle",
+        "files/0",
+        "files/2",
+        "index.patch",
+        "manifest.json",
+        "session.jsonl"
+      ]
+    },
+    {
+      "name": "未推送提交已入包",
+      "pass": true,
+      "expected": "包含 commits.bundle",
+      "actual": [
+        "commits.bundle",
+        "files/0",
+        "files/2",
+        "index.patch",
+        "session.jsonl"
+      ]
+    },
+    {
+      "name": "清单 note.txt 工作树对象为未暂存版本",
+      "pass": true,
+      "expected": "d8409248b44f42d432c71caa6c051ad01fb56377f11755d960efac55a55d8af4",
+      "actual": "d8409248b44f42d432c71caa6c051ad01fb56377f11755d960efac55a55d8af4"
+    },
+    {
+      "name": "清单删除文件无工作树对象",
+      "pass": true,
+      "expected": null,
+      "actual": null
+    },
+    {
+      "name": "清单选入文件标记为新增且对象匹配",
+      "pass": true,
+      "expected": true,
+      "actual": true
+    },
+    {
+      "name": "恢复目标此前不存在",
+      "pass": true,
+      "expected": false,
+      "actual": false
+    },
+    {
+      "name": "restore 退出码为 0",
+      "pass": true,
+      "expected": 0,
+      "actual": 0
+    },
+    {
+      "name": "恢复回执指向新目录、HEAD 与原线程",
+      "pass": true,
+      "expected": [
+        "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\A0\\refactor\\tests\\git-import\\build\\run-20261202-151905\\restored",
+        "e3464f18326135f26b8c269bf18c3187d9f27946",
+        "dc8b280f-0e18-4acf-ae41-7c7eb566fe46",
+        "12f4ef62-c3d8-4a08-b291-4b3803118132"
+      ],
+      "actual": [
+        "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\A0\\refactor\\tests\\git-import\\build\\run-20261202-151905\\restored",
+        "e3464f18326135f26b8c269bf18c3187d9f27946",
+        "dc8b280f-0e18-4acf-ae41-7c7eb566fe46",
+        "12f4ef62-c3d8-4a08-b291-4b3803118132"
+      ]
+    },
+    {
+      "name": "恢复目录回执字段完整",
+      "pass": true,
+      "expected": "head/package/thread/turn/included/cwd 匹配",
+      "actual": {
+        "version": 1,
+        "project": "a0-git-import",
+        "head": "e3464f18326135f26b8c269bf18c3187d9f27946",
+        "package_sha256": "e69cd4ad58546ac3669899c13bf5a34c2ccd7b057b0c60453cfb3ea2ecbdc4d9",
+        "cwd": ".",
+        "thread": "dc8b280f-0e18-4acf-ae41-7c7eb566fe46",
+        "turn": "12f4ef62-c3d8-4a08-b291-4b3803118132",
+        "rollout": "rollout-2026-12-02T08-10-00-dc8b280f-0e18-4acf-ae41-7c7eb566fe46.jsonl",
+        "sha256": "3964cf67792e068a7b8a0cbd5aa682c63472d0294bb8a596b108a08b6a4ee779",
+        "included": [
+          "notes/a0-note.md"
+        ]
+      }
+    },
+    {
+      "name": "恢复目录内会话与清单散列一致",
+      "pass": true,
+      "expected": "3964cf67792e068a7b8a0cbd5aa682c63472d0294bb8a596b108a08b6a4ee779",
+      "actual": "3964cf67792e068a7b8a0cbd5aa682c63472d0294bb8a596b108a08b6a4ee779"
+    },
+    {
+      "name": "分支一致",
+      "pass": true,
+      "expected": "feature",
+      "actual": "feature"
+    },
+    {
+      "name": "HEAD 一致",
+      "pass": true,
+      "expected": "e3464f18326135f26b8c269bf18c3187d9f27946",
+      "actual": "e3464f18326135f26b8c269bf18c3187d9f27946"
+    },
+    {
+      "name": "HEAD 树一致",
+      "pass": true,
+      "expected": "043d18cd645fb296adc3b24f7c99e0319b1e7166",
+      "actual": "043d18cd645fb296adc3b24f7c99e0319b1e7166"
+    },
+    {
+      "name": "未推送提交序列一致",
+      "pass": true,
+      "expected": [
+        "e3464f18326135f26b8c269bf18c3187d9f27946"
+      ],
+      "actual": [
+        "e3464f18326135f26b8c269bf18c3187d9f27946"
+      ]
+    },
+    {
+      "name": "索引树一致（git write-tree）",
+      "pass": true,
+      "expected": "b161327a101346352618068eb77488fad7fee97b",
+      "actual": "b161327a101346352618068eb77488fad7fee97b"
+    },
+    {
+      "name": "索引散列一致",
+      "pass": true,
+      "expected": "482dad10858e08153f876224f857f0b77b02d1429753537696f7f992025018ab",
+      "actual": "482dad10858e08153f876224f857f0b77b02d1429753537696f7f992025018ab"
+    },
+    {
+      "name": "暂存层 note.txt 为 index-version",
+      "pass": true,
+      "expected": "index-version\n",
+      "actual": "index-version\n"
+    },
+    {
+      "name": "工作树 note.txt 为 worktree-version",
+      "pass": true,
+      "expected": [
+        "d8409248b44f42d432c71caa6c051ad01fb56377f11755d960efac55a55d8af4",
+        "worktree-version\n"
+      ],
+      "actual": [
+        "d8409248b44f42d432c71caa6c051ad01fb56377f11755d960efac55a55d8af4",
+        "worktree-version\n"
+      ]
+    },
+    {
+      "name": "note.txt 两层状态均为 MM",
+      "pass": true,
+      "expected": "MM",
+      "actual": "MM"
+    },
+    {
+      "name": "git status --porcelain=v1 条目一致",
+      "pass": true,
+      "expected": [
+        {
+          "code": "MM",
+          "path": "note.txt"
+        },
+        {
+          "code": "??",
+          "path": "notes/"
+        },
+        {
+          "code": " D",
+          "path": "remove.txt"
+        }
+      ],
+      "actual": [
+        {
+          "code": "MM",
+          "path": "note.txt"
+        },
+        {
+          "code": "??",
+          "path": "notes/"
+        },
+        {
+          "code": " D",
+          "path": "remove.txt"
+        }
+      ]
+    },
+    {
+      "name": "受控文件删除状态保留",
+      "pass": true,
+      "expected": "文件不存在且状态为 \" D\"",
+      "actual": [
+        false,
+        " D"
+      ]
+    },
+    {
+      "name": "选入未跟踪文件存在、哈希一致且仍为未跟踪",
+      "pass": true,
+      "expected": [
+        "24bb7165dda090cc4eccbef149371e0b08d281e422878a396d1f97b08dee0a12",
+        true,
+        true
+      ],
+      "actual": [
+        "24bb7165dda090cc4eccbef149371e0b08d281e422878a396d1f97b08dee0a12",
+        true,
+        true
+      ]
+    },
+    {
+      "name": "未选入的未跟踪文件未被带入",
+      "pass": true,
+      "expected": false,
+      "actual": false
+    },
+    {
+      "name": "忽略文件未被带入",
+      "pass": true,
+      "expected": false,
+      "actual": false
+    },
+    {
+      "name": "恢复仓库未带远程",
+      "pass": true,
+      "expected": [],
+      "actual": []
+    },
+    {
+      "name": "恢复后暂存层差异为 index-version",
+      "pass": true,
+      "expected": "+index-version",
+      "actual": "diff --git a/note.txt b/note.txt\nindex 1f04f93..c8aa980 100644\n--- a/note.txt\n+++ b/note.txt\n@@ -1 +1 @@\n-baseline-version\n+index-version"
+    },
+    {
+      "name": "恢复后未暂存层差异为 worktree-version",
+      "pass": true,
+      "expected": "+worktree-version",
+      "actual": "diff --git a/note.txt b/note.txt\nindex c8aa980..01e9d5d 100644\n--- a/note.txt\n+++ b/note.txt\n@@ -1 +1 @@\n-index-version\n+worktree-version"
+    },
+    {
+      "name": "种子仓库 B 未被修改",
+      "pass": true,
+      "expected": {
+        "head": "8cfd4cd63cbbc851b8771f762bce4ca33172a922",
+        "status": [],
+        "commits": "1",
+        "remotes": []
+      },
+      "actual": {
+        "head": "8cfd4cd63cbbc851b8771f762bce4ca33172a922",
+        "status": [],
+        "commits": "1",
+        "remotes": []
+      }
+    },
+    {
+      "name": "恢复后源端目录仍逐字节保留",
+      "pass": true,
+      "expected": "逐文件 SHA-256 不变",
+      "actual": "不变"
+    },
+    {
+      "name": "差异清单逐路径匹配",
+      "pass": true,
+      "expected": "全部路径期望=实测",
+      "actual": "全部匹配"
+    },
+    {
+      "name": "未解决合并时 capture 被拒绝",
+      "pass": true,
+      "expected": 1,
+      "actual": 1
+    },
+    {
+      "name": "拒绝原因指向未结束的 Git 操作",
+      "pass": true,
+      "expected": "包含“请先结束正在进行的 Git 操作”",
+      "actual": "交接失败：请先结束正在进行的 Git 操作"
+    },
+    {
+      "name": "未解决合并未生成封存包",
+      "pass": true,
+      "expected": "不存在",
+      "actual": false
+    },
+    {
+      "name": "拒绝后源目录逐字节保留",
+      "pass": true,
+      "expected": "逐文件 SHA-256 不变",
+      "actual": "不变"
+    },
+    {
+      "name": "拒绝后冲突状态保留",
+      "pass": true,
+      "expected": "冲突条目、MERGE_HEAD 与状态一致",
+      "actual": [
+        {
+          "code": "UU",
+          "path": "conflict.txt"
+        }
+      ]
+    },
+    {
+      "name": "冲突标记仍在工作树",
+      "pass": true,
+      "expected": "包含冲突标记",
+      "actual": "<<<<<<< HEAD\nright-version\n=======\nleft-version\n>>>>>>> left"
+    }
+  ],
+  "unverified": [
+    "真实 Codex CLI 续接与目标机执行：本单只验证 Git 层，使用现有测试同款隔离线程夹具；真实原线程接续由 C0 验证。",
+    "第二台物理设备、真实备份服务与网络传输：两端为同一台机器上的独立目录。",
+    "LFS、子模块、稀疏检出、特殊索引标志和在途 rebase/merge 之外的 Git 操作：R51 明确留待后续，见 docs/HANDOFF.md。",
+    "恢复目录已存在、断电容灾、并发写入与超大对象：不在本单范围。"
+  ],
+  "environment": {
+    "python": "3.14.0",
+    "git": "git version 2.45.1.windows.1",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "handoff": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\A0\\handoff.py",
+    "handoff_sha256": "9f5c411293f60227f356bad4a70ec81b6adec45e8b27a9d59c0f780da5b46a43",
+    "script_sha256": "85fe4c5f72e33cd176a067b6cdf421620657048af943e13a1df4576b73b1416e",
+    "ticket_head": "79929b31d530454ec627f7a5c32dd515691ae7a3",
+    "ticket_branch": "candidate/a0",
+    "output": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\A0\\refactor\\tests\\git-import\\build\\run-20261202-151905",
+    "evidence": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\A0\\refactor\\tests\\git-import\\evidence"
+  },
+  "scenario": {
+    "test_root": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\A0\\refactor\\tests\\git-import\\build\\run-20261202-151905",
+    "source": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\A0\\refactor\\tests\\git-import\\build\\run-20261202-151905\\source-A",
+    "seed": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\A0\\refactor\\tests\\git-import\\build\\run-20261202-151905\\seed-B",
+    "older_backup": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\A0\\refactor\\tests\\git-import\\build\\run-20261202-151905\\older-backup",
+    "base": "8cfd4cd63cbbc851b8771f762bce4ca33172a922",
+    "source_head": "e3464f18326135f26b8c269bf18c3187d9f27946",
+    "branch": "feature",
+    "thread": "dc8b280f-0e18-4acf-ae41-7c7eb566fe46",
+    "turn": "12f4ef62-c3d8-4a08-b291-4b3803118132",
+    "include": "notes/a0-note.md",
+    "package": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\A0\\refactor\\tests\\git-import\\build\\run-20261202-151905\\sealed.zip",
+    "restored": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\A0\\refactor\\tests\\git-import\\build\\run-20261202-151905\\restored",
+    "older_backup_zip_sha256": "a359a8d5913fb5af05810cb4d228a3abf7511fa42c1a16ca08603a417e76ecc0",
+    "source_initial_status": "MM note.txt /  D remove.txt / ?? notes/ /"
+  },
+  "path_manifest": [
+    {
+      "path": ".gitignore",
+      "older_backup": "6331761e28d3499cb6e36a904df0a7b1bf7cf69c5fa6a28fd20a93e410f9cdde",
+      "source_head": "6331761e28d3499cb6e36a904df0a7b1bf7cf69c5fa6a28fd20a93e410f9cdde",
+      "source_index": "6331761e28d3499cb6e36a904df0a7b1bf7cf69c5fa6a28fd20a93e410f9cdde",
+      "source_worktree": "6331761e28d3499cb6e36a904df0a7b1bf7cf69c5fa6a28fd20a93e410f9cdde",
+      "adopted": "源端 A 工作树",
+      "expected_restored": "6331761e28d3499cb6e36a904df0a7b1bf7cf69c5fa6a28fd20a93e410f9cdde",
+      "restored": "6331761e28d3499cb6e36a904df0a7b1bf7cf69c5fa6a28fd20a93e410f9cdde",
+      "pass": true
+    },
+    {
+      "path": "ignored.log",
+      "older_backup": "absent",
+      "source_head": "absent",
+      "source_index": "absent",
+      "source_worktree": "185e588594cc3b4979d5a7f124703ab0a50a304c8ec5f9a426f4c42b2a0a28a4",
+      "adopted": "不纳入交接（忽略文件）",
+      "expected_restored": "absent",
+      "restored": "absent",
+      "pass": true
+    },
+    {
+      "path": "kept.txt",
+      "older_backup": "6e2e22101660aaf0c4aaa8f4528633810bcd8b3ece00ad855ffa6cbb56a0b147",
+      "source_head": "6e2e22101660aaf0c4aaa8f4528633810bcd8b3ece00ad855ffa6cbb56a0b147",
+      "source_index": "6e2e22101660aaf0c4aaa8f4528633810bcd8b3ece00ad855ffa6cbb56a0b147",
+      "source_worktree": "6e2e22101660aaf0c4aaa8f4528633810bcd8b3ece00ad855ffa6cbb56a0b147",
+      "adopted": "源端 A 工作树",
+      "expected_restored": "6e2e22101660aaf0c4aaa8f4528633810bcd8b3ece00ad855ffa6cbb56a0b147",
+      "restored": "6e2e22101660aaf0c4aaa8f4528633810bcd8b3ece00ad855ffa6cbb56a0b147",
+      "pass": true
+    },
+    {
+      "path": "local.txt",
+      "older_backup": "absent",
+      "source_head": "e96aa0ccb2681ac45e15894e99d67e0798ac5670087af2ce3c7c4cbc1cfe940b",
+      "source_index": "e96aa0ccb2681ac45e15894e99d67e0798ac5670087af2ce3c7c4cbc1cfe940b",
+      "source_worktree": "e96aa0ccb2681ac45e15894e99d67e0798ac5670087af2ce3c7c4cbc1cfe940b",
+      "adopted": "源端 A 工作树",
+      "expected_restored": "e96aa0ccb2681ac45e15894e99d67e0798ac5670087af2ce3c7c4cbc1cfe940b",
+      "restored": "e96aa0ccb2681ac45e15894e99d67e0798ac5670087af2ce3c7c4cbc1cfe940b",
+      "pass": true
+    },
+    {
+      "path": "note.txt",
+      "older_backup": "88a0693e12213d3f6fae794bfacdd4c8152df9af4ec2d1cb896f6586599450ec",
+      "source_head": "88a0693e12213d3f6fae794bfacdd4c8152df9af4ec2d1cb896f6586599450ec",
+      "source_index": "07a992c10c397142e44a163cfc6e8727becfb323240d22a66820313357931cbe",
+      "source_worktree": "d8409248b44f42d432c71caa6c051ad01fb56377f11755d960efac55a55d8af4",
+      "adopted": "源端 A 工作树",
+      "expected_restored": "d8409248b44f42d432c71caa6c051ad01fb56377f11755d960efac55a55d8af4",
+      "restored": "d8409248b44f42d432c71caa6c051ad01fb56377f11755d960efac55a55d8af4",
+      "pass": true
+    },
+    {
+      "path": "notes/a0-note.md",
+      "older_backup": "absent",
+      "source_head": "absent",
+      "source_index": "absent",
+      "source_worktree": "24bb7165dda090cc4eccbef149371e0b08d281e422878a396d1f97b08dee0a12",
+      "adopted": "源端 A 工作树（明确 --include 选入）",
+      "expected_restored": "24bb7165dda090cc4eccbef149371e0b08d281e422878a396d1f97b08dee0a12",
+      "restored": "24bb7165dda090cc4eccbef149371e0b08d281e422878a396d1f97b08dee0a12",
+      "pass": true
+    },
+    {
+      "path": "notes/private.txt",
+      "older_backup": "absent",
+      "source_head": "absent",
+      "source_index": "absent",
+      "source_worktree": "c6f5a742ad2887c3a65d5afb62d01dd72349479c576b58ffde9dc167ea5cc51b",
+      "adopted": "不纳入交接（未选入）",
+      "expected_restored": "absent",
+      "restored": "absent",
+      "pass": true
+    },
+    {
+      "path": "remove.txt",
+      "older_backup": "ae06c7f28c1d8febec1bee40437749fc36a04f56eefb111e41f53bbf36b2128a",
+      "source_head": "ae06c7f28c1d8febec1bee40437749fc36a04f56eefb111e41f53bbf36b2128a",
+      "source_index": "ae06c7f28c1d8febec1bee40437749fc36a04f56eefb111e41f53bbf36b2128a",
+      "source_worktree": "absent",
+      "adopted": "源端 A 删除意图",
+      "expected_restored": "absent",
+      "restored": "absent",
+      "pass": true
+    }
+  ],
+  "capture": {
+    "project": "a0-git-import",
+    "head": "e3464f18326135f26b8c269bf18c3187d9f27946",
+    "thread": "dc8b280f-0e18-4acf-ae41-7c7eb566fe46",
+    "turn": "12f4ef62-c3d8-4a08-b291-4b3803118132",
+    "sha256": "e69cd4ad58546ac3669899c13bf5a34c2ccd7b057b0c60453cfb3ea2ecbdc4d9",
+    "snapshot": "2a90c7efa3e24bf035ed6e2593197159afa7d96020a2953aa8175ba2d8eafd2e"
+  },
+  "restore": {
+    "project": "a0-git-import",
+    "cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\A0\\refactor\\tests\\git-import\\build\\run-20261202-151905\\restored",
+    "head": "e3464f18326135f26b8c269bf18c3187d9f27946",
+    "thread": "dc8b280f-0e18-4acf-ae41-7c7eb566fe46",
+    "turn": "12f4ef62-c3d8-4a08-b291-4b3803118132"
+  },
+  "manifest": {
+    "version": 1,
+    "project": "a0-git-import",
+    "base": "8cfd4cd63cbbc851b8771f762bce4ca33172a922",
+    "head": "e3464f18326135f26b8c269bf18c3187d9f27946",
+    "branch": "feature",
+    "index_hash": "482dad10858e08153f876224f857f0b77b02d1429753537696f7f992025018ab",
+    "cwd": ".",
+    "thread": "dc8b280f-0e18-4acf-ae41-7c7eb566fe46",
+    "turn": "12f4ef62-c3d8-4a08-b291-4b3803118132",
+    "rollout": "rollout-2026-12-02T08-10-00-dc8b280f-0e18-4acf-ae41-7c7eb566fe46.jsonl",
+    "files": [
+      {
+        "path": "note.txt",
+        "object": "files/0",
+        "executable": false,
+        "new": false
+      },
+      {
+        "path": "remove.txt",
+        "object": null,
+        "executable": false,
+        "new": false
+      },
+      {
+        "path": "notes/a0-note.md",
+        "object": "files/2",
+        "executable": false,
+        "new": true
+      }
+    ],
+    "objects": {
+      "index.patch": "a07c1b99415aa8c671e16d8b5b81a2f20dbcf28975f6a9f9696a26b6b303dcd9",
+      "session.jsonl": "3964cf67792e068a7b8a0cbd5aa682c63472d0294bb8a596b108a08b6a4ee779",
+      "files/0": "d8409248b44f42d432c71caa6c051ad01fb56377f11755d960efac55a55d8af4",
+      "files/2": "24bb7165dda090cc4eccbef149371e0b08d281e422878a396d1f97b08dee0a12",
+      "commits.bundle": "6bb41c9a31d99d5955cb6c84f8f998d92ad83618695edf44a2ba27ac9126d574"
+    },
+    "snapshot": "2a90c7efa3e24bf035ed6e2593197159afa7d96020a2953aa8175ba2d8eafd2e"
+  },
+  "package": {
+    "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\A0\\refactor\\tests\\git-import\\build\\run-20261202-151905\\sealed.zip",
+    "sha256": "e69cd4ad58546ac3669899c13bf5a34c2ccd7b057b0c60453cfb3ea2ecbdc4d9",
+    "members": [
+      {
+        "name": "commits.bundle",
+        "size": 410
+      },
+      {
+        "name": "index.patch",
+        "size": 204
+      },
+      {
+        "name": "session.jsonl",
+        "size": 1045
+      },
+      {
+        "name": "files/0",
+        "size": 17
+      },
+      {
+        "name": "files/2",
+        "size": 25
+      },
+      {
+        "name": "manifest.json",
+        "size": null
+      }
+    ]
+  },
+  "restored_observation": {
+    "branch": "feature",
+    "head": "e3464f18326135f26b8c269bf18c3187d9f27946",
+    "head_tree": "043d18cd645fb296adc3b24f7c99e0319b1e7166",
+    "history_since_base": [
+      "e3464f18326135f26b8c269bf18c3187d9f27946"
+    ],
+    "index_tree": "b161327a101346352618068eb77488fad7fee97b",
+    "index_stage_hash": "482dad10858e08153f876224f857f0b77b02d1429753537696f7f992025018ab",
+    "index_note": "index-version\n",
+    "index_note_sha256": "07a992c10c397142e44a163cfc6e8727becfb323240d22a66820313357931cbe",
+    "worktree_note": "worktree-version\n",
+    "worktree_note_sha256": "d8409248b44f42d432c71caa6c051ad01fb56377f11755d960efac55a55d8af4",
+    "head_note_sha256": "88a0693e12213d3f6fae794bfacdd4c8152df9af4ec2d1cb896f6586599450ec",
+    "note_status": "MM",
+    "remove_status": " D",
+    "remove_present": false,
+    "status": [
+      {
+        "code": "MM",
+        "path": "note.txt"
+      },
+      {
+        "code": "??",
+        "path": "notes/"
+      },
+      {
+        "code": " D",
+        "path": "remove.txt"
+      }
+    ],
+    "tracked_status": [
+      {
+        "code": "MM",
+        "path": "note.txt"
+      },
+      {
+        "code": " D",
+        "path": "remove.txt"
+      }
+    ],
+    "status_raw": "MM note.txt\u0000 D remove.txt\u0000?? notes/\u0000",
+    "tracked_paths": [
+      ".gitignore",
+      "kept.txt",
+      "local.txt",
+      "note.txt",
+      "remove.txt"
+    ],
+    "untracked_files": [
+      "notes/a0-note.md"
+    ],
+    "selected": {
+      "present": true,
+      "sha256": "24bb7165dda090cc4eccbef149371e0b08d281e422878a396d1f97b08dee0a12",
+      "untracked": true,
+      "stage_entries": []
+    },
+    "unselected_present": false,
+    "ignored_present": false,
+    "remotes": [],
+    "thread": "dc8b280f-0e18-4acf-ae41-7c7eb566fe46"
+  },
+  "merge_block": {
+    "repo": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\A0\\refactor\\tests\\git-import\\build\\run-20261202-151905\\merge-source",
+    "base": "528d9c25a21c77812569fd36f4ef225ac29100f4",
+    "returncode": 1,
+    "stderr": "交接失败：请先结束正在进行的 Git 操作",
+    "package_exists": false,
+    "status_after": [
+      {
+        "code": "UU",
+        "path": "conflict.txt"
+      }
+    ]
+  },
+  "finished": "2026-12-02T15:19:11",
+  "elapsed_seconds": 5.8,
+  "failed_checks": []
+}
