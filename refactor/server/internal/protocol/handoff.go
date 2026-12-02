@@ -68,6 +68,7 @@ type HandoffThread struct {
 	NativeSHA256        string   `json:"native_sha256"`
 	OwnerDeviceID       string   `json:"owner_device_id"`
 	PendingApprovalIDs  []string `json:"pending_approval_ids"`
+	MappedCWD           string   `json:"mapped_cwd,omitempty"`
 }
 
 // HandoffIDEOccupancy is one registered IDE window.
@@ -438,13 +439,17 @@ func inventoryObject(inventory *HandoffInventory) map[string]any {
 		for _, id := range thread.PendingApprovalIDs {
 			pending = append(pending, id)
 		}
-		threads = append(threads, map[string]any{
+		item := map[string]any{
 			"thread_id":              thread.ThreadID,
 			"last_completed_turn_id": thread.LastCompletedTurnID,
 			"native_sha256":          thread.NativeSHA256,
 			"owner_device_id":        thread.OwnerDeviceID,
 			"pending_approval_ids":   pending,
-		})
+		}
+		if thread.MappedCWD != "" {
+			item["mapped_cwd"] = thread.MappedCWD
+		}
+		threads = append(threads, item)
 	}
 	occupancies := make([]any, 0, len(normalized.IDEOccupancies))
 	for _, occupancy := range normalized.IDEOccupancies {
@@ -506,6 +511,11 @@ func normalizeInventory(value HandoffInventory) (*HandoffInventory, *ValidationE
 		}
 		if err := validateOpaqueID("payload.threads.owner_device_id", thread.OwnerDeviceID); err != nil {
 			return nil, err
+		}
+		if thread.MappedCWD != "" && thread.MappedCWD != "." {
+			if err := ValidatePath(thread.MappedCWD); err != nil {
+				return nil, err
+			}
 		}
 		seenApprovals := map[string]bool{}
 		for _, requestID := range thread.PendingApprovalIDs {

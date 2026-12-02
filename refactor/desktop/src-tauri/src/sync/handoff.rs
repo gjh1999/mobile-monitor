@@ -109,11 +109,12 @@ pub struct ThreadRow {
     pub native_sha256: String,
     pub owner_device_id: String,
     pub pending_approval_ids: Vec<String>,
+    pub mapped_cwd: Option<String>,
 }
 
 impl ThreadRow {
     pub fn to_json(&self) -> Value {
-        Value::object(vec![
+        let mut fields = vec![
             ("thread_id", Value::str(self.thread_id.clone())),
             (
                 "last_completed_turn_id",
@@ -134,7 +135,11 @@ impl ThreadRow {
                         .collect(),
                 ),
             ),
-        ])
+        ];
+        if let Some(cwd) = &self.mapped_cwd {
+            fields.push(("mapped_cwd", Value::str(cwd.clone())));
+        }
+        Value::object(fields)
     }
 
     fn from_value(value: &Value) -> Result<ThreadRow> {
@@ -154,6 +159,12 @@ impl ThreadRow {
                 ))
             }
         };
+        let mapped_cwd = value.string_field("mapped_cwd");
+        if let Some(cwd) = &mapped_cwd {
+            if cwd != "." {
+                scan::validate_rel_path(cwd)?;
+            }
+        }
         Ok(ThreadRow {
             thread_id: required_text(value, "thread_id")?,
             last_completed_turn_id: value
@@ -162,6 +173,7 @@ impl ThreadRow {
             native_sha256: required_text(value, "native_sha256")?,
             owner_device_id: required_text(value, "owner_device_id")?,
             pending_approval_ids: approvals,
+            mapped_cwd,
         })
     }
 }
@@ -2256,6 +2268,9 @@ fn verify_target_threads(
                 if found.native_sha256 != thread.native_sha256 {
                     reasons.push(format!("thread_native_hash_mismatch:{}", thread.thread_id));
                 }
+                if found.mapped_cwd != thread.mapped_cwd {
+                    reasons.push(format!("thread_mapped_cwd_mismatch:{}", thread.thread_id));
+                }
                 for request_id in &found.pending_approval_ids {
                     reasons.push(format!(
                         "thread_approval_pending:{}:{}",
@@ -2422,6 +2437,7 @@ mod tests {
                     native_sha256: "b".repeat(64),
                     owner_device_id: "device_A".to_string(),
                     pending_approval_ids: vec!["AP-2".to_string()],
+                    mapped_cwd: Some("nested".to_string()),
                 },
                 ThreadRow {
                     thread_id: "thread-1".to_string(),
@@ -2429,6 +2445,7 @@ mod tests {
                     native_sha256: "a".repeat(64),
                     owner_device_id: "device_A".to_string(),
                     pending_approval_ids: Vec::new(),
+                    mapped_cwd: Some(".".to_string()),
                 },
             ],
             ide_occupancies: vec![IdeOccupancyRow {

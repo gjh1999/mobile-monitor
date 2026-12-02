@@ -88,7 +88,15 @@ def run(args):
             url = wait_for(server, lambda: address.read_text().strip() if address.exists() else None)
             check_r51_file_entry(args.sync, root, url, args.qt)
             if args.p3_handoff:
-                check_handoff(args.sync, root)
+                if args.codex:
+                    with ThreadingHTTPServer(("127.0.0.1", 0), FixtureHandler) as model:
+                        Thread(target=model.serve_forever, daemon=True).start()
+                        try:
+                            check_handoff(args.sync, root, url, args.codex, model.server_port)
+                        finally:
+                            model.shutdown()
+                else:
+                    check_handoff(args.sync, root, url)
                 return
             with ThreadingHTTPServer(("127.0.0.1", 0), FixtureHandler) as model:
                 Thread(target=model.serve_forever, daemon=True).start()
@@ -162,13 +170,45 @@ def check_r51_file_entry(sync, root, url, qt=False):
     print("R51 manual-sync future resolved with the original status after real Rust/PostgreSQL sync")
 
 
-def check_handoff(sync, root):
+def check_handoff(sync, root, url, codex=None, model_port=None):
+    from handoff import find_session, install_native_inventory, session_info, sha
+    from run_c0_thread_resume import PROMPT_B, native_turn
+
     source, target = (root / f"r51-file-{key}" for key in "AB")
     baseline = command("git", "-C", source, "rev-parse", "HEAD").strip()
     command("git", "-C", target, "fetch", source, baseline)
     command("git", "-C", target, "reset", "--mixed", baseline)
     inventory = root / "handoff-inventory.json"
-    inventory.write_text('{"tasks":[],"threads":[],"ide_occupancies":[]}', encoding="utf-8")
+    home_a, home_b = root / "home-a", root / "home-b"
+    sealed = root / "sealed"
+    checkpoints = []
+    if codex:
+        home_b.mkdir()
+        (source / "nested").mkdir()
+        (source / "nested" / "fixture.txt").write_bytes(b"nested\n")
+        for relative in (".", "nested"):
+            original = native_turn(codex, home_a, source / relative, model_port, PROMPT_A)
+            thread = original["thread"]
+            path, = find_session(home_a, thread)
+            data = path.read_bytes()
+            thread_id, turn, cwd = session_info(data)
+            assert thread_id == thread and Path(cwd) == source / relative
+            destination = sealed / thread / "session.jsonl"
+            destination.parent.mkdir(parents=True)
+            destination.write_bytes(data)
+            checkpoints.append({
+                "thread_id": thread, "last_completed_turn_id": turn,
+                "native_sha256": sha(data), "mapped_cwd": relative, "rollout": path.name,
+            })
+            (source / relative / "marker.txt").unlink()
+
+    def write_inventory(path, rows, owner):
+        path.write_text(json.dumps({"tasks": [], "ide_occupancies": [], "threads": [
+            {**row, "owner_device_id": owner, "pending_approval_ids": []} for row in rows
+        ]}), encoding="utf-8")
+
+    wire_fields = ("thread_id", "last_completed_turn_id", "native_sha256", "mapped_cwd")
+    write_inventory(inventory, [{key: row[key] for key in wire_fields} for row in checkpoints], "device_A")
     recovered = root / "recovered"
     recovered.mkdir()
 
@@ -186,9 +226,46 @@ def check_handoff(sync, root):
     handoff(target, "acquire")
     handoff(target, "recover", "--target-dir", recovered)
     handoff(target, "reconcile")
-    verified = handoff(target, "verify", "--target-dir", recovered, "--target-inventory", inventory)
+    target_inventory = inventory
+    installed = []
+    if checkpoints:
+        request = Request(f"{url}/api/v1/workspaces/workspace_W/handoff/p3-wire",
+                          headers={"Authorization": "Bearer token-B"})
+        with urlopen(request, timeout=10) as response:
+            frozen = json.load(response)["inventory"]["threads"]
+        rollouts = {row["thread_id"]: row["rollout"] for row in checkpoints}
+        assert {row["thread_id"] for row in frozen} == rollouts.keys()
+        installed = install_native_inventory(recovered, home_b, "p3-wire", sealed, [
+            {**row, "rollout": rollouts[row["thread_id"]]} for row in frozen
+        ])
+        target_inventory = root / "target-inventory.json"
+        rows = [
+            {**row, "mapped_cwd": Path(row["mapped_cwd"]).relative_to(recovered).as_posix()}
+            for row in installed
+        ]
+        bad_inventory = root / "wrong-mapping.json"
+        write_inventory(bad_inventory, [{**row, "mapped_cwd": "other"} for row in rows], "device_B")
+        refused = subprocess.run(list(map(str, (
+            sync, "handoff", "verify", "--project-dir", target, "--handoff-id", "p3-wire",
+            "--json", "--target-dir", recovered, "--target-inventory", bad_inventory,
+        ))), capture_output=True, text=True, encoding="utf-8", timeout=30)
+        rejected = json.loads(refused.stdout)
+        assert refused.returncode and not rejected["sent"] and not rejected["verified"], rejected
+        assert all(f"thread_mapped_cwd_mismatch:{row['thread_id']}" in rejected["reasons"] for row in rows), rejected
+        write_inventory(target_inventory, rows, "device_B")
+    verified = handoff(target, "verify", "--target-dir", recovered, "--target-inventory", target_inventory)
     assert verified["verified"] and verified["receipt"]["execution_allowed"], verified
     assert (recovered / "r51-entry.txt").read_bytes() == b"R51 project synchronization\n"
+    for row in installed:
+        thread = row["thread_id"]
+        cwd = Path(row["mapped_cwd"])
+        resumed = native_turn(codex, home_b, cwd, model_port, PROMPT_B, thread=thread)
+        assert resumed["thread"] == thread and "B-done" in resumed["replies"]
+        path, = find_session(home_b, thread)
+        assert path.read_bytes().startswith((sealed / thread / "session.jsonl").read_bytes())
+        assert (cwd / "marker.txt").read_text().splitlines() == ["B-marker"]
+    if installed:
+        print("P3 resumed both native threads in their coordinator-verified directories", flush=True)
 
 
 def open_r51_sync_dialog(flow):
@@ -376,4 +453,5 @@ if __name__ == "__main__":
     parser.add_argument("--qt", action="store_true", help="also exercise the original Qt sync dialog")
     parser.add_argument("--p3-approvals", action="store_true", help="also exercise coordinator-backed native approvals")
     parser.add_argument("--p3-handoff", action="store_true", help="exercise the real CLI handoff after file sync")
+    parser.add_argument("--codex", type=lambda path: Path(path).resolve(), help="add two native threads to the P3 handoff")
     run(parser.parse_args())
