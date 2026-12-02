@@ -1,0 +1,103 @@
+{
+  "fixture_id": "C3-P3-F0-v1",
+  "protocol_input": "73bf8f0d",
+  "description": "Fixed P3 handoff state for the R51 Qt acceptance: one project with two managed threads and one registered IDE occupancy, plus source-side approval requests.",
+  "workspace": {
+    "workspace_id": "workspace_W",
+    "branch": "main"
+  },
+  "project": {
+    "id": "owner/repo",
+    "source_path": "D:\\Work\\repo",
+    "mapped_path": "E:\\Lanxi\\repo"
+  },
+  "devices": {
+    "source": {
+      "id": "device_A",
+      "name": "OFFICE-PC"
+    },
+    "target": {
+      "id": "device_B",
+      "name": "HOME-PC"
+    }
+  },
+  "threads": [
+    {
+      "thread_id": "019a2f8e-0000-7000-8000-000000000001",
+      "title": "交接线程一",
+      "control": "WRITE",
+      "state": "IDLE",
+      "last_completed_turn": {
+        "turn_id": "turn-9",
+        "completed_at": 1795349000
+      },
+      "pending_approvals": []
+    },
+    {
+      "thread_id": "019a2f8e-0000-7000-8000-000000000002",
+      "title": "交接线程二",
+      "control": "WRITE",
+      "state": "WAITING_APPROVAL",
+      "last_completed_turn": {
+        "turn_id": "turn-3",
+        "completed_at": 1795349500
+      },
+      "pending_approvals": [
+        {
+          "request_id": "AP-1",
+          "state": "pending",
+          "expires_at": 1795350600,
+          "source_device_id": "device_A"
+        }
+      ]
+    }
+  ],
+  "ide_occupancy": [
+    {
+      "source": "vscode",
+      "session_id": "VS-1",
+      "sequence": 7,
+      "event": "heartbeat",
+      "state": "open",
+      "device_id": "device_A",
+      "path": "D:\\Work\\repo",
+      "last_report_at": 1795350005
+    }
+  ],
+  "blockers": [
+    {
+      "code": "handoff_blocked_thread_active",
+      "thread_id": "019a2f8e-0000-7000-8000-000000000002"
+    },
+    {
+      "code": "handoff_blocked_approval_pending",
+      "request_id": "AP-1"
+    },
+    {
+      "code": "handoff_blocked_ide_open",
+      "session_id": "VS-1"
+    }
+  ],
+  "approval": {
+    "request_id": 201,
+    "method": "item/commandExecution/requestApproval",
+    "thread_id": "019a2f8e-0000-7000-8000-000000000002",
+    "command": "python -m unittest",
+    "cwd": "E:\\Lanxi\\repo",
+    "expires_in_seconds": 300
+  },
+  "expected": {
+    "task_owner_message": "OFFICE-PC 持有此会话。请在该电脑的澜汐中选择此会话并点击「交还任务」。",
+    "project_other_session_message": "OFFICE-PC 持有此项目的其他会话。请在该电脑的澜汐中交还该项目的任务。",
+    "ide_message": "OFFICE-PC 正在使用此项目。请在该电脑关闭项目的 IDE 窗口，或在澜汐中交还任务。",
+    "tray_releasing_text": "正在交还本机控制权",
+    "tray_waiting_text": "等待交还本机控制权 · 待处理 2 个任务 · 等待本机 Codex 轮次和审批结束。",
+    "tray_released_text": "本机控制权已交还",
+    "tray_hidden_guard_text": "请打开澜汐并重新执舟。",
+    "tray_guard_text": "正在交还本机控制权，完成后可重新执舟。",
+    "accept_status": "已同意",
+    "reject_status": "已拒绝",
+    "resolved_status": "已在来源端处理",
+    "back_to_codex_hint": "请在发起请求的 Codex 窗口确认"
+  }
+}

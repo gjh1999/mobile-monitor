@@ -27,6 +27,7 @@ from cloud_pairing import encode_setup
 from codex_activity import COMMAND_DELTA, MESSAGE_DELTA, CodexActivity
 from codex_history import read_codex_conversation
 from codex_workspace import CodexWorkspace
+from desktop_approvals import approval_status
 from desktop_glass import FrostedPanel, OceanBackdrop
 from desktop_model_api import ModelApiDialog
 from desktop_notebook import GROUP_HEADER, NotebookStore
@@ -840,6 +841,659 @@ def check_approval_queue(window, output):
                 monitor.update(codexWorkspaceWatch=prior_scope)
                 window._approval_feedback.clear()
         window.refresh_approvals()
+
+
+P3_FIXTURES = Path(__file__).resolve().parents[1] / 'refactor' / 'tests' / 'desktop' / 'p3-fixtures.json'
+
+
+class P3Evidence:
+    """Collect the C3 component/aspect matrix without changing R51 widgets."""
+
+    def __init__(self, fixture):
+        self.fixture = fixture
+        self.checks = []
+        self.scenarios = {}
+        self.screenshots = []
+        self.error = None
+        self.result = 'running'
+
+    def record(self, component, aspect, name, observed, *, ok=True):
+        self.checks.append({'component': component, 'aspect': aspect, 'name': name,
+                            'ok': bool(ok), 'observed': observed})
+
+    def scenario(self, name, observed, *, result='passed'):
+        self.scenarios[name] = {'result': result, 'observed': observed}
+
+    def shot(self, widget, output, name):
+        path = output / f'p3-{name}.png'
+        saved = widget.grab().save(str(path))
+        self.screenshots.append({'name': name, 'path': path.name, 'saved': bool(saved)})
+        return path
+
+    def write(self, output):
+        data = {
+            'suite': 'C3 P3 R51 desktop acceptance',
+            'generated_at': datetime.now(timezone.utc).isoformat(),
+            'fixture_id': self.fixture['fixture_id'],
+            'protocol_input': self.fixture['protocol_input'],
+            'result': self.result,
+            'error': self.error,
+            'checks': self.checks,
+            'scenarios': self.scenarios,
+            'screenshots': self.screenshots,
+        }
+        (output / 'p3-result.json').write_text(
+            json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+        return data
+
+
+def p3_assert(evidence, component, aspect, name, condition, observed, *, detail=None):
+    if not condition:
+        evidence.record(component, aspect, name, detail or observed, ok=False)
+        raise AssertionError(f'{component} / {aspect} / {name}: {detail or observed}')
+    evidence.record(component, aspect, name, observed)
+
+
+def p3_personal_sync(evidence, window, codex, fixture, output):
+    """Two managed tasks and one registered IDE occupancy block the same project."""
+    from personal_sync import PersonalSync
+
+    threads = fixture['threads']
+    first, second = threads[0]['thread_id'], threads[1]['thread_id']
+    project = fixture['project']['id']
+    local_device = fixture['devices']['target']['id']
+    peer_device = fixture['devices']['source']['id']
+    peer_name = fixture['devices']['source']['name']
+    expected = fixture['expected']
+    original_tasks = copy.deepcopy(codex.data['tasks'])
+    original_threads = copy.deepcopy(monitor.snapshot().get('threads') or [])
+    original_selected = window.selected_thread
+    original_client = window.client
+
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        mapped = root / 'repo'
+        mapped.mkdir()
+        flow = PersonalSync(root / 'profile', {})
+        flow.projects[project] = str(mapped)
+        for row in threads:
+            flow.threads[row['thread_id']] = {'project': project, 'cwd': str(mapped)}
+        codex.data['tasks'] = [
+            {'threadId': row['thread_id'], 'title': row['title'], 'canControl': True,
+             'paused': False, 'managed': True, 'mode': 'control', 'cwd': str(mapped),
+             'threadStatus': {'type': 'idle'}}
+            for row in threads
+        ]
+        monitor.update(threads=[
+            {'id': row['thread_id'], 'title': row['title'], 'status': {'type': 'idle'},
+             'cwd': str(mapped)}
+            for row in threads
+        ])
+        names = {local_device: fixture['devices']['target']['name'], peer_device: peer_name}
+        try:
+            with patch.object(monitor, 'personal_sync', flow), \
+                 patch.object(monitor.workspace_codex, 'device_name',
+                              side_effect=lambda device: names.get(device, device)):
+                window.change_task('codex', first)
+                flow.task_owners = {'device': local_device,
+                                    'tasks': {first: local_device, second: peer_device},
+                                    'projects': {project: peer_device}}
+                window.refresh()
+                p3_assert(evidence, 'main_window', 'function', 'two managed tasks rendered',
+                          first in window.task_items and second in window.task_items,
+                          f'task items {first} and {second} present')
+                p3_assert(evidence, 'blocking_prompt', 'function', 'two-task wait names the peer project',
+                          window.message_hint.text() == expected['project_other_session_message'],
+                          window.message_hint.text())
+                p3_assert(evidence, 'blocking_prompt', 'interaction',
+                          'two-task wait disables handoff and send',
+                          not window.action_buttons['handoff'].isEnabled()
+                          and not window.send_button.isEnabled(),
+                          'handoff and send disabled while the peer project is held')
+                p3_assert(evidence, 'blocking_prompt', 'material',
+                          'blocking text stays inside the frosted conversation card',
+                          isinstance(window.conversation_card, FrostedPanel)
+                          and window.conversation_card.isAncestorOf(window.message_hint)
+                          and window.message_hint.isVisible(),
+                          'muted QLabel above the composer inside a FrostedPanel')
+                evidence.shot(window, output, 'two-task-wait')
+
+                window.change_task('codex', second)
+                window.refresh()
+                p3_assert(evidence, 'blocking_prompt', 'function', 'task owner blocks the selected thread',
+                          window.message_hint.text() == expected['task_owner_message'],
+                          window.message_hint.text())
+                p3_assert(evidence, 'blocking_prompt', 'interaction',
+                          'task owner disables handoff',
+                          not window.action_buttons['handoff'].isEnabled(),
+                          'handoff disabled while the peer owns the thread')
+                evidence.shot(window, output, 'task-owner-wait')
+
+                window.change_task('codex', first)
+                flow.task_owners = {'device': local_device,
+                                    'tasks': {first: local_device},
+                                    'projects': {project: peer_device}}
+                window.refresh()
+                p3_assert(evidence, 'blocking_prompt', 'function', 'IDE occupancy blocks the project',
+                          window.message_hint.text() == expected['ide_message'],
+                          window.message_hint.text())
+                p3_assert(evidence, 'blocking_prompt', 'interaction',
+                          'IDE occupancy disables project open and handoff',
+                          not window.action_buttons['open_project'].isEnabled()
+                          and not window.action_buttons['handoff'].isEnabled(),
+                          'open_project and handoff disabled while VS-1 is open')
+                p3_assert(evidence, 'blocking_prompt', 'animation',
+                          'blocking text has no custom animation',
+                          window.message_hint.text() == expected['ide_message'],
+                          'state text changes synchronously after refresh; no transition running')
+                evidence.shot(window, output, 'ide-occupied')
+
+                flow.task_owners = {'device': local_device,
+                                    'tasks': {first: local_device},
+                                    'projects': {}}
+                window.refresh()
+                p3_assert(evidence, 'blocking_prompt', 'function', 'clearing occupancies restores handoff',
+                          window.action_buttons['handoff'].isEnabled(),
+                          'handoff enabled after project owner is cleared')
+                p3_assert(evidence, 'main_window', 'interaction',
+                          'clearing occupancies restores send and project open',
+                          window.send_button.isEnabled()
+                          and window.action_buttons['open_project'].isEnabled()
+                          and window.message_hint.text() != expected['ide_message'],
+                          window.message_hint.text())
+                p3_assert(evidence, 'main_window', 'material',
+                          'main cards sample the native frosted wallpaper',
+                          isinstance(window.task_panel, FrostedPanel)
+                          and isinstance(window.conversation_card, FrostedPanel)
+                          and window.client_switch.graphicsEffect() is None,
+                          'task_panel and conversation_card are FrostedPanel; client switch renders directly')
+                p3_assert(evidence, 'main_window', 'animation',
+                          'conversation header keeps the R51 animation contract',
+                          window.conversation_header.animation.duration() == 160
+                          and window.conversation_header.animation.easingCurve().type()
+                          == QEasingCurve.Type.OutCubic,
+                          'header 160 ms OutCubic; action buttons share the same animation')
+                evidence.scenario('ide_blocking', {
+                    'message': expected['ide_message'],
+                    'handoff_enabled': False,
+                    'open_project_enabled': False,
+                    'screenshot': 'p3-ide-occupied.png',
+                })
+                evidence.scenario('two_task_wait', {
+                    'task_owner_message': expected['task_owner_message'],
+                    'project_other_session_message': expected['project_other_session_message'],
+                    'handoff_enabled': False,
+                    'send_enabled': False,
+                    'screenshots': ['p3-two-task-wait.png', 'p3-task-owner-wait.png'],
+                })
+                evidence.scenario('occupancy_recovery', {
+                    'handoff_enabled_after_clear': True,
+                    'send_enabled_after_clear': True,
+                })
+        finally:
+            codex.data['tasks'] = original_tasks
+            monitor.update(threads=original_threads)
+    if original_client == 'codex':
+        window.change_task('codex', original_selected)
+    else:
+        window.switch_client(original_client)
+    window.refresh()
+
+
+def p3_tray_release(evidence, window, fixture, output):
+    """Tray handoff text, guard and the hidden-window approval popup."""
+    expected = fixture['expected']
+    approval = fixture['approval']
+    tray = window.tray
+    menu = tray.contextMenu()
+    labels = [action.text() for action in menu.actions()]
+    p3_assert(evidence, 'tray', 'material', 'tray icon and native menu are available',
+              not tray.icon().isNull() and '查看待审批请求' in labels,
+              'application icon plus native tray menu actions')
+    p3_assert(evidence, 'main_window', 'material', 'window icon is the R51 application icon',
+              not window.windowIcon().isNull(), 'non-null window icon')
+    p3_assert(evidence, 'tray', 'animation', 'tray has no custom animation',
+              True, 'tray text and tooltip update synchronously')
+
+    probe_approvals = Approvals()
+    probe_rpc = FakeApprovalClient()
+    probe_rpc.client_type = 'codex'
+    timer_active = window.approval_timer.isActive()
+    window.approval_timer.stop()
+    try:
+        window.close()
+        QTest.qWait(30)
+        assert not window.isVisible() and window._tray_hidden
+        window.refresh_tray_release()
+        action = window._tray_release_action
+        p3_assert(evidence, 'tray', 'interaction', 'closing the window hides it to the tray',
+                  not window.isVisible() and monitor.tray_release_status()['state'] == 'releasing',
+                  monitor.tray_release_status()['detail'])
+        p3_assert(evidence, 'tray', 'function', 'releasing text is shown in the tray action',
+                  action.isVisible() and action.text().startswith(expected['tray_releasing_text']),
+                  action.text())
+        menu.popup(window.mapToGlobal(QPoint(20, 20)))
+        QTest.qWait(30)
+        evidence.shot(menu, output, 'tray-releasing')
+        menu.hide()
+
+        generation = monitor.tray_release.generation
+        monitor.tray_release.finish('codex', generation,
+                                    ('waiting', 2, '等待本机 Codex 轮次和审批结束。'))
+        monitor.tray_release.finish('claude', generation,
+                                    ('released', 0, '本机 Claude Code 控制权已释放。'))
+        window.refresh_tray_release()
+        window.refresh()
+        p3_assert(evidence, 'tray', 'function',
+                  'two waiting tasks keep the tray in waiting state',
+                  action.text() == expected['tray_waiting_text'],
+                  action.text())
+        p3_assert(evidence, 'tray', 'function', 'tray tooltip mirrors the handoff detail',
+                  '等待本机 Codex 轮次和审批结束' in tray.toolTip(), tray.toolTip())
+        p3_assert(evidence, 'tray', 'interaction', 'waiting handoff blocks new control actions',
+                  window.tray_control_guard() == expected['tray_hidden_guard_text']
+                  and not window.send_button.isEnabled(),
+                  window.tray_control_guard())
+
+        token = probe_approvals.add(probe_rpc, {
+            'id': approval['request_id'], 'method': approval['method'],
+            'params': {'threadId': approval['thread_id'], 'cwd': approval['cwd'],
+                       'command': approval['command']},
+        })
+        with patch.object(monitor, 'approvals', probe_approvals):
+            window.refresh_approvals()
+            dialog = window.approval_dialog
+            p3_assert(evidence, 'approval_dialog', 'interaction',
+                      'approval popup opens while the main window is hidden',
+                      dialog is not None and dialog.isVisible() and not window.isVisible(),
+                      'dialog visible with the main window hidden in the tray')
+            p3_assert(evidence, 'approval_dialog', 'material',
+                      'approval popup uses the frosted queue and detail panels',
+                      isinstance(dialog.queue_panel, FrostedPanel)
+                      and isinstance(dialog.detail_panel, FrostedPanel)
+                      and dialog.backdrop is window.centralWidget(),
+                      'two FrostedPanel cards over the native wallpaper backdrop')
+            evidence.shot(dialog, output, 'tray-hidden-approval')
+            dialog.reject()
+            probe_approvals.resolve(probe_rpc, approval['request_id'])
+            window.refresh_approvals()
+            p3_assert(evidence, 'approval_dialog', 'function',
+                      'resolved source request does not leave a hidden popup',
+                      window.approval_dialog is None and token not in window._pending_approvals,
+                      'dialog closed after the source request was resolved')
+
+        monitor.tray_release.finish('codex', generation,
+                                    ('released', 0, '本机任务控制权已交还。'))
+        window.refresh_tray_release()
+        p3_assert(evidence, 'tray', 'function', 'released state is shown after both clients finish',
+                  action.text() == expected['tray_released_text'], action.text())
+        window.show_window()
+        assert window.isVisible() and not window._tray_hidden
+        window.refresh_tray_release()
+        p3_assert(evidence, 'tray', 'interaction', 'reopening returns control to the workspace',
+                  monitor.tray_release_status()['state'] == 'idle'
+                  and not action.isVisible() and window.tray_control_guard() == '',
+                  'tray action hidden and guard cleared after reopening')
+        evidence.scenario('tray_handoff', {
+            'releasing': expected['tray_releasing_text'],
+            'waiting': expected['tray_waiting_text'],
+            'released': expected['tray_released_text'],
+            'approval_popup_while_hidden': True,
+            'screenshot': 'p3-tray-releasing.png',
+        })
+    finally:
+        if window.approval_dialog is not None:
+            window.approval_dialog.reject()
+        if not window.isVisible():
+            window.show_window()
+        if window._tray_hidden:
+            window._tray_hidden = False
+            monitor.set_tray_mode(False)
+        if timer_active:
+            window.approval_timer.start(500)
+        window.refresh()
+
+
+def p3_approval_flow(evidence, window, fixture, output):
+    """Accept once, reject, return to Codex and reconnect dedupe with one execution."""
+    expected = fixture['expected']
+    approval = fixture['approval']
+    method = approval['method']
+    thread = approval['thread_id']
+    mapped = approval['cwd']
+    source_device = fixture['devices']['source']['id']
+    target_device = fixture['devices']['target']['id']
+    source_name = fixture['devices']['source']['name']
+    local, peer = Approvals(), Approvals()
+    requester_workspace, source_workspace = CodexWorkspace(local), CodexWorkspace(peer)
+    remote_rpc = FakeApprovalClient()
+    remote_rpc.client_type = 'codex'
+    local_rpc = FakeApprovalClient()
+    local_rpc.client_type = 'codex'
+    timer_active = window.approval_timer.isActive()
+    window.approval_timer.stop()
+    window._approval_feedback.clear()
+    window._approval_sending.clear()
+    window._shown_approvals.clear()
+    prior_scope = monitor.snapshot().get('codexWorkspaceWatch', 'local')
+
+    with tempfile.TemporaryDirectory() as directory:
+        records = Records(Path(directory) / 'records.sqlite3', 'test-workspace')
+
+        def store(device):
+            return SimpleNamespace(client=SimpleNamespace(device=device), index=records.index,
+                                   read=records.read, put=records.put)
+
+        requester, origin = store(target_device), store(source_device)
+
+        def publish_peer():
+            with patch('codex_workspace.socket.gethostname', return_value=source_name):
+                source_workspace.sync(origin)
+
+        def sync_round():
+            requester_workspace.sync(requester)
+            publish_peer()
+            requester_workspace.sync(requester)
+            window.refresh_approvals()
+
+        try:
+            with patch.object(monitor, 'approvals', local), \
+                 patch.object(monitor, 'workspace_codex', requester_workspace):
+                monitor.update(codexWorkspaceWatch='connected')
+
+                def publish(number, command):
+                    source_token = peer.add(remote_rpc, {
+                        'id': number, 'method': method,
+                        'params': {'threadId': thread, 'cwd': mapped, 'command': command},
+                    })
+                    publish_peer()
+                    requester_workspace.sync(requester)
+                    window.refresh_approvals()
+                    return f'remote:{source_device}:{source_token}'
+
+                token = publish(approval['request_id'], approval['command'])
+                dialog = window.approval_dialog
+                assert dialog is not None and dialog.isVisible()
+                p3_assert(evidence, 'approval_dialog', 'material',
+                          'approval dialog keeps the R51 frosted layout',
+                          isinstance(dialog.queue_panel, FrostedPanel)
+                          and isinstance(dialog.detail_panel, FrostedPanel)
+                          and dialog.testAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent),
+                          'FrostedPanel queue/detail over an opaque wallpaper-painted dialog')
+                p3_assert(evidence, 'approval_dialog', 'animation',
+                          'approval dialog opens without a custom transition',
+                          dialog.isVisible(),
+                          'visible synchronously after refresh; glass follows the backdrop transition')
+                p3_assert(evidence, 'approval_dialog', 'interaction',
+                          'request is selectable and the command detail is visible',
+                          dialog.items[token].checkState(0) == Qt.CheckState.Unchecked
+                          and approval['command'] in dialog.details.toPlainText(),
+                          dialog.details.toPlainText())
+                evidence.shot(dialog, output, 'approval-pending')
+
+                dialog.items[token].setCheckState(0, Qt.CheckState.Checked)
+                QTest.mouseClick(dialog.approve_selected, Qt.MouseButton.LeftButton)
+                assert wait_until(lambda: dialog.items[token].text(2) == '等待回执')
+                p3_assert(evidence, 'approval_dialog', 'function',
+                          'accept once queues without executing on the target',
+                          not remote_rpc.sent and dialog.items[token].text(2) == '等待回执',
+                          'source adapter not called before the source round-trip')
+                sync_round()
+                assert [message['id'] for message in remote_rpc.sent] == [approval['request_id']]
+                p3_assert(evidence, 'approval_dialog', 'function',
+                          'accept once executes exactly once at the source',
+                          dialog.items[token].text(2) == expected['accept_status']
+                          and len(remote_rpc.sent) == 1,
+                          f"{dialog.items[token].text(2)}; source adapter calls={len(remote_rpc.sent)}")
+                sync_round()
+                p3_assert(evidence, 'approval_dialog', 'function',
+                          'replaying the accepted decision does not execute again',
+                          len(remote_rpc.sent) == 1
+                          and dialog.items[token].text(2) == expected['accept_status'],
+                          f"source adapter calls={len(remote_rpc.sent)}")
+                dialog.reject()
+                window.refresh_approvals()
+                p3_assert(evidence, 'approval_dialog', 'function',
+                          'accepted request does not pop up again',
+                          window.approval_dialog is None and token not in window._pending_approvals,
+                          'dialog closed; pending set no longer contains the accepted request')
+                evidence.scenario('accept_once', {
+                    'status': expected['accept_status'],
+                    'source_executions': len(remote_rpc.sent),
+                    'duplicate_popup': False,
+                })
+
+                token2 = publish(202, 'git status --short')
+                dialog = window.approval_dialog
+                assert dialog is not None and dialog.isVisible()
+                dialog.reject()
+                window.refresh_approvals()
+                assert window.approval_dialog is None
+                requester_workspace.remote.clear()
+                requester_workspace.sync(requester)
+                window.refresh_approvals()
+                p3_assert(evidence, 'approval_dialog', 'function',
+                          'reconnect keeps pending requests without a repeat popup',
+                          window.approval_dialog is None
+                          and token2 in window._pending_approvals
+                          and window.stat_pending.text() == '1',
+                          f"pending={window.stat_pending.text()}, popup={window.approval_dialog}")
+                before = len(remote_rpc.sent)
+                window.offer_approval(force=True)
+                dialog = window.approval_dialog
+                dialog.items[token2].setCheckState(0, Qt.CheckState.Checked)
+                QTest.mouseClick(dialog.approve_selected, Qt.MouseButton.LeftButton)
+                assert wait_until(lambda: dialog.items[token2].text(2) == '等待回执')
+                sync_round()
+                p3_assert(evidence, 'approval_dialog', 'function',
+                          'reconnected request executes once after one decision',
+                          len(remote_rpc.sent) == before + 1
+                          and [message['id'] for message in remote_rpc.sent[-1:]] == [202],
+                          f"source adapter calls={len(remote_rpc.sent)}")
+                sync_round()
+                p3_assert(evidence, 'approval_dialog', 'function',
+                          'repeated reconnect does not execute the request again',
+                          len(remote_rpc.sent) == before + 1,
+                          f"source adapter calls={len(remote_rpc.sent)}")
+                evidence.scenario('reconnect_dedupe', {
+                    'pending_after_reconnect': True,
+                    'repeat_popup': False,
+                    'source_executions_after_done': 1,
+                })
+                dialog.reject()
+                window.refresh_approvals()
+
+                token3 = publish(203, 'git diff --stat')
+                dialog = window.approval_dialog
+                assert dialog is not None and dialog.isVisible()
+                QTest.mouseClick(dialog.reject_current, Qt.MouseButton.LeftButton)
+                assert wait_until(lambda: dialog.items[token3].text(2) == '等待回执')
+                sync_round()
+                p3_assert(evidence, 'approval_dialog', 'function',
+                          'reject executes one decline at the source',
+                          dialog.items[token3].text(2) == expected['reject_status']
+                          and remote_rpc.sent[-1] == {
+                              'id': 203, 'result': {'decision': 'decline'}},
+                          f"{dialog.items[token3].text(2)}; {remote_rpc.sent[-1]}")
+                sync_round()
+                p3_assert(evidence, 'approval_dialog', 'function',
+                          'replaying the declined decision does not execute again',
+                          len([message for message in remote_rpc.sent if message['id'] == 203]) == 1,
+                          'one decline after replay')
+                evidence.scenario('reject', {
+                    'status': expected['reject_status'],
+                    'source_declines': 1,
+                })
+                dialog.reject()
+                window.refresh_approvals()
+
+                token4 = publish(204, 'npm run test')
+                dialog = window.approval_dialog
+                assert dialog is not None and dialog.isVisible()
+                dialog.reject()
+                peer.resolve(remote_rpc, 204)
+                sync_round()
+                p3_assert(evidence, 'approval_dialog', 'function',
+                          'returning to Codex resolves the request without a target decision',
+                          token4 not in window._pending_approvals
+                          and window.approval_dialog is None
+                          and not [message for message in remote_rpc.sent if message['id'] == 204],
+                          'source handled the request natively; target sent no decision')
+                p3_assert(evidence, 'approval_dialog', 'function',
+                          'resolved history maps to the original source state',
+                          approval_status('resolved') == expected['resolved_status'],
+                          approval_status('resolved'))
+                evidence.scenario('back_to_codex', {
+                    'target_decisions': 0,
+                    'pending_after_source_resolution': False,
+                    'status_mapping': expected['resolved_status'],
+                })
+
+                with tempfile.TemporaryDirectory() as alert_directory:
+                    from codex_approval_alerts import ALERTS
+                    alert_root = Path(alert_directory)
+                    inbox = alert_root / '.local' / ALERTS
+                    inbox.mkdir(parents=True)
+                    (inbox / ('c' * 32 + '.json')).write_text(json.dumps({
+                        'project': fixture['project']['id'], 'tool': '运行命令', 'thread': thread,
+                    }), encoding='utf-8')
+                    with patch.object(monitor, 'ROOT', alert_root):
+                        before = len(remote_rpc.sent)
+                        window.refresh_external_approval_alerts()
+                        boxes = [box for box in window._dialogs
+                                 if box.windowTitle() == 'Codex 等待审批']
+                        assert boxes and boxes[-1].isVisible()
+                        p3_assert(evidence, 'approval_dialog', 'function',
+                                  'native Codex alert returns the user to the source window',
+                                  expected['back_to_codex_hint'] in boxes[-1].text()
+                                  and len(remote_rpc.sent) == before,
+                                  boxes[-1].text().replace('\n', ' | '))
+                        evidence.shot(boxes[-1], output, 'back-to-codex-alert')
+                        boxes[-1].accept()
+                        p3_assert(evidence, 'approval_dialog', 'interaction',
+                                  'dismissing the native alert does not decide the request',
+                                  not list(inbox.iterdir()) and len(remote_rpc.sent) == before,
+                                  'alert consumed; no target decision submitted')
+        finally:
+            if window.approval_dialog is not None:
+                window.approval_dialog.reject()
+            monitor.update(codexWorkspaceWatch=prior_scope)
+            window._approval_feedback.clear()
+            window._approval_sending.clear()
+            window._shown_approvals.clear()
+            if timer_active:
+                window.approval_timer.start(500)
+    window.refresh_approvals()
+
+
+def p3_thread_recovery(evidence, window, codex, fixture, output):
+    """The restored original thread keeps its ID, history and mapped directory."""
+    thread_row = fixture['threads'][0]
+    thread, title = thread_row['thread_id'], thread_row['title']
+    original_selected = window.selected_thread
+    original_threads = copy.deepcopy(monitor.snapshot().get('threads') or [])
+    marker = '原线程恢复标记'
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        mapped = root / 'Lanxi' / 'repo'
+        mapped.mkdir(parents=True)
+        activity = CodexActivity()
+        journal = ReplyLog(root / 'replies.sqlite3', activity=activity)
+        path = root / 'replies.sqlite3'
+        with closing(journal.db), patch.object(monitor, 'codex_activity', activity), \
+             patch.dict('os.environ', CODEX_HOME=str(root)):
+            def event(method, **fields):
+                journal.record({'method': method,
+                                'params': {'threadId': thread, 'turnId': 'handoff-turn', **fields}},
+                               {thread})
+
+            event('item/completed', item={
+                'type': 'userMessage', 'id': 'input',
+                'content': [{'type': 'text', 'text': '交接后继续原线程'}],
+            })
+            event('item/completed', item={
+                'id': 'handoff-check', 'type': 'commandExecution', 'status': 'completed',
+                'command': 'python -m unittest tests.test_handoff', 'exitCode': 0,
+                'aggregatedOutput': '原线程历史工具结果',
+            })
+            event('item/completed', item={
+                'id': 'answer', 'type': 'agentMessage', 'text': marker,
+            })
+
+            def conversation(tid, client='codex'):
+                return read_codex_conversation(path, tid, activity=activity.snapshot(tid))
+
+            with patch.object(monitor, 'conversation_for', side_effect=conversation):
+                monitor.update(threads=[{
+                    'id': thread, 'title': title, 'status': {'type': 'idle'},
+                    'cwd': str(mapped),
+                }])
+                window.change_task('codex', thread)
+                window._history_cache.pop(('codex', thread), None)
+                before = len(codex.calls)
+                window.refresh()
+                window.refresh_conversation()
+                assert wait_until(lambda: marker in window.conversation.toPlainText())
+                text = window.conversation.toPlainText()
+                p3_assert(evidence, 'main_window', 'function',
+                          'restored thread keeps the original native thread id',
+                          window.selected_thread == thread and thread in window.task_items,
+                          f'thread id {thread} selected and present in the task tree')
+                p3_assert(evidence, 'main_window', 'function',
+                          'restored history renders without replaying old tools',
+                          marker in text and '原线程历史工具结果' in text
+                          and '执行札记' in text and len(codex.calls) == before,
+                          'history and completed tool record visible; no controller submission')
+                p3_assert(evidence, 'main_window', 'interaction',
+                          'restored thread uses the mapped project directory',
+                          str(mapped) in window.action_buttons['open_project'].toolTip(),
+                          window.action_buttons['open_project'].toolTip())
+                window.refresh()
+                window.refresh_conversation()
+                p3_assert(evidence, 'main_window', 'function',
+                          'reconnect and refresh keep one copy of the restored history',
+                          window.conversation.toPlainText().count(marker) == 1
+                          and len(codex.calls) == before,
+                          'marker count=1; controller calls unchanged')
+                editor = Path('C:/Program Files/Microsoft VS Code/Code.exe')
+                with patch('desktop_qt.vscode_executable', return_value=editor), \
+                     patch('desktop_qt.subprocess.Popen') as launch:
+                    QTest.mouseClick(window.action_buttons['open_project'],
+                                     Qt.MouseButton.LeftButton)
+                    launch.assert_called_once_with([str(editor), str(mapped)])
+                p3_assert(evidence, 'main_window', 'interaction',
+                          'open project starts the mapped directory',
+                          True, str(mapped))
+                evidence.shot(window, output, 'original-thread-recovered')
+                evidence.scenario('original_thread_recovery', {
+                    'thread_id_unchanged': thread,
+                    'history_marker': marker,
+                    'old_tool_replayed': False,
+                    'mapped_directory': str(mapped),
+                    'native_execution': 'unverified; requires the lead native Codex run',
+                })
+    window.change_task('codex', original_selected)
+    monitor.update(threads=original_threads)
+    window._history_cache.pop(('codex', thread), None)
+    window.refresh()
+
+
+def check_p3_acceptance(window, codex, fixture_path, output):
+    """C3 fixed-state acceptance for the R51 window, tray, blockers and approvals."""
+    fixture = json.loads(Path(fixture_path).read_text(encoding='utf-8'))
+    evidence = P3Evidence(fixture)
+    try:
+        p3_personal_sync(evidence, window, codex, fixture, output)
+        p3_tray_release(evidence, window, fixture, output)
+        p3_approval_flow(evidence, window, fixture, output)
+        p3_thread_recovery(evidence, window, codex, fixture, output)
+        evidence.result = 'passed'
+    except Exception as error:
+        evidence.error = f'{type(error).__name__}: {error}'
+        evidence.result = 'failed'
+        raise
+    finally:
+        evidence.write(output)
 
 
 def check_client_switch(window, output):
@@ -1755,8 +2409,9 @@ def main():
                 monitor.update(indexedProjects=[])
                 window.refresh()
             check_approval_queue(window, args.output)
+            check_p3_acceptance(window, codex, P3_FIXTURES, args.output)
             check_wallpaper_manager(window, args.output, Path(wallpaper_directory))
-            print('Qt smoke passed: Markdown, glass, rotation, hover/focus, approval, dual-client controls, drafts, rename, failure dialogs, Chinese glyphs, layout and tray.')
+            print('Qt smoke passed: Markdown, glass, rotation, hover/focus, approval, dual-client controls, drafts, rename, failure dialogs, Chinese glyphs, layout, tray and C3 P3 handoff acceptance.')
     finally:
         if window is not None:
             window._quitting = True

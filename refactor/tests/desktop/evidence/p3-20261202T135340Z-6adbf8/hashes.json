@@ -1,0 +1,42 @@
+[
+  {
+    "file": "p3-fixtures.json",
+    "sha256": "e63539b408aa498a949ab6df177afe79806abcd022be364671063d35eb3ba9ff"
+  },
+  {
+    "file": "p3-result.json",
+    "sha256": "24f417435db5c33bce53d5fdde7ed2b0d04a681441cc6a9d8fa5c1de3250f80b"
+  },
+  {
+    "file": "p3-two-task-wait.png",
+    "sha256": "48962988cb4d763a2704bc5f2e9e7d2f9ca37056fcbf03a76bbe1ef25e81c77b"
+  },
+  {
+    "file": "p3-task-owner-wait.png",
+    "sha256": "be2a4493c3dd78ffe2f47a7329953cc91ba4106ccf1f5e4322d88b8ce3b8d296"
+  },
+  {
+    "file": "p3-ide-occupied.png",
+    "sha256": "faf9c669c63492745874feaef9bc55c4017fa2ef7c57127907e245db2932dea8"
+  },
+  {
+    "file": "p3-tray-releasing.png",
+    "sha256": "d346db36cf584e5971d484df9ecc3efbc159dcf4a358a3ba88dc9ca63607c367"
+  },
+  {
+    "file": "p3-tray-hidden-approval.png",
+    "sha256": "f8e458ad2cff8955bc70e8a50e87dd9d5f45b127f458c6f48e2c185a1f4be96a"
+  },
+  {
+    "file": "p3-approval-pending.png",
+    "sha256": "29a61c963fa261d61e5bd48e96792de13447c87739dcd3503cacb3eea5afe763"
+  },
+  {
+    "file": "p3-back-to-codex-alert.png",
+    "sha256": "0c1a96ea679382d0aae0305b78819b36f927997c42e597d66f0a9f836e8fd151"
+  },
+  {
+    "file": "p3-original-thread-recovered.png",
+    "sha256": "cd459fb555ced689c58c8c2f7cb7dc99fd2e01ec50f466c1ccd3889cc6da1ff1"
+  }
+]

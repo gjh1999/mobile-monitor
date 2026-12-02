@@ -1,0 +1,24 @@
+# C3 P3 R51 交接界面验收候选变更清单
+# 基线 SHA: 82e203c89e45f174e47bf6b81234faeeb76e2141
+# 协议输入: 73bf8f0d
+# 生成时间(UTC): 2026-12-02T13:56:00Z
+# 说明: 仅含本单变更、新增文件与最终证据；不含本清单自身。
+# 排除: .venv/、.local-evidence/、__pycache__/、docs/assets（按 HEAD 原字节临时补齐，非候选变更）。
+#
+6bdf7ee02155d64acfaf8cb1b7a59c00477b336c0d78c0a12be905da93d76411 *refactor/docs/工单/C3.md
+df8736d0df879099444800608367ea613a12e44d680b60b353c8c7e2657a216d *refactor/tests/desktop/README.md
+e63539b408aa498a949ab6df177afe79806abcd022be364671063d35eb3ba9ff *refactor/tests/desktop/p3-fixtures.json
+9be58a23ef6e439362099b0320cbb9966481b18d9cd363991709a466c18ebb39 *refactor/tests/desktop/run_p3_desktop_acceptance.mjs
+5bd6ca74fbe449f4f3afc4bc77684a39ce6fddaeba464abf0caf6877d7c29a1c *tests/smoke_desktop.py
+dcb8539a7406b3dd86cc18a8a1a25329b5e7e4764234266ce6857367747ce0fb *refactor/tests/desktop/evidence/p3-20261202T135340Z-6adbf8/hashes.json
+24f417435db5c33bce53d5fdde7ed2b0d04a681441cc6a9d8fa5c1de3250f80b *refactor/tests/desktop/evidence/p3-20261202T135340Z-6adbf8/p3-result.json
+89e5ff7711452112f41363abd4036592e6ef6b95a89703f8e4b4672095a15ea0 *refactor/tests/desktop/evidence/p3-20261202T135340Z-6adbf8/result.json
+f88381fb4946a1364615979ebf4ec1ae83154385f2b202ecb00d185d1fcab1e3 *refactor/tests/desktop/evidence/p3-20261202T135340Z-6adbf8/summary.txt
+29a61c963fa261d61e5bd48e96792de13447c87739dcd3503cacb3eea5afe763 *refactor/tests/desktop/evidence/p3-20261202T135340Z-6adbf8/p3-approval-pending.png
+0c1a96ea679382d0aae0305b78819b36f927997c42e597d66f0a9f836e8fd151 *refactor/tests/desktop/evidence/p3-20261202T135340Z-6adbf8/p3-back-to-codex-alert.png
+faf9c669c63492745874feaef9bc55c4017fa2ef7c57127907e245db2932dea8 *refactor/tests/desktop/evidence/p3-20261202T135340Z-6adbf8/p3-ide-occupied.png
+cd459fb555ced689c58c8c2f7cb7dc99fd2e01ec50f466c1ccd3889cc6da1ff1 *refactor/tests/desktop/evidence/p3-20261202T135340Z-6adbf8/p3-original-thread-recovered.png
+be2a4493c3dd78ffe2f47a7329953cc91ba4106ccf1f5e4322d88b8ce3b8d296 *refactor/tests/desktop/evidence/p3-20261202T135340Z-6adbf8/p3-task-owner-wait.png
+f8e458ad2cff8955bc70e8a50e87dd9d5f45b127f458c6f48e2c185a1f4be96a *refactor/tests/desktop/evidence/p3-20261202T135340Z-6adbf8/p3-tray-hidden-approval.png
+d346db36cf584e5971d484df9ecc3efbc159dcf4a358a3ba88dc9ca63607c367 *refactor/tests/desktop/evidence/p3-20261202T135340Z-6adbf8/p3-tray-releasing.png
+48962988cb4d763a2704bc5f2e9e7d2f9ca37056fcbf03a76bbe1ef25e81c77b *refactor/tests/desktop/evidence/p3-20261202T135340Z-6adbf8/p3-two-task-wait.png

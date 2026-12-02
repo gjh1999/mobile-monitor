@@ -1,0 +1,463 @@
+{
+  "suite": "C3 P3 R51 desktop acceptance",
+  "generated_at": "2026-12-02T13:54:21.146149+00:00",
+  "fixture_id": "C3-P3-F0-v1",
+  "protocol_input": "73bf8f0d",
+  "result": "passed",
+  "error": null,
+  "checks": [
+    {
+      "component": "main_window",
+      "aspect": "function",
+      "name": "two managed tasks rendered",
+      "ok": true,
+      "observed": "task items 019a2f8e-0000-7000-8000-000000000001 and 019a2f8e-0000-7000-8000-000000000002 present"
+    },
+    {
+      "component": "blocking_prompt",
+      "aspect": "function",
+      "name": "two-task wait names the peer project",
+      "ok": true,
+      "observed": "OFFICE-PC 持有此项目的其他会话。请在该电脑的澜汐中交还该项目的任务。"
+    },
+    {
+      "component": "blocking_prompt",
+      "aspect": "interaction",
+      "name": "two-task wait disables handoff and send",
+      "ok": true,
+      "observed": "handoff and send disabled while the peer project is held"
+    },
+    {
+      "component": "blocking_prompt",
+      "aspect": "material",
+      "name": "blocking text stays inside the frosted conversation card",
+      "ok": true,
+      "observed": "muted QLabel above the composer inside a FrostedPanel"
+    },
+    {
+      "component": "blocking_prompt",
+      "aspect": "function",
+      "name": "task owner blocks the selected thread",
+      "ok": true,
+      "observed": "OFFICE-PC 持有此会话。请在该电脑的澜汐中选择此会话并点击「交还任务」。"
+    },
+    {
+      "component": "blocking_prompt",
+      "aspect": "interaction",
+      "name": "task owner disables handoff",
+      "ok": true,
+      "observed": "handoff disabled while the peer owns the thread"
+    },
+    {
+      "component": "blocking_prompt",
+      "aspect": "function",
+      "name": "IDE occupancy blocks the project",
+      "ok": true,
+      "observed": "OFFICE-PC 正在使用此项目。请在该电脑关闭项目的 IDE 窗口，或在澜汐中交还任务。"
+    },
+    {
+      "component": "blocking_prompt",
+      "aspect": "interaction",
+      "name": "IDE occupancy disables project open and handoff",
+      "ok": true,
+      "observed": "open_project and handoff disabled while VS-1 is open"
+    },
+    {
+      "component": "blocking_prompt",
+      "aspect": "animation",
+      "name": "blocking text has no custom animation",
+      "ok": true,
+      "observed": "state text changes synchronously after refresh; no transition running"
+    },
+    {
+      "component": "blocking_prompt",
+      "aspect": "function",
+      "name": "clearing occupancies restores handoff",
+      "ok": true,
+      "observed": "handoff enabled after project owner is cleared"
+    },
+    {
+      "component": "main_window",
+      "aspect": "interaction",
+      "name": "clearing occupancies restores send and project open",
+      "ok": true,
+      "observed": "运行中补充指令，空闲时开始新一轮。"
+    },
+    {
+      "component": "main_window",
+      "aspect": "material",
+      "name": "main cards sample the native frosted wallpaper",
+      "ok": true,
+      "observed": "task_panel and conversation_card are FrostedPanel; client switch renders directly"
+    },
+    {
+      "component": "main_window",
+      "aspect": "animation",
+      "name": "conversation header keeps the R51 animation contract",
+      "ok": true,
+      "observed": "header 160 ms OutCubic; action buttons share the same animation"
+    },
+    {
+      "component": "tray",
+      "aspect": "material",
+      "name": "tray icon and native menu are available",
+      "ok": true,
+      "observed": "application icon plus native tray menu actions"
+    },
+    {
+      "component": "main_window",
+      "aspect": "material",
+      "name": "window icon is the R51 application icon",
+      "ok": true,
+      "observed": "non-null window icon"
+    },
+    {
+      "component": "tray",
+      "aspect": "animation",
+      "name": "tray has no custom animation",
+      "ok": true,
+      "observed": "tray text and tooltip update synchronously"
+    },
+    {
+      "component": "tray",
+      "aspect": "interaction",
+      "name": "closing the window hides it to the tray",
+      "ok": true,
+      "observed": "正在检查本机任务。"
+    },
+    {
+      "component": "tray",
+      "aspect": "function",
+      "name": "releasing text is shown in the tray action",
+      "ok": true,
+      "observed": "正在交还本机控制权 · 正在检查本机任务。"
+    },
+    {
+      "component": "tray",
+      "aspect": "function",
+      "name": "two waiting tasks keep the tray in waiting state",
+      "ok": true,
+      "observed": "等待交还本机控制权 · 待处理 2 个任务 · 等待本机 Codex 轮次和审批结束。"
+    },
+    {
+      "component": "tray",
+      "aspect": "function",
+      "name": "tray tooltip mirrors the handoff detail",
+      "ok": true,
+      "observed": "澜汐\n等待交还本机控制权 · 待处理 2 个任务 · 等待本机 Codex 轮次和审批结束。"
+    },
+    {
+      "component": "tray",
+      "aspect": "interaction",
+      "name": "waiting handoff blocks new control actions",
+      "ok": true,
+      "observed": "请打开澜汐并重新执舟。"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "interaction",
+      "name": "approval popup opens while the main window is hidden",
+      "ok": true,
+      "observed": "dialog visible with the main window hidden in the tray"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "material",
+      "name": "approval popup uses the frosted queue and detail panels",
+      "ok": true,
+      "observed": "two FrostedPanel cards over the native wallpaper backdrop"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "function",
+      "name": "resolved source request does not leave a hidden popup",
+      "ok": true,
+      "observed": "dialog closed after the source request was resolved"
+    },
+    {
+      "component": "tray",
+      "aspect": "function",
+      "name": "released state is shown after both clients finish",
+      "ok": true,
+      "observed": "本机控制权已交还"
+    },
+    {
+      "component": "tray",
+      "aspect": "interaction",
+      "name": "reopening returns control to the workspace",
+      "ok": true,
+      "observed": "tray action hidden and guard cleared after reopening"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "material",
+      "name": "approval dialog keeps the R51 frosted layout",
+      "ok": true,
+      "observed": "FrostedPanel queue/detail over an opaque wallpaper-painted dialog"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "animation",
+      "name": "approval dialog opens without a custom transition",
+      "ok": true,
+      "observed": "visible synchronously after refresh; glass follows the backdrop transition"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "interaction",
+      "name": "request is selectable and the command detail is visible",
+      "ok": true,
+      "observed": "python -m unittest"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "function",
+      "name": "accept once queues without executing on the target",
+      "ok": true,
+      "observed": "source adapter not called before the source round-trip"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "function",
+      "name": "accept once executes exactly once at the source",
+      "ok": true,
+      "observed": "已同意; source adapter calls=1"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "function",
+      "name": "replaying the accepted decision does not execute again",
+      "ok": true,
+      "observed": "source adapter calls=1"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "function",
+      "name": "accepted request does not pop up again",
+      "ok": true,
+      "observed": "dialog closed; pending set no longer contains the accepted request"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "function",
+      "name": "reconnect keeps pending requests without a repeat popup",
+      "ok": true,
+      "observed": "pending=1, popup=None"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "function",
+      "name": "reconnected request executes once after one decision",
+      "ok": true,
+      "observed": "source adapter calls=2"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "function",
+      "name": "repeated reconnect does not execute the request again",
+      "ok": true,
+      "observed": "source adapter calls=2"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "function",
+      "name": "reject executes one decline at the source",
+      "ok": true,
+      "observed": "已拒绝; {'id': 203, 'result': {'decision': 'decline'}}"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "function",
+      "name": "replaying the declined decision does not execute again",
+      "ok": true,
+      "observed": "one decline after replay"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "function",
+      "name": "returning to Codex resolves the request without a target decision",
+      "ok": true,
+      "observed": "source handled the request natively; target sent no decision"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "function",
+      "name": "resolved history maps to the original source state",
+      "ok": true,
+      "observed": "已在来源端处理"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "function",
+      "name": "native Codex alert returns the user to the source window",
+      "ok": true,
+      "observed": "owner/repo · 运行命令 | 请在发起请求的 Codex 窗口确认。"
+    },
+    {
+      "component": "approval_dialog",
+      "aspect": "interaction",
+      "name": "dismissing the native alert does not decide the request",
+      "ok": true,
+      "observed": "alert consumed; no target decision submitted"
+    },
+    {
+      "component": "main_window",
+      "aspect": "function",
+      "name": "restored thread keeps the original native thread id",
+      "ok": true,
+      "observed": "thread id 019a2f8e-0000-7000-8000-000000000001 selected and present in the task tree"
+    },
+    {
+      "component": "main_window",
+      "aspect": "function",
+      "name": "restored history renders without replaying old tools",
+      "ok": true,
+      "observed": "history and completed tool record visible; no controller submission"
+    },
+    {
+      "component": "main_window",
+      "aspect": "interaction",
+      "name": "restored thread uses the mapped project directory",
+      "ok": true,
+      "observed": "在 VS Code 打开项目\nC:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\.runtime\\C3\\tmp5tse6_qe\\Lanxi\\repo"
+    },
+    {
+      "component": "main_window",
+      "aspect": "function",
+      "name": "reconnect and refresh keep one copy of the restored history",
+      "ok": true,
+      "observed": "marker count=1; controller calls unchanged"
+    },
+    {
+      "component": "main_window",
+      "aspect": "interaction",
+      "name": "open project starts the mapped directory",
+      "ok": true,
+      "observed": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\.runtime\\C3\\tmp5tse6_qe\\Lanxi\\repo"
+    }
+  ],
+  "scenarios": {
+    "ide_blocking": {
+      "result": "passed",
+      "observed": {
+        "message": "OFFICE-PC 正在使用此项目。请在该电脑关闭项目的 IDE 窗口，或在澜汐中交还任务。",
+        "handoff_enabled": false,
+        "open_project_enabled": false,
+        "screenshot": "p3-ide-occupied.png"
+      }
+    },
+    "two_task_wait": {
+      "result": "passed",
+      "observed": {
+        "task_owner_message": "OFFICE-PC 持有此会话。请在该电脑的澜汐中选择此会话并点击「交还任务」。",
+        "project_other_session_message": "OFFICE-PC 持有此项目的其他会话。请在该电脑的澜汐中交还该项目的任务。",
+        "handoff_enabled": false,
+        "send_enabled": false,
+        "screenshots": [
+          "p3-two-task-wait.png",
+          "p3-task-owner-wait.png"
+        ]
+      }
+    },
+    "occupancy_recovery": {
+      "result": "passed",
+      "observed": {
+        "handoff_enabled_after_clear": true,
+        "send_enabled_after_clear": true
+      }
+    },
+    "tray_handoff": {
+      "result": "passed",
+      "observed": {
+        "releasing": "正在交还本机控制权",
+        "waiting": "等待交还本机控制权 · 待处理 2 个任务 · 等待本机 Codex 轮次和审批结束。",
+        "released": "本机控制权已交还",
+        "approval_popup_while_hidden": true,
+        "screenshot": "p3-tray-releasing.png"
+      }
+    },
+    "accept_once": {
+      "result": "passed",
+      "observed": {
+        "status": "已同意",
+        "source_executions": 1,
+        "duplicate_popup": false
+      }
+    },
+    "reconnect_dedupe": {
+      "result": "passed",
+      "observed": {
+        "pending_after_reconnect": true,
+        "repeat_popup": false,
+        "source_executions_after_done": 1
+      }
+    },
+    "reject": {
+      "result": "passed",
+      "observed": {
+        "status": "已拒绝",
+        "source_declines": 1
+      }
+    },
+    "back_to_codex": {
+      "result": "passed",
+      "observed": {
+        "target_decisions": 0,
+        "pending_after_source_resolution": false,
+        "status_mapping": "已在来源端处理"
+      }
+    },
+    "original_thread_recovery": {
+      "result": "passed",
+      "observed": {
+        "thread_id_unchanged": "019a2f8e-0000-7000-8000-000000000001",
+        "history_marker": "原线程恢复标记",
+        "old_tool_replayed": false,
+        "mapped_directory": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\.runtime\\C3\\tmp5tse6_qe\\Lanxi\\repo",
+        "native_execution": "unverified; requires the lead native Codex run"
+      }
+    }
+  },
+  "screenshots": [
+    {
+      "name": "two-task-wait",
+      "path": "p3-two-task-wait.png",
+      "saved": true
+    },
+    {
+      "name": "task-owner-wait",
+      "path": "p3-task-owner-wait.png",
+      "saved": true
+    },
+    {
+      "name": "ide-occupied",
+      "path": "p3-ide-occupied.png",
+      "saved": true
+    },
+    {
+      "name": "tray-releasing",
+      "path": "p3-tray-releasing.png",
+      "saved": true
+    },
+    {
+      "name": "tray-hidden-approval",
+      "path": "p3-tray-hidden-approval.png",
+      "saved": true
+    },
+    {
+      "name": "approval-pending",
+      "path": "p3-approval-pending.png",
+      "saved": true
+    },
+    {
+      "name": "back-to-codex-alert",
+      "path": "p3-back-to-codex-alert.png",
+      "saved": true
+    },
+    {
+      "name": "original-thread-recovered",
+      "path": "p3-original-thread-recovered.png",
+      "saved": true
+    }
+  ]
+}

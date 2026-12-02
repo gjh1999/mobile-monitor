@@ -1,0 +1,175 @@
+{
+  "suite": "C3 P3 R51 desktop acceptance",
+  "generated_at": "2026-12-02T13:54:21.795Z",
+  "started_at": "2026-12-02T13:53:40.043Z",
+  "baseline_sha": "82e203c89e45f174e47bf6b81234faeeb76e2141",
+  "candidate_branch": "ticket/c3",
+  "fixture_id": "C3-P3-F0-v1",
+  "fixture_sha256": "e63539b408aa498a949ab6df177afe79806abcd022be364671063d35eb3ba9ff",
+  "protocol_input": "73bf8f0d",
+  "python": ".venv/Scripts/python.exe",
+  "python_version": "Python 3.14.0",
+  "smoke_exit_code": 0,
+  "smoke_elapsed_ms": 41699,
+  "desktop_result": "passed",
+  "checks": 47,
+  "checks_passed": 47,
+  "failed": 0,
+  "failures": [],
+  "components": {
+    "main_window": {
+      "material": 2,
+      "interaction": 3,
+      "animation": 1,
+      "function": 4
+    },
+    "tray": {
+      "material": 1,
+      "interaction": 3,
+      "animation": 1,
+      "function": 4
+    },
+    "blocking_prompt": {
+      "material": 1,
+      "interaction": 3,
+      "animation": 1,
+      "function": 4
+    },
+    "approval_dialog": {
+      "material": 2,
+      "interaction": 3,
+      "animation": 1,
+      "function": 13
+    }
+  },
+  "scenarios": {
+    "ide_blocking": {
+      "result": "passed",
+      "observed": {
+        "message": "OFFICE-PC 正在使用此项目。请在该电脑关闭项目的 IDE 窗口，或在澜汐中交还任务。",
+        "handoff_enabled": false,
+        "open_project_enabled": false,
+        "screenshot": "p3-ide-occupied.png"
+      }
+    },
+    "two_task_wait": {
+      "result": "passed",
+      "observed": {
+        "task_owner_message": "OFFICE-PC 持有此会话。请在该电脑的澜汐中选择此会话并点击「交还任务」。",
+        "project_other_session_message": "OFFICE-PC 持有此项目的其他会话。请在该电脑的澜汐中交还该项目的任务。",
+        "handoff_enabled": false,
+        "send_enabled": false,
+        "screenshots": [
+          "p3-two-task-wait.png",
+          "p3-task-owner-wait.png"
+        ]
+      }
+    },
+    "occupancy_recovery": {
+      "result": "passed",
+      "observed": {
+        "handoff_enabled_after_clear": true,
+        "send_enabled_after_clear": true
+      }
+    },
+    "tray_handoff": {
+      "result": "passed",
+      "observed": {
+        "releasing": "正在交还本机控制权",
+        "waiting": "等待交还本机控制权 · 待处理 2 个任务 · 等待本机 Codex 轮次和审批结束。",
+        "released": "本机控制权已交还",
+        "approval_popup_while_hidden": true,
+        "screenshot": "p3-tray-releasing.png"
+      }
+    },
+    "accept_once": {
+      "result": "passed",
+      "observed": {
+        "status": "已同意",
+        "source_executions": 1,
+        "duplicate_popup": false
+      }
+    },
+    "reconnect_dedupe": {
+      "result": "passed",
+      "observed": {
+        "pending_after_reconnect": true,
+        "repeat_popup": false,
+        "source_executions_after_done": 1
+      }
+    },
+    "reject": {
+      "result": "passed",
+      "observed": {
+        "status": "已拒绝",
+        "source_declines": 1
+      }
+    },
+    "back_to_codex": {
+      "result": "passed",
+      "observed": {
+        "target_decisions": 0,
+        "pending_after_source_resolution": false,
+        "status_mapping": "已在来源端处理"
+      }
+    },
+    "original_thread_recovery": {
+      "result": "passed",
+      "observed": {
+        "thread_id_unchanged": "019a2f8e-0000-7000-8000-000000000001",
+        "history_marker": "原线程恢复标记",
+        "old_tool_replayed": false,
+        "mapped_directory": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\.runtime\\C3\\tmp5tse6_qe\\Lanxi\\repo",
+        "native_execution": "unverified; requires the lead native Codex run"
+      }
+    }
+  },
+  "artifacts": [
+    {
+      "file": "p3-fixtures.json",
+      "sha256": "e63539b408aa498a949ab6df177afe79806abcd022be364671063d35eb3ba9ff"
+    },
+    {
+      "file": "p3-result.json",
+      "sha256": "24f417435db5c33bce53d5fdde7ed2b0d04a681441cc6a9d8fa5c1de3250f80b"
+    },
+    {
+      "file": "p3-two-task-wait.png",
+      "sha256": "48962988cb4d763a2704bc5f2e9e7d2f9ca37056fcbf03a76bbe1ef25e81c77b"
+    },
+    {
+      "file": "p3-task-owner-wait.png",
+      "sha256": "be2a4493c3dd78ffe2f47a7329953cc91ba4106ccf1f5e4322d88b8ce3b8d296"
+    },
+    {
+      "file": "p3-ide-occupied.png",
+      "sha256": "faf9c669c63492745874feaef9bc55c4017fa2ef7c57127907e245db2932dea8"
+    },
+    {
+      "file": "p3-tray-releasing.png",
+      "sha256": "d346db36cf584e5971d484df9ecc3efbc159dcf4a358a3ba88dc9ca63607c367"
+    },
+    {
+      "file": "p3-tray-hidden-approval.png",
+      "sha256": "f8e458ad2cff8955bc70e8a50e87dd9d5f45b127f458c6f48e2c185a1f4be96a"
+    },
+    {
+      "file": "p3-approval-pending.png",
+      "sha256": "29a61c963fa261d61e5bd48e96792de13447c87739dcd3503cacb3eea5afe763"
+    },
+    {
+      "file": "p3-back-to-codex-alert.png",
+      "sha256": "0c1a96ea679382d0aae0305b78819b36f927997c42e597d66f0a9f836e8fd151"
+    },
+    {
+      "file": "p3-original-thread-recovered.png",
+      "sha256": "cd459fb555ced689c58c8c2f7cb7dc99fd2e01ec50f466c1ccd3889cc6da1ff1"
+    }
+  ],
+  "unverified": [
+    "真实 A3 Rust 源端清单与目标文件恢复",
+    "真实 B3 Go 服务交接状态机与审批回执持久化",
+    "真实 Codex 原生连接、原线程在 B 映射目录执行新一轮",
+    "真实断网/重连、来源端审批执行与完整回滚"
+  ]
+}

@@ -229,3 +229,47 @@ node refactor/tests/desktop/run_dual_client_acceptance.mjs `
 正式桌面入口使用原有 Qt 工作台。以 R51 标签源码和重构分支分别运行 `tests/smoke_desktop.py --project-directory <共用项目目录> --output <证据目录>`。两次使用同一台 Windows、Python 和 PySide6 环境。截图应比较解码后的像素，并记录采样时的焦点、鼠标交互状态和动态时间。
 
 2026-12-02 对照运行中，两端均通过原生 Qt 交互回归，覆盖双客户端控制、即时气泡、草稿、重命名、审批、菜单和托盘。28 个同名截图尺寸一致，20 张像素一致。其余 8 张逐图定位到便笺时间、导航按钮渲染和项目列表背景高亮。正式桌面源码、Web 资源和应用图标与 R51 标签一致。此轮证据覆盖源码层的原版界面回归，打包升级及实际接入重构服务后的界面验收另行复跑。
+
+## C3 P3 R51 交接界面固定状态验收
+
+输入为 `73bf8f0d` 的 `refactor/docs/P3项目交接协议.md`；固定状态由
+[p3-fixtures.json](p3-fixtures.json)（`C3-P3-F0-v1`）给出：同一项目两个受管线程、
+一个已登记的 VS Code 占用，以及来源端审批请求。本目录只增加测试入口和证据，不修改
+R51 Qt 组件。
+
+复验命令（任选其一，Python 需可导入 PySide6）：
+
+```powershell
+# 一次运行完整 R51 smoke 并核对 C3 矩阵、场景和截图
+node refactor/tests/desktop/run_p3_desktop_acceptance.mjs --python <python.exe>
+
+# 直接运行桌面 smoke；同时写出 p3-result.json 与 p3-*.png
+<python.exe> tests/smoke_desktop.py --output <证据目录>
+```
+
+预期：`47/47` 项组件/方面检查通过，`9` 个场景（其中 7 个为工单要求场景），
+`8` 张截图，末行 `ALL PASSED`，退出码 0。证据目录包含 `result.json`、
+`summary.txt`、`hashes.json`、`p3-result.json` 及 `p3-*.png`。
+
+| 组件 | 材质 | 交互 | 动效 | 功能 |
+|---|---|---|---|---|
+| `main_window` | 毛玻璃卡片、窗口图标 | 任务切换、恢复后重新启用控件 | 标题栏 160 ms OutCubic | 两任务、映射目录、历史只读 |
+| `tray` | 托盘图标与原生菜单 | 关闭隐藏、重新打开、隐藏时弹审批 | 无自定义动效；文本同步更新 | 交还中/等待 2 个任务/已交还，控制权守卫 |
+| `blocking_prompt` | 位于毛玻璃对话卡内的静音标签 | 阻塞时禁用交还与发送 | 无自定义动效；刷新即时更新 | IDE 占用、任务占用、清除后恢复 |
+| `approval_dialog` | 队列/详情双毛玻璃面板 | 勾选、同意、拒绝、关闭 | 无自定义动效；打开即时可见 | 接受一次、拒绝、回到 Codex、重连去重 |
+
+场景与断言：
+
+- `ide_blocking`：项目被来源设备 IDE 占用时显示关闭 IDE 的提示，交还与启卷禁用。
+- `two_task_wait`：同一项目两个线程均被列出；来源设备持有项目或线程时显示具体占用。
+- `accept_once`：目标端只排队，来源端恰好执行一次；重放不再次执行，弹窗不重现。
+- `reject`：拒绝恰好产生一次来源端 `decline`，重放不重复。
+- `back_to_codex`：关闭澜汐弹窗并在来源 Codex 处理；目标端不提交决定，请求随来源
+  状态消失；本机 Hook 提醒显示「请在发起请求的 Codex 窗口确认」。
+- `reconnect_dedupe`：重连后待审批仍可查看但不重复弹窗；一次决定只执行一次。
+- `original_thread_recovery`：恢复的原线程 ID 不变，历史与已完成工具记录只读展示，
+  刷新不重复、不重放旧工具；启卷使用映射目录。
+
+未验证项：真实 A3/B3 服务、真实 Codex 原生连接与 B 在映射目录执行新一轮、真实
+断网/重连、来源端审批执行和完整回滚；这些由负责人在 P3 联验中复跑。固定状态只证明
+R51 界面和前端状态行为，不代替 A3/B3 的服务端语义或原生适配器。

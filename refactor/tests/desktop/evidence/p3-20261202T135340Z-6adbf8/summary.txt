@@ -1,0 +1,16 @@
+C3 P3 R51 desktop acceptance — ALL PASSED
+fixture C3-P3-F0-v1 protocol input 73bf8f0d
+baseline 82e203c89e45f174e47bf6b81234faeeb76e2141 branch ticket/c3
+checks 47/47 passed, scenarios 9, screenshots 8
+python .venv/Scripts/python.exe
+
+PASS ide_blocking
+PASS two_task_wait
+PASS accept_once
+PASS reject
+PASS back_to_codex
+PASS reconnect_dedupe
+PASS original_thread_recovery
+
+unverified: real A3/B3 services, native Codex thread recovery in the mapped directory,
+real reconnect/approval execution and the complete rollback are verified by the lead.
