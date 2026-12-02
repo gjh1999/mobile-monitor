@@ -2148,6 +2148,7 @@ fn parse_conversation_receipt(
     let seq = inner
         .int_field("seq")
         .or_else(|| value.int_field("seq"))
+        .or_else(|| inner.get("event").and_then(|event| event.int_field("seq")))
         .ok_or_else(|| SyncError::Protocol("会话事件回执缺少 seq".to_string()))?;
     let thread_id = inner
         .string_field("thread_id")
@@ -2250,7 +2251,7 @@ fn parse_tombstone_response(
     request: &DeletionRequest,
     expected_workspace: &str,
 ) -> Result<ConversationTombstone> {
-    let source = value.get("tombstone").unwrap_or(value);
+    let source = value.get("deletion").or_else(|| value.get("tombstone")).unwrap_or(value);
     if source.int_field("seq").is_some() {
         parse_tombstone(source, expected_workspace)
     } else {

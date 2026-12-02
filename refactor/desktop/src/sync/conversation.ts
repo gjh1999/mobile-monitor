@@ -182,6 +182,7 @@ export interface ConversationTransport {
   listDeletionProgress(
     workspaceId: string,
     threadId: string,
+    deletionId: string,
   ): Promise<ConversationDeletionProgress[]>
 }
 
@@ -851,6 +852,7 @@ export class ConversationClient {
     const progress = await this.transport.listDeletionProgress(
       this.workspaceId,
       record.threadId,
+      deletionId,
     )
     const found = progress.find((entry) => entry.deletion_id === deletionId) ?? null
     if (found) {

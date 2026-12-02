@@ -16,7 +16,13 @@ import {
   type UploadObjectResult,
 } from './protocol.js'
 import type { SyncTransport } from './transport.js'
-import { ConversationProtocolError, type ConversationTransport } from './conversation.js'
+import {
+  ConversationProtocolError,
+  type ConversationDeletionAck,
+  type ConversationEvent,
+  type ConversationTombstone,
+  type ConversationTransport,
+} from './conversation.js'
 
 export interface HttpTransportOptions {
   baseUrl: string
@@ -82,14 +88,34 @@ export class HttpTransport implements SyncTransport {
       listConversations: workspace => request('GET', `${root}?${query(workspace)}`),
       pullEvents: (workspace, id, after, limit = 100) => request('GET',
         `${thread(id)}/events?${query(workspace, { after_seq: String(after), limit: String(limit) })}`),
-      postEvent: (workspace, event) => request('POST', `${root}/events`,
-        { ...event, workspace_id: workspace }),
-      requestDeletion: (workspace, id, deletion) => request('POST', `${thread(id)}/deletions`,
-        { ...deletion, workspace_id: workspace }),
-      ackDeletion: (workspace, id, deletion) => request('POST',
-        `${thread(id)}/deletions/${encodeURIComponent(deletion)}/ack`, { workspace_id: workspace }),
-      listDeletionProgress: (workspace, id) => request('GET',
-        `${thread(id)}/deletions?${query(workspace)}`),
+      postEvent: async (workspace, event) => (await request<{ event: ConversationEvent }>(
+        'POST', `${root}/events`, { ...event, workspace_id: workspace },
+      )).event,
+      requestDeletion: async (workspace, id, deletion) => {
+        const response = await request<{ deletion: ConversationTombstone; replayed: boolean }>(
+          'POST', `${thread(id)}/deletions`, { ...deletion, workspace_id: workspace },
+        )
+        return { ...response.deletion, replayed: response.replayed }
+      },
+      ackDeletion: async (workspace, id, deletion) => {
+        const ack = await request<Omit<ConversationDeletionAck, 'acked'>>('POST',
+          `${thread(id)}/deletions/${encodeURIComponent(deletion)}/ack`, { workspace_id: workspace })
+        return { ...ack, acked: ack.acked_at !== null && ack.acked_at !== undefined }
+      },
+      listDeletionProgress: async (workspace, id, deletion) => {
+        const progress = await request<{
+          deletion: ConversationTombstone
+          acks: { device_id: string; acked_at: number }[] | null
+          pending_device_ids: string[] | null
+        }>('GET', `${thread(id)}/deletions/${encodeURIComponent(deletion)}?${query(workspace)}`)
+        return [{
+          ...progress.deletion,
+          devices: [
+            ...(progress.acks ?? []).map(ack => ({ ...ack, acked: true })),
+            ...(progress.pending_device_ids ?? []).map(device_id => ({ device_id, acked: false, acked_at: null })),
+          ],
+        }]
+      },
     }
   }
 
