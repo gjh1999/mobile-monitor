@@ -5,7 +5,7 @@ use crate::json::Value;
 use crate::protocol;
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::net::{IpAddr, TcpStream};
 use std::time::Duration;
 
 #[cfg(windows)]
@@ -106,8 +106,14 @@ impl HttpClient {
         if token.chars().any(char::is_control) {
             return Err(SyncError::Config("设备令牌含控制字符".to_string()));
         }
+        let endpoint = Endpoint::parse(server_url)?;
+        let loopback = endpoint.host.eq_ignore_ascii_case("localhost")
+            || endpoint.host.parse::<IpAddr>().is_ok_and(|address| address.is_loopback());
+        if !endpoint.secure && !loopback {
+            return Err(SyncError::Config("远程同步服务必须使用 HTTPS".to_string()));
+        }
         Ok(HttpClient {
-            endpoint: Endpoint::parse(server_url)?,
+            endpoint,
             token: token.to_string(),
         })
     }
@@ -195,6 +201,9 @@ impl HttpClient {
                     self.endpoint.host, self.endpoint.port
                 ))
             })?;
+        if !stream.peer_addr()?.ip().is_loopback() {
+            return Err(SyncError::Config("HTTP 同步只允许连接本机回环地址".to_string()));
+        }
         stream.set_read_timeout(Some(Duration::from_secs(30)))?;
         stream.set_write_timeout(Some(Duration::from_secs(30)))?;
         let full_path = format!("{}{}", self.endpoint.prefix, path);
@@ -365,6 +374,16 @@ mod tests {
         assert!(Endpoint::parse("https://user@example.invalid").is_err());
         let endpoint = Endpoint::parse("http://localhost").unwrap();
         assert_eq!(endpoint.port, 80);
+    }
+
+    #[test]
+    fn restricts_cleartext_to_loopback() {
+        for url in ["http://localhost:9000", "http://127.0.0.1", "http://[::1]"] {
+            assert!(HttpClient::new(url, "fixture-token").is_ok(), "{url}");
+        }
+        assert!(HttpClient::new("http://192.0.2.1", "fixture-token").is_err());
+        assert!(HttpClient::new("http://example.invalid", "fixture-token").is_err());
+        assert!(HttpClient::new("https://example.invalid", "fixture-token").is_ok());
     }
 
     #[test]
