@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 from queue import Empty
+import socket
 import subprocess
 import sys
 import tempfile
@@ -105,6 +106,8 @@ def run(root, port):
         env=dict(env, LANXI_P2_FIXTURE_ROOT=str(root)), check=True, timeout=45,
     )
     assert json.loads(bridge.stdout) == receipt
+    if cli := os.environ.get("LANXI_P2_SYNC_EXE"):
+        check_rust_queue(cli, root, env, thread_id)
     saved = Path(summary["path"]).read_bytes()
     assert saved == summary["content"].encode("utf-8")
     assert sha256(saved).hexdigest() == summary["summary_sha256"]
@@ -118,6 +121,31 @@ def run(root, port):
         assert Path(summary["path"]).read_bytes() == saved
         assert verified_summary_event(home, "p2-fixture", thread_id, target_id, "summary-1", summary) == event
     print("P2 native lost reply, restart reconciliation, deterministic replay, and local deletion passed")
+
+
+def check_rust_queue(cli, root, env, thread_id):
+    project = root / "rust-client"
+    project.mkdir()
+    env = dict(env, LANXI_P2_FIXTURE_ROOT=str(root), LANXI_NATIVE_BRIDGE=sys.executable,
+               LANXI_NATIVE_BRIDGE_SCRIPT=str(Path(__file__).with_name("p2_native_bridge.py")))
+
+    def invoke(*args):
+        output = subprocess.check_output([cli, *args, "--project-dir", str(project)],
+                                         env=env, encoding="utf-8", timeout=45)
+        return json.loads(output)
+
+    with socket.socket() as offline:
+        offline.bind(("127.0.0.1", 0))
+        url = f"http://127.0.0.1:{offline.getsockname()[1]}"
+        invoke("init", "--device-id", "device_A", "--server-url", url, "--json")
+        args = ("conversation", "send", "--thread-id", thread_id,
+                "--item-id", "p2-native-lost-reply", "--content", PROMPT_A,
+                "--timestamp", "1796212800", "--json")
+        first = invoke(*args)["send"]
+        assert first["persisted"] and first["adapter_called"] and first["status"] == "confirmed", first
+        second = invoke(*args)["send"]
+        assert second["status"] == "confirmed" and not second["adapter_called"], second
+    print("P2 Rust CLI persisted and reused the native receipt with the coordinator offline")
 
 
 if __name__ == "__main__":
