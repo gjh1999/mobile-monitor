@@ -11,12 +11,14 @@ from unittest.mock import patch
 
 from check_p2_native import UniversalRPC, dispatch_message
 from automation import Approvals
-from handoff_approvals import apply_decision, reconcile_native_decision
+from handoff_approvals import (
+    apply_decision, publish_source_request, reconcile_native_decision, report_source_decision,
+)
 from p2_native_bridge import wait_for_idle
 from run_c0_thread_resume import FixtureHandler, PROMPT_A, write_codex_config
 
 
-def run(root, port):
+def run(root, port, coordinator=None, lease=None):
     home = root / "codex-home"
     write_codex_config(home, port)
     env = dict(os.environ, CODEX_HOME=str(home), NO_PROXY="localhost,127.0.0.1")
@@ -49,6 +51,13 @@ def run(root, port):
                 "decision_id": label, "request_id": request_id, "source_device_id": "device_A",
                 "thread_id": thread, "fencing_token": 7, "decision": choice,
             }
+            if coordinator:
+                record["fencing_token"] = lease["fencing_token"]
+                request = publish_source_request(coordinator, "workspace_W", approvals, rpc, token)
+                body = {key: value for key, value in record.items() if key != "request_id"}
+                coordinator.handoff_approval_decision(
+                    "workspace_W", request["request_id"], label, body,
+                )
             send = rpc.send
 
             def lost_response(packet, *args, **kwargs):
@@ -62,12 +71,29 @@ def run(root, port):
             def verify_authority(value):
                 nonlocal checks
                 checks += 1
-                return (value["source_device_id"] == "device_A" and value["fencing_token"] == 7
-                        and (label != "revoked" or checks == 1))
+                if label == "revoked" and checks != 1:
+                    return False
+                if coordinator:
+                    renewed = coordinator.request("workspace_W", "lease/renew", {
+                        "lease_id": lease["lease_id"], "fencing_token": lease["fencing_token"],
+                    }, workspace=True)
+                    return (renewed["device_id"], renewed["fencing_token"]) == (
+                        value["source_device_id"], value["fencing_token"],
+                    )
+                return value["source_device_id"] == "device_A" and value["fencing_token"] == 7
 
             expected = {"lost": "unknown", "revoked": "rejected"}.get(label, "executed")
             with transport:
                 for _ in range(2):
+                    if coordinator:
+                        result = report_source_decision(
+                            coordinator, "workspace_W", ledger, approvals, rpc, token, label,
+                            verify_authority,
+                        )
+                        assert result["execution"] == expected, result
+                        if label == "lost":
+                            break
+                        continue
                     assert apply_decision(
                         ledger, approvals, rpc, token, record,
                         verify_authority=verify_authority,
@@ -82,7 +108,13 @@ def run(root, port):
             else:
                 assert not marker.exists()
             if label == "lost":
-                assert reconcile_native_decision(ledger, rpc, label) == "executed"
+                if coordinator:
+                    result = report_source_decision(
+                        coordinator, "workspace_W", ledger, approvals, rpc, token, label, verify_authority,
+                    )
+                    assert result["execution"] == "executed" and result["native_verified"], result
+                else:
+                    assert reconcile_native_decision(ledger, rpc, label) == "executed"
                 assert marker.read_text().splitlines() == ["A-marker"]
     finally:
         rpc.close()

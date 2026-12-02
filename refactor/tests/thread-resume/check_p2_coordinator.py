@@ -23,6 +23,7 @@ from check_p2_native import (
 from p2_native_bridge import wait_for_idle
 from run_c0_thread_resume import FixtureHandler, PROMPT_A, write_codex_config
 from personal_sync import PersonalSync
+from coordination_client import ControlClient
 
 
 def command(*args):
@@ -90,6 +91,17 @@ def run(args):
                 Thread(target=model.serve_forever, daemon=True).start()
                 try:
                     check_clients(args.sync, root, url, model.server_port)
+                    if args.p3_approvals:
+                        from check_p3_approvals import run as check_approvals
+                        project = root / "r51-file-A"
+                        lease = json.loads(command(args.sync, "lease", "acquire",
+                                                   "--project-dir", project, "--json"))["lease"]
+                        client = ControlClient({"url": url, "device": "device_A", "projects": {
+                            "workspace_W": {"path": str(project)},
+                        }}, "token-A")
+                        approval_root = root / "p3-approvals"
+                        approval_root.mkdir()
+                        check_approvals(approval_root, model.server_port, client, lease)
                 finally:
                     model.shutdown()
 
@@ -330,4 +342,5 @@ if __name__ == "__main__":
     for name in ("pgbin", "server", "sync", "work"):
         parser.add_argument(f"--{name}", type=lambda path: Path(path).resolve(), required=True)
     parser.add_argument("--qt", action="store_true", help="also exercise the original Qt sync dialog")
+    parser.add_argument("--p3-approvals", action="store_true", help="also exercise coordinator-backed native approvals")
     run(parser.parse_args())
