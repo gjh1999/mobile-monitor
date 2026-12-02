@@ -1031,6 +1031,7 @@ def check_notebook(window, output):
                      if workspace.list.item(i).data(GROUP_HEADER) == '发布准备')) + 1
             assert store.entries('todo')[-1][3] == 1
             QApplication.processEvents()
+            QTest.qWait(230)
             window.grab().save(str(output / 'grouped-todo-desktop.png'))
             check_daily_records(workspace, database, window, output)
             window.select_workspace(previous_client)
@@ -1094,6 +1095,8 @@ def check_daily_records(workspace, database, window, output):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--project-directory', type=Path,
+                        default=Path(__file__).resolve().parents[1])
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     codex = FakeControl(CODEX, '中文界面测试', True)
@@ -1105,7 +1108,7 @@ def main():
     app = QApplication.instance() or QApplication(sys.argv[:1])
     data = {'messages': [{'role': 'user', 'text': '先查看进度，再继续下一步。'},
                          {'role': 'assistant', 'text': '当前任务正在执行，可以继续发送新指令。'}], 'events': []}
-    project_directory = str(Path(__file__).resolve().parents[1])
+    project_directory = str(args.project_directory.resolve(strict=True))
     monitor.update(connection='connected', threads=[{'id': CODEX, 'title': '中文界面测试', 'status': {'type': 'active'}, 'cwd': project_directory}],
                    controls=codex.snapshot(), claude={'connection': 'connected', 'threads': [
                        {'id': CLAUDE, 'title': 'Claude 运行测试', 'status': {'type': 'active'}}], 'controls': claude.snapshot()})
