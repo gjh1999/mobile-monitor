@@ -230,6 +230,22 @@ def check_clients(sync, root, url, model_port):
     pull = cli("B", "sync")["report"]
     assert pull["events_applied"] == 1, pull
 
+    offline_item = "native-offline-m3"
+    with socket.socket() as offline:
+        offline.bind(("127.0.0.1", 0))
+        offline_url = f"http://127.0.0.1:{offline.getsockname()[1]}"
+        sent = cli("A", "send", "--thread-id", source, "--item-id", offline_item,
+                   "--content", PROMPT_A, "--server-url", offline_url)["send"]
+    assert sent["persisted"] and sent["adapter_called"] and sent["status"] == "confirmed", sent
+    assert sent["mirror_status"] == "pending" and sent["mirror_seq"] is None, sent
+    assert cli("B", "sync")["report"]["events_applied"] == 0
+    resumed = cli("A", "sync")["report"]
+    assert resumed["mirror_confirmed"] == 1, resumed
+    assert cli("A", "sync")["report"]["mirror_confirmed"] == 0
+    assert cli("B", "sync")["report"]["events_applied"] == 1
+    history = cli("B", "messages", "--thread-id", source)["messages"]
+    assert sum(row["item_id"] == offline_item for row in history) == 1
+
     event = verified_summary_event(homes["A"], "workspace_W", source, target, "s1", summary)
     def api(path, payload=None, expected=200):
         body = None if payload is None else json.dumps(payload).encode("utf-8")
