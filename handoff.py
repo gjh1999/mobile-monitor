@@ -645,6 +645,30 @@ def verify_installed_checkpoint(cwd, home, project, thread, turn, checksum, mapp
             'mapped_cwd': str(context.cwd)}
 
 
+def verify_native_inventory(root, home, threads):
+    """Verify all installed native threads listed by a frozen project handoff."""
+    root = Path(root).resolve(strict=True)
+    home = Path(home).resolve(strict=True)
+    verified = {}
+    for record in threads:
+        thread = record['thread_id']
+        require(thread not in verified, '交接清单包含重复线程')
+        relative = record['mapped_cwd']
+        mapped = root if relative == '.' else local_path(root, relative)
+        require(mapped.is_dir(), '目标会话工作目录已不存在')
+        matches = find_session(home, thread, include_compressed=True)
+        require(len(matches) == 1 and matches[0].is_relative_to(home / 'sessions')
+                and matches[0].suffix == '.jsonl', '目标原生记录缺失、归档或存在多份')
+        transcript = limited(local_path(home, matches[0].relative_to(home).as_posix()))
+        checksum = sha(transcript)
+        turn = record['last_completed_turn_id']
+        require(checksum == record['native_sha256'] and session_info(transcript)[:2] == (thread, turn),
+                '目标原生记录与交接清单不一致')
+        verified[thread] = {'thread_id': thread, 'last_completed_turn_id': turn,
+                            'native_sha256': checksum, 'mapped_cwd': str(mapped)}
+    return [verified[thread] for thread in sorted(verified)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='action', required=True)
