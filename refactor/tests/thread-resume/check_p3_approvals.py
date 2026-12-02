@@ -2,6 +2,7 @@
 
 from http.server import ThreadingHTTPServer
 from contextlib import nullcontext
+from hashlib import sha256
 import os
 from pathlib import Path
 import tempfile
@@ -18,7 +19,7 @@ from p2_native_bridge import wait_for_idle
 from run_c0_thread_resume import FixtureHandler, PROMPT_A, write_codex_config
 
 
-def decide_in_qt(root, pending, choice, submit):
+def decide_in_qt(root, approvals, pending, choice, settings, coordinator):
     import monitor
     from desktop_qt import MainWindow
     from PySide6.QtWidgets import QApplication
@@ -29,22 +30,12 @@ def decide_in_qt(root, pending, choice, submit):
 
     app = QApplication.instance() or QApplication([])
     token = pending["token"]
-    decisions = {}
-
-    def snapshot():
-        return {"workspace": "connected", "pending": [] if decisions else [pending], "decisions": decisions}
-
-    def decide(tokens, allow):
-        assert tokens == [token] and allow == (choice == "accept_once")
-        status = submit()
-        decisions[token] = status
-        return [{"token": token, "decision": status}]
-
     with (
         patch.object(monitor, "ROOT", root),
+        patch.object(monitor, "approvals", approvals),
+        patch.object(monitor, "config", return_value={"handoffApprovals": settings}),
         patch.object(monitor, "start_background_service", side_effect=lambda stop: (stop, None)),
-        patch.object(monitor, "approval_snapshot", side_effect=snapshot),
-        patch.object(monitor, "decide_approvals", side_effect=decide) as dispatch,
+        patch.dict(os.environ, {"LANXI_DEVICE_TOKEN": coordinator.token}),
         patch("desktop_glass.local_wallpapers", return_value=[]),
     ):
         window = MainWindow(Shared())
@@ -64,7 +55,6 @@ def decide_in_qt(root, pending, choice, submit):
                 app.processEvents()
                 time.sleep(0.02)
             assert not window._approval_sending
-            dispatch.assert_called_once_with([token], choice == "accept_once")
             expected = "allowed" if choice == "accept_once" else "denied"
             assert window._approval_feedback[token][1] == expected
         finally:
@@ -73,7 +63,7 @@ def decide_in_qt(root, pending, choice, submit):
             app.processEvents()
 
 
-def run(root, port, coordinator=None, lease=None, qt=False):
+def run(root, port, coordinator=None, lease=None, qt=False, sync=None):
     home = root / "codex-home"
     write_codex_config(home, port)
     env = dict(os.environ, CODEX_HOME=str(home), NO_PROXY="localhost,127.0.0.1")
@@ -100,6 +90,24 @@ def run(root, port, coordinator=None, lease=None, qt=False):
             else:
                 raise AssertionError("Codex did not produce the expected approval")
             token, = (row["token"] for row in pending)
+            if qt and label in {"accept", "deny"}:
+                project_dir, = coordinator.paths
+                settings = {
+                    "url": coordinator.url, "device": coordinator.device, "executable": str(sync),
+                    "projects": {"workspace_W": {"path": str(project_dir), "threads": [thread]}},
+                }
+                decide_in_qt(root, approvals, pending[0], choice, settings, coordinator)
+                key = sha256(token.encode()).hexdigest()
+                receipt = coordinator.handoff_approval_decision("workspace_W", key, key)
+                assert receipt["execution"] == "executed" and receipt["decision"] == choice, receipt
+                assert receipt["thread_id"] == thread and receipt["fencing_token"] == lease["fencing_token"], receipt
+                wait_for_idle(rpc, thread, sent["turn_id"])
+                marker = work / "marker.txt"
+                if choice == "accept_once":
+                    assert marker.read_text().splitlines() == ["A-marker"]
+                else:
+                    assert not marker.exists()
+                continue
             with approvals.lock:
                 request_id = approvals.items[token]["request"]["id"]
             record = {
@@ -136,19 +144,7 @@ def run(root, port, coordinator=None, lease=None, qt=False):
 
             expected = {"lost": "unknown", "revoked": "rejected"}.get(label, "executed")
             if coordinator:
-                def submit():
-                    coordinator.handoff_approval_decision("workspace_W", request["request_id"], label, body)
-                    if qt and label in {"accept", "deny"}:
-                        result = report_source_decision(
-                            coordinator, "workspace_W", ledger, approvals, rpc, token, label, verify_authority,
-                        )
-                        assert result["execution"] == "executed", result
-                        return "allowed" if choice == "accept_once" else "denied"
-
-                if qt and label in {"accept", "deny"}:
-                    decide_in_qt(root, pending[0], choice, submit)
-                else:
-                    submit()
+                coordinator.handoff_approval_decision("workspace_W", request["request_id"], label, body)
             with transport:
                 for _ in range(2):
                     if coordinator:

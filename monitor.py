@@ -15,7 +15,8 @@ from daemon_support import ScopedPolicy,WindowsNotifications
 from attachments import Attachments
 from task_control import TaskControl
 from history_labels import load_labels
-from coordination_client import device_client
+from coordination_client import ControlDenied, ProjectWrites, device_client
+from handoff_approvals import decide_source_request
 from personal_relay import RemoteRecords
 from rpc_errors import RPCError
 from code_sync import github_id
@@ -168,7 +169,33 @@ def decide_approvals(tokens,allow):
  if type(allow) is not bool or not isinstance(tokens,(list,tuple)) or not all(isinstance(token,str) for token in tokens):
   raise ValueError('请提供明确的审批项目和决定。')
  return [{'token':token,'decision':workspace_codex.decide(token,allow) if token.startswith('remote:')
-          else approvals.decide_pending(token,allow)} for token in dict.fromkeys(tokens)]
+          else decide_local_approval(token,allow)} for token in dict.fromkeys(tokens)]
+
+
+def decide_local_approval(token, allow):
+ configured = config().get('handoffApprovals')
+ if not configured:
+  return approvals.decide_pending(token, allow)
+ with approvals.lock:
+  item = approvals.items.get(token)
+  if not item:
+   return 'not_found'
+  rpc = item['rpc']
+  params = item['request'].get('params', {})
+ if getattr(rpc, 'client_type', 'codex') != 'codex':
+  return approvals.decide_pending(token, allow)
+ try:
+  client = device_client({'coordination': configured})
+  project = ProjectWrites(client).project_for(rpc, params.get('threadId'), params.get('cwd'))
+  if project is None:
+   return approvals.decide_pending(token, allow)
+  project_dir = next(path for path, name in client.paths.items() if name == project)
+  return decide_source_request(client, project, project_dir, configured.get('executable'),
+                               ROOT / 'handoff-approval-receipts.sqlite3', approvals, rpc, token, allow)
+ except ControlDenied:
+  return 'control_lost'
+ except (OSError, ValueError, KeyError, TypeError):
+  return 'unavailable'
 
 
 def codex_completed(params):
@@ -210,7 +237,7 @@ def saved_config():
 def config():
  settings=saved_config()
  if not _workspace_online:
-  return {key:value for key,value in settings.items() if key not in ('coordination','personalSync','handoffSync')}
+  return {key:value for key,value in settings.items() if key not in ('coordination','personalSync','handoffSync','handoffApprovals')}
  return settings
 def clean_limits(x):
  def window(w):return {k:w.get(k) for k in ('usedPercent','windowDurationMins','resetsAt')} if isinstance(w,dict) else None

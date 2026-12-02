@@ -4,6 +4,9 @@ from contextlib import closing
 from hashlib import sha256
 import json
 import sqlite3
+import subprocess
+import sys
+from pathlib import Path
 from coordination_client import ControlDenied
 
 
@@ -15,6 +18,59 @@ def publish_source_request(client, project, approvals, rpc, token):
         thread = item["request"]["params"]["threadId"]
         expires = int(item["expires"])
     return client.register_handoff_approval(project, sha256(token.encode()).hexdigest(), thread, expires)
+
+
+def decide_source_request(client, project, project_dir, executable, ledger, approvals, rpc, token, allow):
+    """Route a source-side UI decision through the current workspace lease."""
+    with approvals.lock:
+        item = approvals.items.get(token)
+        if not item or item["rpc"] is not rpc:
+            return "not_found"
+        if item["decision"] is None and item["expires"] <= approvals.clock():
+            return "expired"
+    bundle = getattr(sys, "_MEIPASS", None)
+    binary = Path(executable) if executable else Path(bundle, "lanxi-sync.exe") if bundle else None
+    if not binary or not binary.is_absolute() or not binary.is_file():
+        return "unavailable"
+    try:
+        status = subprocess.run(
+            [str(binary), "lease", "status", "--project-dir", str(project_dir), "--json"],
+            capture_output=True, text=True, encoding="utf-8", timeout=5, check=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        lease = json.loads(status.stdout).get("lease")
+        if not lease or lease["device_id"] != client.device:
+            return "control_lost"
+        request_id = sha256(token.encode()).hexdigest()
+        decision_id = request_id
+        if item["decision"] is None:
+            request = publish_source_request(client, project, approvals, rpc, token)
+            client.handoff_approval_decision(project, request_id, decision_id, {
+                "decision_id": decision_id, "source_device_id": client.device, "thread_id": request["thread_id"],
+                "fencing_token": lease["fencing_token"], "decision": "accept_once" if allow else "deny",
+            })
+
+        def verify_authority(value):
+            try:
+                current = client.request(project, "lease/renew", {
+                    "lease_id": lease["lease_id"], "fencing_token": lease["fencing_token"],
+                }, workspace=True)
+            except ControlDenied:
+                return False
+            return (current["device_id"], current["fencing_token"]) == (
+                value["source_device_id"], value["fencing_token"],
+            )
+
+        record = report_source_decision(
+            client, project, ledger, approvals, rpc, token, decision_id, verify_authority,
+        )
+    except ControlDenied as error:
+        return "control_lost" if error.code in (403, 409) else "unknown_delivery"
+    except (OSError, ValueError, KeyError, TypeError, sqlite3.Error, subprocess.SubprocessError):
+        return "unknown_delivery"
+    if record["execution"] == "executed":
+        return "allowed" if record["decision"] == "accept_once" else "denied"
+    return "control_lost" if record["execution"] == "rejected" else "unknown_delivery"
 
 
 def report_source_decision(client, project, path, approvals, rpc, token, decision_id, verify_authority):
