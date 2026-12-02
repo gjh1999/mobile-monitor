@@ -8,6 +8,7 @@ from pathlib import Path
 import tempfile
 from threading import Thread
 import time
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from check_p2_native import UniversalRPC, dispatch_message
@@ -63,6 +64,41 @@ def decide_in_qt(root, approvals, pending, choice, settings, coordinator):
             app.processEvents()
 
 
+def relay_remote_decision(root, approvals, token, settings, coordinator):
+    import monitor
+    from codex_workspace import CodexWorkspace
+    from personal_relay import Records
+
+    records = Records(root / "approval-relay.sqlite3", "p3-wire")
+
+    def store(device):
+        return SimpleNamespace(client=SimpleNamespace(device=device), index=records.index,
+                               read=records.read, put=records.put)
+
+    source, target = store("device_A"), store("device_B")
+    requester = CodexWorkspace(Approvals())
+    with (
+        patch.object(monitor, "ROOT", root),
+        patch.object(monitor, "approvals", approvals),
+        patch.object(monitor, "config", return_value={"handoffApprovals": settings}),
+        patch.dict(os.environ, {"LANXI_DEVICE_TOKEN": coordinator.token}),
+    ):
+        relay = CodexWorkspace(approvals, decide_source=monitor.workspace_codex.decide_source)
+        relay.sync(source)
+        requester.sync(target)
+        remote_token, = (row["token"] for row in requester.pending())
+        assert remote_token == f"remote:device_A:{token}"
+        assert requester.decide(remote_token, True) == "queued"
+        requester.sync(target)
+        assert not requester.decisions()
+        relay.sync(source)
+        # Re-read the same queued request with a fresh relay before the requester sees its receipt.
+        restarted = CodexWorkspace(approvals, decide_source=monitor.workspace_codex.decide_source)
+        restarted.sync(source)
+        requester.sync(target)
+        assert requester.decisions() == {remote_token: "allowed"}
+
+
 def run(root, port, coordinator=None, lease=None, qt=False, sync=None):
     home = root / "codex-home"
     write_codex_config(home, port)
@@ -71,8 +107,11 @@ def run(root, port, coordinator=None, lease=None, qt=False, sync=None):
     approvals = rpc.approvals = Approvals()
     ledger = root / "receipts.sqlite3"
     try:
-        for label, choice in (("accept", "accept_once"), ("deny", "deny"),
-                              ("lost", "accept_once"), ("revoked", "accept_once")):
+        cases = [("accept", "accept_once"), ("deny", "deny"),
+                 ("lost", "accept_once"), ("revoked", "accept_once")]
+        if qt:
+            cases.append(("remote", "accept_once"))
+        for label, choice in cases:
             work = root / label
             work.mkdir()
             thread = rpc.call("thread/start", {
@@ -90,13 +129,16 @@ def run(root, port, coordinator=None, lease=None, qt=False, sync=None):
             else:
                 raise AssertionError("Codex did not produce the expected approval")
             token, = (row["token"] for row in pending)
-            if qt and label in {"accept", "deny"}:
+            if qt and label in {"accept", "deny", "remote"}:
                 project_dir, = coordinator.paths
                 settings = {
                     "url": coordinator.url, "device": coordinator.device, "executable": str(sync),
                     "projects": {"workspace_W": {"path": str(project_dir), "threads": [thread]}},
                 }
-                decide_in_qt(root, approvals, pending[0], choice, settings, coordinator)
+                if label == "remote":
+                    relay_remote_decision(root, approvals, token, settings, coordinator)
+                else:
+                    decide_in_qt(root, approvals, pending[0], choice, settings, coordinator)
                 key = sha256(token.encode()).hexdigest()
                 receipt = coordinator.handoff_approval_decision("workspace_W", key, key)
                 assert receipt["execution"] == "executed" and receipt["decision"] == choice, receipt
@@ -184,6 +226,7 @@ def run(root, port, coordinator=None, lease=None, qt=False, sync=None):
     print("P3 native approvals covered accept, decline, lost receipt and authority revocation")
     if qt:
         print("Original R51 Qt approval buttons drove accepted and declined native requests")
+        print("Cross-device relay recovered the persisted source result without executing twice")
 
 
 if __name__ == "__main__":

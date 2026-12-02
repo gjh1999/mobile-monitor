@@ -29,8 +29,9 @@ def recent(value, now, age):
 
 
 class CodexWorkspace:
-    def __init__(self, approvals, clock=time.time):
+    def __init__(self, approvals, clock=time.time, *, decide_source=None):
         self.approvals = approvals
+        self.decide_source = decide_source or approvals.decide_pending
         self.clock = clock
         self.lock = threading.Lock()
         self.identity = None
@@ -155,7 +156,7 @@ class CodexWorkspace:
                     expires = item.get('expires')
                     decision = 'expired'
                     if type(expires) in (int, float) and expires > now:
-                        decision = self.approvals.decide_pending(source, item['allow'], client='codex')
+                        decision = self.decide_source(source, item['allow'], client='codex')
                     self.incoming_results[key] = {'target': peer, 'token': source, 'id': request_id, 'decision': decision, 'time': now}
             for item in self.entries(row, 'receipts'):
                 source, decision = item.get('token'), item.get('decision')

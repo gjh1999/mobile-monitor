@@ -50,7 +50,6 @@ def prepare_desktop_data(select_legacy,source_override=None):
  return True
 
 approvals=Approvals()
-workspace_codex=CodexWorkspace(approvals)
 codex_completions=queue.SimpleQueue()
 state={'serviceVersion':'0.7.3-desktop-only','pid':os.getpid(),'updated':None,'quota':None,'quotaStatus':'unknown','threads':[],'schedule':[], 'connection':'starting','notification':'not_configured','wake':{'mode':'guarded','reason':'Only connection-owned threads with active goals are eligible.'},'claude':{'connection':'starting','threads':[],'controls':{'tasks':[],'operations':[]},'quotaStatus':'unknown','quota':None,'schedule':[]}}
 state_lock=threading.Lock()
@@ -172,10 +171,10 @@ def decide_approvals(tokens,allow):
           else decide_local_approval(token,allow)} for token in dict.fromkeys(tokens)]
 
 
-def decide_local_approval(token, allow):
+def decide_local_approval(token, allow, client=None):
  configured = config().get('handoffApprovals')
  if not configured:
-  return approvals.decide_pending(token, allow)
+  return approvals.decide_pending(token, allow, client=client)
  with approvals.lock:
   item = approvals.items.get(token)
   if not item:
@@ -183,19 +182,22 @@ def decide_local_approval(token, allow):
   rpc = item['rpc']
   params = item['request'].get('params', {})
  if getattr(rpc, 'client_type', 'codex') != 'codex':
-  return approvals.decide_pending(token, allow)
+  return approvals.decide_pending(token, allow, client=client)
  try:
-  client = device_client({'coordination': configured})
-  project = ProjectWrites(client).project_for(rpc, params.get('threadId'), params.get('cwd'))
+  coordinator = device_client({'coordination': configured})
+  project = ProjectWrites(coordinator).project_for(rpc, params.get('threadId'), params.get('cwd'))
   if project is None:
-   return approvals.decide_pending(token, allow)
-  project_dir = next(path for path, name in client.paths.items() if name == project)
-  return decide_source_request(client, project, project_dir, configured.get('executable'),
+   return approvals.decide_pending(token, allow, client=client)
+  project_dir = next(path for path, name in coordinator.paths.items() if name == project)
+  return decide_source_request(coordinator, project, project_dir, configured.get('executable'),
                                ROOT / 'handoff-approval-receipts.sqlite3', approvals, rpc, token, allow)
  except ControlDenied:
   return 'control_lost'
  except (OSError, ValueError, KeyError, TypeError):
   return 'unavailable'
+
+
+workspace_codex=CodexWorkspace(approvals, decide_source=decide_local_approval)
 
 
 def codex_completed(params):
