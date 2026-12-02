@@ -107,7 +107,7 @@ def run(args):
             with ThreadingHTTPServer(("127.0.0.1", 0), FixtureHandler) as model:
                 Thread(target=model.serve_forever, daemon=True).start()
                 try:
-                    check_clients(args.sync, root, url, model.server_port)
+                    check_clients(args.sync, root, url, model.server_port, qt=args.qt)
                     if args.p3_approvals:
                         from check_p3_approvals import run as check_approvals
                         project = root / "A"
@@ -613,7 +613,7 @@ def open_r51_sync_dialog(flow):
     return app, window, dialog
 
 
-def check_clients(sync, root, url, model_port):
+def check_clients(sync, root, url, model_port, qt=False):
     native_roots = {key: root / f"lanxi-p2-device-{key}" for key in "AB"}
     homes = {key: path / "codex-home" for key, path in native_roots.items()}
     for home in homes.values():
@@ -723,11 +723,11 @@ def check_clients(sync, root, url, model_port):
     api(f"/{source}/deletions", {**deletion, "summary_sha256": "0" * 64}, expected=409)
     api("/events", {**event, "thread_id": source, "source_event_id": "late"}, expected=410)
     assert api(progress_path) == complete
-    check_native_desktop_outbox(sync, root, model_port)
+    check_native_desktop_outbox(sync, root, model_port, qt=qt)
     print("P2 real PostgreSQL coordinator passed replay, offline deletion and cleanup receipts")
 
 
-def check_native_desktop_outbox(sync, root, model_port):
+def check_native_desktop_outbox(sync, root, model_port, qt=False):
     from unittest.mock import patch
     from handoff import find_session
     import monitor
@@ -744,23 +744,98 @@ def check_native_desktop_outbox(sync, root, model_port):
             "cwd": str(directory), "approvalPolicy": "never", "sandbox": "workspace-write",
         })["thread"]["id"]
         settings = {"conversationSync": {"projectDir": str(root / "A"), "threads": [thread], "executable": str(sync)}}
+        prior_turn_ids = []
+        if qt:
+            seed = dispatch_message(rpc, thread, "existing-r51-session", PROMPT_A)
+            assert seed["state"] == "confirmed", seed
+            wait_for(rpc.p, lambda: any(b'"type":"task_complete"' in path.read_bytes()
+                                      for path in find_session(home, thread)))
+            wait_for_idle(rpc, thread, seed["turn_id"])
+            prior_turn_ids.append(seed["turn_id"])
         with patch.object(monitor, "config", return_value=settings):
-            first = controller._send_message(rpc, thread, "r51-native-outbox", PROMPT_A, active_turn=None, guard=lambda: True)
+            if qt:
+                operation, turn = click_native_desktop_send(directory, controller, rpc, thread)
+                first = {"turn": {"id": turn}}
+            else:
+                operation = "r51-native-outbox"
+                first = controller._send_message(rpc, thread, operation, PROMPT_A, active_turn=None, guard=lambda: True)
             wait_for(rpc.p, lambda: any(b'"type":"task_complete"' in path.read_bytes()
                                       for path in find_session(home, thread)))
             wait_for_idle(rpc, thread, first["turn"]["id"])
-            replay = controller._send_message(rpc, thread, "r51-native-outbox", PROMPT_A, active_turn=None, guard=lambda: True)
+            replay = controller._send_message(rpc, thread, operation, PROMPT_A, active_turn=None, guard=lambda: True)
         assert first == replay and first["turn"]["id"]
         saved = rpc.call("thread/read", {"threadId": thread, "includeTurns": True})["thread"]
-        assert [turn["id"] for turn in saved["turns"]] == [first["turn"]["id"]]
+        assert [turn["id"] for turn in saved["turns"]] == [*prior_turn_ids, first["turn"]["id"]]
         messages = json.loads(command(sync, "conversation", "messages", "--thread-id", thread,
                                       "--project-dir", root / "A", "--json"))["messages"]
-        assert sum(row["item_id"] == "r51-native-outbox" for row in messages) == 1, messages
+        assert sum(row["item_id"] == operation for row in messages) == 1, messages
     finally:
         rpc.close()
         rpc.p.wait(timeout=5)
         controller.db.close()
     print("R51 task controller dispatched through the Rust outbox and replayed without rerunning Codex", flush=True)
+
+
+def click_native_desktop_send(directory, controller, rpc, thread):
+    from unittest.mock import patch
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    from desktop_qt import MainWindow
+    from rpc_errors import RPCNotSent
+    import monitor
+
+    class Shared:
+        def detach(self):
+            pass
+
+    controller.seed([thread], managed=False)
+    controller.runtime[thread] = {
+        "threadId": thread, "title": "P2 real outbox", "cwd": str(directory),
+        "canControl": True, "status": "connected", "threadStatus": {"type": "idle"},
+    }
+    rpc.owned_threads = {thread}
+    app = QApplication.instance() or QApplication([])
+    snapshot = monitor.snapshot
+    with (
+        patch.object(monitor, "ROOT", directory),
+        patch.object(monitor, "controller", controller),
+        patch.object(monitor, "snapshot", side_effect=lambda: {**snapshot(), "controls": controller.snapshot()}),
+        patch.object(monitor, "start_background_service", side_effect=lambda stop: (stop, None)),
+        patch("desktop_glass.local_wallpapers", return_value=[]),
+    ):
+        window = MainWindow(Shared())
+        try:
+            window.show()
+            window.timer.stop()
+            window.approval_timer.stop()
+            window.activity_timer.stop()
+            window.change_task("codex", thread)
+            window.refresh()
+            window.message_edit.setPlainText(PROMPT_A)
+            assert window.send_button.isEnabled()
+            QTest.mouseClick(window.send_button, Qt.MouseButton.LeftButton)
+            assert "待发送" in window.conversation.toPlainText() and not window.message_edit.toPlainText()
+            queued = wait_for(rpc.p, lambda: controller.snapshot()["operations"])
+            operation = queued[0]["id"]
+            with patch("conversation_pipe.send_user_message", side_effect=RPCNotSent("connection closed before write")):
+                controller._drain(rpc)
+            waiting = controller.snapshot()["operations"][0]
+            assert waiting["status"] == "queued" and "重连" in waiting["message"], waiting
+            app.processEvents()
+            window.refresh()
+            assert "等待重连" in window.conversation.toPlainText()
+            controller._drain(rpc)
+            settled = controller.snapshot()["operations"][0]
+            assert settled["status"] == "succeeded" and settled["messageTurnId"], settled
+            window.refresh()
+            assert "已送达" in window.conversation.toPlainText()
+            print("R51 Qt send retained its pending bubble across a pre-write disconnect", flush=True)
+            return operation, settled["messageTurnId"]
+        finally:
+            window.shutdown()
+            window.close()
+            app.processEvents()
 
 
 def check_pilot_send(sync, root, env, thread_id):
