@@ -115,6 +115,22 @@ class ControlClient:
             raise ValueError('交接标识无效')
         return self.request(project, 'handoff/' + handoff_id, workspace=True)
 
+    def register_handoff_approval(self, project, request_id, thread_id, expires_at):
+        return self.request(project, 'approvals', {
+            'request_id': request_id, 'thread_id': thread_id,
+            'source_device_id': self.device, 'expires_at': expires_at,
+        }, workspace=True)
+
+    def handoff_approval_decision(self, project, request_id, decision_id, body=None, *, receipt=False):
+        if not all(re.fullmatch(r'[A-Za-z0-9_-]{1,128}', value) for value in (request_id, decision_id)):
+            raise ValueError('审批决定标识无效')
+        endpoint = f'approvals/{request_id}/decision'
+        if receipt or body is None:
+            endpoint += '/' + decision_id
+        if receipt:
+            endpoint += '/receipt'
+        return self.request(project, endpoint, body, workspace=True)
+
     def restored_directory(self, project, thread):
         root = next(path for path, name in self.paths.items() if name == project)
         from handoff import limited, local_path, switch_pending

@@ -1,9 +1,47 @@
 """Durable source-side receipts for project handoff approvals."""
 
 from contextlib import closing
+from hashlib import sha256
 import json
 import sqlite3
 from coordination_client import ControlDenied
+
+
+def publish_source_request(client, project, approvals, rpc, token):
+    with approvals.lock:
+        item = approvals.items[token]
+        if item["rpc"] is not rpc or item["decision"] is not None or item["expires"] <= approvals.clock():
+            raise ValueError("native approval is no longer pending on the source")
+        thread = item["request"]["params"]["threadId"]
+        expires = int(item["expires"])
+    return client.register_handoff_approval(project, sha256(token.encode()).hexdigest(), thread, expires)
+
+
+def report_source_decision(client, project, path, approvals, rpc, token, decision_id, verify_authority):
+    request_id = sha256(token.encode()).hexdigest()
+    record = client.handoff_approval_decision(project, request_id, decision_id)
+    if (record["source_device_id"], record["request_id"], record["decision_id"]) != (
+        client.device, request_id, decision_id,
+    ):
+        raise ValueError("coordinator approval does not match the originating request")
+    current = record["execution"]
+    if current in {"executed", "rejected"}:
+        return record
+    if current == "pending":
+        with approvals.lock:
+            item = approvals.items.get(token)
+            if item is None or item["rpc"] is not rpc:
+                raise ValueError("original native approval connection is unavailable")
+            native_request_id = item["request"]["id"]
+        local = {**record, "request_id": native_request_id}
+        state = apply_decision(path, approvals, rpc, token, local, verify_authority=verify_authority)
+    else:
+        state = reconcile_native_decision(path, rpc, decision_id) or "unknown"
+    return client.handoff_approval_decision(project, request_id, decision_id, {
+        "source_device_id": client.device,
+        "execution": state,
+        "native_verified": current == "unknown" and state == "executed",
+    }, receipt=True)
 
 
 def apply_decision(path, approvals, rpc, token, decision, *, verify_authority):
