@@ -14,6 +14,18 @@ from rpc_errors import RPCError, RPCNotSent
 from coordination_client import ControlDenied, ProjectWrites, personal_project_at
 
 
+def send_user_message(rpc, thread_id, item_id, text, *, active_turn=None, guard=None):
+    """Use the existing writer to start a turn or steer the current one."""
+    params = {'threadId': thread_id, 'clientUserMessageId': item_id,
+              'input': [{'type': 'text', 'text': text}]}
+    if guard is not None:
+        params['_sendGuard'] = guard
+    if active_turn:
+        params['expectedTurnId'] = active_turn
+        return rpc.call('turn/steer', params)
+    return rpc.call('turn/start', params)
+
+
 class UniversalRPC:
     """Base RPC client for Anthropic CLI tools."""
 

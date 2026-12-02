@@ -13,7 +13,7 @@ from session_retirement import (
     _has_context, checked_summary, delete_local_session, ensure_leaf, local_version,
     summary_context_item,
 )
-from universal_rpc import UniversalRPC
+from universal_rpc import UniversalRPC, send_user_message
 
 
 def dispatch_message(rpc, thread_id, item_id, content):
@@ -21,11 +21,7 @@ def dispatch_message(rpc, thread_id, item_id, content):
     if not all(isinstance(value, str) and value for value in (thread_id, item_id, content)):
         raise ValueError("thread ID, item ID and message content are required")
     try:
-        response = rpc.call("turn/start", {
-            "threadId": thread_id,
-            "clientUserMessageId": item_id,
-            "input": [{"type": "text", "text": content, "text_elements": []}],
-        })
+        response = send_user_message(rpc, thread_id, item_id, content)
     except RPCNotSent:
         return {"state": "pending"}
     except (ConnectionError, TimeoutError, OSError, Empty, RPCError):

@@ -10,6 +10,7 @@ from pathlib import Path
 
 from rpc_errors import RPCError, RPCNotSent
 from coordination_client import ControlDenied, ProjectWrites
+from universal_rpc import send_user_message
 
 CODEX_PERMISSIONS = {
     ':read-only': ('只读', '在只读沙箱内工作'),
@@ -593,13 +594,10 @@ class TaskControl:
             raise ValueError('任务已暂停，请先点击继续。')
         if not self._send_allowed(tid, operation, action):
             raise ValueError('任务已暂停或移出，没有发送这条指令。')
-        params = {'threadId': tid, 'input': [{'type': 'text', 'text': text}], 'clientUserMessageId': operation}
-        params['_sendGuard'] = lambda: self._send_allowed(tid, operation, action)
-        if active:
-            params['expectedTurnId'] = active
-            accepted = rpc.call('turn/steer', params)
-        else:
-            accepted = rpc.call('turn/start', params)
+        accepted = send_user_message(
+            rpc, tid, operation, text, active_turn=active,
+            guard=lambda: self._send_allowed(tid, operation, action),
+        )
         if action == 'message':
             turn = active or (accepted or {}).get('turn', {}).get('id')
             if turn:
