@@ -1070,7 +1070,8 @@ fn blackbox_cli_conversation_flow_writes_evidence() {
         .iter()
         .find(|row| row.string_field("source_event_id").as_deref() == Some("m3"))
         .unwrap();
-    assert_eq!(m3.string_field("status").as_deref(), Some("unknown"));
+    assert_eq!(m3.string_field("status").as_deref(), Some("dispatching"));
+    run_cli(&project_a, &["conversation", "sync", "--json"]);
 
     let sync_a = run_cli(&project_a, &["conversation", "sync", "--json"]);
     let sync_a_json = cli_json(&sync_a);

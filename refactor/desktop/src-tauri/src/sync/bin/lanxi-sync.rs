@@ -358,7 +358,7 @@ fn run_conversation(args: &Args) -> Result<u8> {
     })?;
     match action {
         "status" => {
-            let engine = ConversationEngine::new(config)?;
+            let engine = ConversationEngine::open_for_inspection(config)?;
             println!("{}", engine.status()?.to_json().serialize());
             Ok(0)
         }
@@ -366,7 +366,7 @@ fn run_conversation(args: &Args) -> Result<u8> {
             let thread_id = args.thread_id.as_deref().ok_or_else(|| {
                 SyncError::Config("conversation messages 需要 --thread-id".to_string())
             })?;
-            let engine = ConversationEngine::new(config)?;
+            let engine = ConversationEngine::open_for_inspection(config)?;
             let messages = engine
                 .list_messages(thread_id)?
                 .iter()

@@ -654,9 +654,15 @@ pub struct ConversationEngine {
 
 impl ConversationEngine {
     pub fn new(config: Config) -> Result<ConversationEngine> {
+        let engine = Self::open_for_inspection(config)?;
+        engine.store.recover_conversation_inflight()?;
+        Ok(engine)
+    }
+
+    /// Load the persisted view without converting another process's active sends to unknown.
+    pub fn open_for_inspection(config: Config) -> Result<ConversationEngine> {
         let store = Store::open(&config.state_dir())?;
         let client = HttpClient::new(&config.server_url, &config.token)?;
-        store.recover_conversation_inflight()?;
         Ok(ConversationEngine {
             config,
             store,
