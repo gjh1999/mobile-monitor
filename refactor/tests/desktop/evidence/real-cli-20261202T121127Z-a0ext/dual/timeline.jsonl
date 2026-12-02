@@ -1,0 +1,12 @@
+{"at":"2026-12-02T12:12:32.689Z","scenario":"real-cli-preflight","event":"preflight","detail":"device_C1A@C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T121127Z-a0ext\\dual\\projects\\device_A / device_C1B@C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T121127Z-a0ext\\dual\\projects\\device_B → http://127.0.0.1:11379"}
+{"at":"2026-12-02T12:12:32.689Z","scenario":"real-cli-save-a-to-b","event":"A.write","detail":"p <- v8"}
+{"at":"2026-12-02T12:12:32.689Z","scenario":"real-cli-save-a-to-b","event":"B.sync","detail":"pull after A commit"}
+{"at":"2026-12-02T12:12:32.689Z","scenario":"real-cli-save-a-to-b","event":"B.ack","detail":"seq=1"}
+{"at":"2026-12-02T12:12:32.689Z","scenario":"real-cli-disconnect-reconnect","event":"A.write","detail":"p <- v9 while B offline"}
+{"at":"2026-12-02T12:12:32.689Z","scenario":"real-cli-disconnect-reconnect","event":"B.reconnect","detail":"pull after_seq=1"}
+{"at":"2026-12-02T12:12:32.689Z","scenario":"real-cli-conflict-both-sides","event":"B.write","detail":"p <- stale while offline"}
+{"at":"2026-12-02T12:12:32.689Z","scenario":"real-cli-conflict-both-sides","event":"A.write","detail":"p <- v10 while B offline"}
+{"at":"2026-12-02T12:12:32.689Z","scenario":"real-cli-conflict-both-sides","event":"B.reconnect","detail":"detect conflict"}
+{"at":"2026-12-02T12:12:32.689Z","scenario":"real-cli-manual-merge-sync","event":"B.write","detail":"q <- alt, manual sync"}
+{"at":"2026-12-02T12:12:32.689Z","scenario":"real-cli-interfaces-supported","event":"interfaces","detail":"lease status exit 0; conflict list exit 0"}
+{"at":"2026-12-02T12:12:32.689Z","scenario":"real-cli-lease-lifecycle-and-fencing","event":"lease.wait","detail":"wait 32000 ms for A lease expiry"}

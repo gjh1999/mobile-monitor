@@ -7,8 +7,9 @@
  *   不伪造同步状态。`/state` 与 `/sync` 的字段全部来自 CLI 的 `--json` 输出。
  * - 断线通过本代理自己的 TCP 转发层模拟：断开时直接销毁新连接，CLI 观察到
  *   真实的连接失败；重连后请求原样转发到真实服务。
- * - CLI 尚无对应命令的调度、独立租约与冲突解决接口返回 501，并给出最小上游
- *   接口请求；验收结果把这些项单列待验，不用测试替身顶替。
+ * - 调度、进入项目、独立租约与冲突解决接口全部转发到真实 CLI 的
+ *   config/enter/lease/conflict/merge 命令；代理不缓存或伪造这些状态。
+ *   CLI 调用失败时返回真实退出码与 stderr，由验收用例判定。
  *
  * 单独运行（供外部驱动）：
  *   node lanxi_sync_agent.mjs --lanxi-sync <exe> --project-dir <dir> \
@@ -19,7 +20,8 @@
 import { createServer, request as createHttpRequest } from 'node:http'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { appendFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, stat, unlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -195,30 +197,43 @@ function closeServer(server) {
   )
 }
 
-const UNSUPPORTED = [
+const SUPPORTED_ROUTES = [
+  'GET /healthz',
+  'GET /capabilities',
+  'GET /state',
+  'POST /file',
+  'GET /file',
+  'POST /delete',
+  'POST /sync',
+  'POST /disconnect',
+  'POST /reconnect',
+  'POST /schedule',
+  'POST /enter',
+  'POST /manual-merge',
+  'GET /conflicts',
+  'POST /lease/acquire',
+  'POST /lease/renew',
+  'POST /lease/release',
+  'POST /lease/status',
+  'POST /resolve',
+]
+
+const LIMITATIONS = [
   {
-    operation: 'POST /schedule',
-    reason: 'lanxi-sync CLI 没有四档调度配置，也没有下次到期时间或策略视图。',
-    upstream_request:
-      'lanxi-sync config --project-dir <dir> --policy high|12h|24h|on-enter --json；或 status --json 增加 policy/next_due_at，并让 sync 按策略决定是否上传。',
+    area: 'schedule',
+    note: '四档策略与 next_due_at 由真实 CLI config/status 持久化；sync --scheduled 才会按到期时间跳过，普通 sync 与 merge 不跳过。',
   },
   {
-    operation: 'POST /enter',
-    reason: 'lanxi-sync CLI 没有“进入项目”事件或进入后延迟同步。',
-    upstream_request:
-      'lanxi-sync enter --project-dir <dir> --json（记录进入时间并按策略触发同步），或由桌面进程在进入项目时直接调用 sync。',
+    area: 'enter',
+    note: 'on-enter 由真实 CLI enter --delay-ms 在进程内等待后同步；代理不另设计时器。',
   },
   {
-    operation: 'POST /lease/acquire',
-    reason: 'CLI 只在 sync 内部隐式取得并释放租约，没有独立写权命令或租约视图。',
-    upstream_request:
-      'lanxi-sync lease acquire|renew|release --project-dir <dir> --json，返回 lease_id、fencing_token、expires_at；或 status --json 增加当前租约字段。',
+    area: 'lease',
+    note: '租约 TTL 由 CLI 固定为 30 秒；独立续租/释放直接调用真实 CLI，代理不延长或伪造租约。',
   },
   {
-    operation: 'POST /resolve',
-    reason: 'CLI 只留存冲突双方并阻止该路径继续自动上传，没有列出/解决冲突命令。',
-    upstream_request:
-      'lanxi-sync conflict list --project-dir <dir> --json；lanxi-sync conflict resolve --conflict-id <id> --action keep-local|keep-remote|merge|accept-delete [--file <merged>] --json，解决后以最新远端版本为基线重新提交。',
+    area: 'resolve',
+    note: '冲突解决调用真实 CLI conflict list/resolve；resolve 后代理再执行一次真实 sync，使 keep-local/merge 以最新远端基线重新提交。',
   },
 ]
 
@@ -292,6 +307,20 @@ export async function createLanxiSyncAgent(options) {
     return JSON.parse(result.stdout)
   }
 
+  function parseCliJson(result) {
+    try {
+      return JSON.parse(result.stdout)
+    } catch {
+      return null
+    }
+  }
+
+  /** 执行一条真实 CLI 命令并保留原始退出码、stdout 与 stderr。 */
+  async function cliJson(args) {
+    const result = await cliCall(args)
+    return { ...result, value: parseCliJson(result) }
+  }
+
   function derivePhase(status) {
     if (!state.connected) return 'offline'
     if (!status) return 'unknown'
@@ -328,29 +357,38 @@ export async function createLanxiSyncAgent(options) {
       sqlite_version: status.sqlite_version,
       branch_ok: status.branch_ok,
       branch_state: status.branch_state,
+      current_branch: status.current_branch ?? null,
       paused_reason: status.paused_reason,
       unfinished_applications: status.unfinished_applications,
+      schedule: status.schedule ?? null,
+      lease: status.lease ?? null,
       ack_log: status.ack_log ?? [],
       offline: !state.connected,
       last_error: state.lastError,
     }
   }
 
-  async function runSync(extra = {}) {
+  async function runSync(options = {}) {
     const started = performance.now()
-    const result = await cliCall(['sync', '--project-dir', projectDir, '--json'])
+    const command = options.merge ? 'merge' : 'sync'
+    const args = [command, '--project-dir', projectDir]
+    if (options.scheduled) args.push('--scheduled')
+    if (options.manual) args.push('--manual')
+    args.push('--json')
+    const result = await cliCall(args)
     let parsed
     try {
       parsed = JSON.parse(result.stdout)
     } catch (error) {
       throw new Error(
-        `lanxi-sync sync 退出码 ${result.code}，stdout 不是 JSON: ${String(
+        `lanxi-sync ${command} 退出码 ${result.code}，stdout 不是 JSON: ${String(
           error,
         )}；stderr=${result.stderr.slice(0, 500)}`,
       )
     }
     const report = parsed.report ?? {}
     const status = parsed.status ?? (await readStatus())
+    const skipped = Boolean(parsed.skipped)
     state.lastError =
       (report.errors ?? []).length > 0
         ? { code: 'sync_errors', message: report.errors.join('; ') }
@@ -358,7 +396,18 @@ export async function createLanxiSyncAgent(options) {
           ? null
           : { code: `exit_${result.code}`, message: result.stderr.trim() }
     return {
-      status: report.paused ? 'paused' : result.code === 0 ? 'complete' : 'error',
+      command,
+      status: report.paused
+        ? 'paused'
+        : skipped
+          ? 'skipped'
+          : result.code === 0
+            ? 'complete'
+            : 'error',
+      skipped,
+      reason: parsed.reason ?? null,
+      manual: Boolean(report.manual),
+      schedule: parsed.schedule ?? status.schedule ?? null,
       applied: report.events_applied ?? 0,
       conflicts: report.conflicts ?? 0,
       cursor: status.cursor,
@@ -370,7 +419,7 @@ export async function createLanxiSyncAgent(options) {
       exit_code: result.code,
       report,
       state: normalizeState(status),
-      ...extra,
+      ...options.extra,
     }
   }
 
@@ -470,21 +519,250 @@ export async function createLanxiSyncAgent(options) {
       branch,
       upstream_url: upstreamUrl,
       proxy_url: proxyUrl,
-      supported: [
-        'GET /state',
-        'POST /file',
-        'GET /file',
-        'POST /sync',
-        'POST /disconnect',
-        'POST /reconnect',
-        'POST /manual-merge',
-      ],
-      unsupported: UNSUPPORTED,
+      supported: SUPPORTED_ROUTES,
+      unsupported: [],
+      limitations: LIMITATIONS,
       notes: [
-        'POST /manual-merge 执行一次真实 lanxi-sync sync；CLI 没有调度策略，因此“手动合流”与手动触发同步等价。',
+        'POST /manual-merge 执行真实 lanxi-sync merge，仍由 CLI 校验登记分支与写租约。',
+        'POST /schedule、POST /enter、租约与冲突接口分别转发到真实 CLI 的 config/enter/lease/conflict 命令。',
         '断线由本代理的 TCP 转发层模拟；恢复后请求原样转发到真实服务。',
-        '所有状态字段来自 lanxi-sync status/sync 的 --json 输出，代理不保存同步状态。',
+        '所有状态字段来自 lanxi-sync status/sync/config/lease/conflict 的 --json 输出，代理不保存或伪造同步状态。',
       ],
+    }
+  }
+
+  const LEASE_ACTIONS = new Set(['acquire', 'renew', 'release', 'status'])
+  const CONFLICT_ACTIONS = new Set([
+    'keep-local',
+    'keep-remote',
+    'merge',
+    'accept-delete',
+  ])
+
+  async function runLease(action) {
+    if (!LEASE_ACTIONS.has(action)) {
+      return {
+        ok: false,
+        action,
+        exit_code: null,
+        error: `未知 lease 动作 ${action}；可选 acquire|renew|release|status`,
+        lease: null,
+        state: null,
+      }
+    }
+    const result = await cliJson(['lease', action, '--project-dir', projectDir, '--json'])
+    let status = null
+    try {
+      status = await readStatus()
+    } catch {
+      status = null
+    }
+    const value = result.value ?? {}
+    return {
+      ok: result.code === 0 && Boolean(result.value),
+      action,
+      exit_code: result.code,
+      lease: value.lease ?? null,
+      payload: result.value,
+      stdout: result.stdout.trim(),
+      stderr: result.stderr.trim(),
+      ...(result.code === 0
+        ? {}
+        : { error: result.stderr.trim() || result.stdout.trim() || `exit_${result.code}` }),
+      state: status ? normalizeState(status) : null,
+    }
+  }
+
+  async function runSchedule(policy) {
+    const result = await cliJson([
+      'config',
+      '--project-dir',
+      projectDir,
+      '--policy',
+      String(policy),
+      '--json',
+    ])
+    let status = null
+    try {
+      status = await readStatus()
+    } catch {
+      status = null
+    }
+    const value = result.value ?? {}
+    return {
+      ok: result.code === 0 && Boolean(result.value),
+      policy: value.policy ?? null,
+      schedule: value.schedule ?? status?.schedule ?? null,
+      next_due_at: value.schedule?.next_due_at ?? null,
+      exit_code: result.code,
+      stdout: result.stdout.trim(),
+      stderr: result.stderr.trim(),
+      ...(result.code === 0 ? {} : { error: result.stderr.trim() || result.stdout.trim() }),
+      state: status ? normalizeState(status) : null,
+    }
+  }
+
+  async function runEnter(delayMs) {
+    const started = performance.now()
+    const result = await cliJson([
+      'enter',
+      '--project-dir',
+      projectDir,
+      '--delay-ms',
+      String(delayMs),
+      '--json',
+    ])
+    const value = result.value ?? {}
+    let status = value.status ?? null
+    if (!status) {
+      try {
+        status = await readStatus()
+      } catch {
+        status = null
+      }
+    }
+    return {
+      ok: result.code === 0 && Boolean(result.value),
+      entered: Boolean(value.entered),
+      skipped: Boolean(value.skipped),
+      reason: value.reason ?? null,
+      delay_ms: delayMs,
+      sync_after_ms: value.sync_after_ms ?? null,
+      elapsed_ms: round(performance.now() - started),
+      schedule: value.schedule ?? status?.schedule ?? null,
+      report: value.report ?? null,
+      exit_code: result.code,
+      stdout: result.stdout.trim(),
+      stderr: result.stderr.trim(),
+      ...(result.code === 0 ? {} : { error: result.stderr.trim() || result.stdout.trim() }),
+      state: status ? normalizeState(status) : null,
+    }
+  }
+
+  async function runConflictList() {
+    const result = await cliJson(['conflict', 'list', '--project-dir', projectDir, '--json'])
+    const value = result.value ?? {}
+    let status = null
+    try {
+      status = await readStatus()
+    } catch {
+      status = null
+    }
+    return {
+      ok: result.code === 0 && Boolean(result.value),
+      conflicts: value.conflicts ?? [],
+      exit_code: result.code,
+      stdout: result.stdout.trim(),
+      stderr: result.stderr.trim(),
+      ...(result.code === 0 ? {} : { error: result.stderr.trim() || result.stdout.trim() }),
+      state: status ? normalizeState(status) : null,
+    }
+  }
+
+  async function runResolve(conflictId, action, mergedBytes) {
+    if (!CONFLICT_ACTIONS.has(action)) {
+      return {
+        ok: false,
+        exit_code: null,
+        error: `未知冲突处理动作 ${action}；可选 keep-local|keep-remote|merge|accept-delete`,
+        resolve: null,
+        sync: null,
+        state: null,
+      }
+    }
+    let mergedPath = null
+    let mergedSha256 = null
+    try {
+      if (mergedBytes) {
+        mergedSha256 = sha256Hex(mergedBytes)
+        mergedPath = join(
+          tmpdir(),
+          `lanxi-merge-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}.bytes`,
+        )
+        await writeFile(mergedPath, mergedBytes)
+      }
+      const args = [
+        'conflict',
+        'resolve',
+        '--project-dir',
+        projectDir,
+        '--conflict-id',
+        String(conflictId),
+        '--action',
+        action,
+      ]
+      if (mergedPath) args.push('--file', mergedPath)
+      args.push('--json')
+      const result = await cliJson(args)
+      if (result.code !== 0) {
+        let status = null
+        try {
+          status = await readStatus()
+        } catch {
+          status = null
+        }
+        return {
+          ok: false,
+          conflict_id: String(conflictId),
+          action,
+          exit_code: result.code,
+          error: result.stderr.trim() || result.stdout.trim() || `exit_${result.code}`,
+          resolve: null,
+          sync: null,
+          state: status ? normalizeState(status) : null,
+        }
+      }
+      let sync = null
+      let syncError = null
+      try {
+        sync = await runSync({ extra: { after_resolve: true } })
+      } catch (error) {
+        syncError = String(error?.stack ?? error)
+      }
+      let status = sync?.state ?? null
+      if (!status) {
+        try {
+          status = normalizeState(await readStatus())
+        } catch {
+          status = null
+        }
+      }
+      return {
+        ok: true,
+        conflict_id: String(conflictId),
+        action,
+        exit_code: 0,
+        resolve: result.value,
+        merged_sha256: mergedSha256,
+        sync,
+        sync_error: syncError,
+        state: status,
+      }
+    } finally {
+      if (mergedPath) {
+        try {
+          await unlink(mergedPath)
+        } catch {
+          // 临时合并结果只在本进程内使用；删除失败不影响验收结论。
+        }
+      }
+    }
+  }
+
+  async function deleteLocalFile(relative) {
+    const target = localPath(projectDir, relative)
+    if (!(await pathExists(target))) {
+      return { path: relative, deleted: false, existed: false, error: 'file_not_found' }
+    }
+    await unlink(target)
+    const status = await readStatus()
+    return {
+      path: relative,
+      deleted: true,
+      existed: true,
+      sha256: null,
+      phase: derivePhase(status),
+      cursor: status.cursor,
     }
   }
 
@@ -541,6 +819,11 @@ export async function createLanxiSyncAgent(options) {
         })
       }
 
+      if (route === 'POST /delete') {
+        const body = await readJsonBody(request)
+        return sendJson(response, 200, await deleteLocalFile(body.path))
+      }
+
       if (route === 'POST /sync') {
         return sendJson(response, 200, await runSync())
       }
@@ -555,25 +838,51 @@ export async function createLanxiSyncAgent(options) {
       if (route === 'POST /reconnect') {
         state.connected = true
         state.lastError = null
-        return sendJson(response, 200, await runSync({ reconnected: true, offline: false }))
+        return sendJson(
+          response,
+          200,
+          await runSync({ extra: { reconnected: true, offline: false } }),
+        )
       }
 
       if (route === 'POST /manual-merge') {
         return sendJson(
           response,
           200,
-          await runSync({ manual_trigger: true, scheduling: 'unsupported_by_cli' }),
+          await runSync({ merge: true, extra: { manual_trigger: true } }),
         )
       }
 
-      const unsupported = UNSUPPORTED.find((entry) => entry.operation === route)
-      if (unsupported) {
-        return sendJson(response, 501, {
-          error: 'unsupported_by_cli',
-          operation: route,
-          reason: unsupported.reason,
-          upstream_request: unsupported.upstream_request,
-        })
+      if (route === 'POST /schedule') {
+        const body = await readJsonBody(request)
+        return sendJson(response, 200, await runSchedule(body.policy))
+      }
+
+      if (route === 'POST /enter') {
+        const body = await readJsonBody(request)
+        const delayMs = Number.isFinite(Number(body.delay_ms)) ? Number(body.delay_ms) : 5000
+        return sendJson(response, 200, await runEnter(delayMs))
+      }
+
+      if (route === 'GET /conflicts') {
+        return sendJson(response, 200, await runConflictList())
+      }
+
+      if (route.startsWith('POST /lease/')) {
+        return sendJson(response, 200, await runLease(route.slice('POST /lease/'.length)))
+      }
+
+      if (route === 'POST /resolve') {
+        const body = await readJsonBody(request)
+        const mergedBytes =
+          body.merged_text_base64 === undefined
+            ? undefined
+            : Buffer.from(body.merged_text_base64, 'base64')
+        return sendJson(
+          response,
+          200,
+          await runResolve(body.conflict_id, body.action, mergedBytes),
+        )
       }
 
       return sendJson(response, 404, { error: 'route_not_found', route })
@@ -624,8 +933,10 @@ export async function createLanxiSyncAgent(options) {
     capabilities,
     writeFile: writeLocalFile,
     readFile: readLocalFile,
+    deleteFile: deleteLocalFile,
     getState: async () => normalizeState(await readStatus()),
     sync: () => runSync(),
+    scheduledSync: () => runSync({ scheduled: true }),
     disconnect: async () => {
       state.connected = false
       state.lastError = { code: 'agent_disconnected', message: '回环代理已切断上游连接' }
@@ -634,9 +945,14 @@ export async function createLanxiSyncAgent(options) {
     reconnect: async () => {
       state.connected = true
       state.lastError = null
-      return runSync({ reconnected: true, offline: false })
+      return runSync({ extra: { reconnected: true, offline: false } })
     },
-    manualMerge: () => runSync({ manual_trigger: true, scheduling: 'unsupported_by_cli' }),
+    setPolicy: runSchedule,
+    enterProject: runEnter,
+    listConflicts: runConflictList,
+    lease: runLease,
+    resolveConflict: runResolve,
+    manualMerge: () => runSync({ merge: true, extra: { manual_trigger: true } }),
     close: async () => {
       await closeServer(server)
       await closeServer(proxy)

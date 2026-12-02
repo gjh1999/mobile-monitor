@@ -1,0 +1,95 @@
+{
+  "check": "C1 real CLI stack acceptance",
+  "generated_at": "2026-12-02T11:41:14.354Z",
+  "stamp": "20261202T114114Z-adf3bb",
+  "work_dir": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T114114Z-adf3bb",
+  "evidence_dir": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\desktop\\evidence\\real-cli-20261202T114114Z-adf3bb",
+  "environment": {
+    "node": "v24.15.0",
+    "platform": "win32",
+    "arch": "x64",
+    "cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0",
+    "go": "go version go1.27.4 windows/amd64"
+  },
+  "components": {
+    "lanxi_sync": {
+      "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\review-1202\\A0-P1-192622\\refactor\\desktop\\src-tauri\\src\\sync\\target\\debug\\lanxi-sync.exe",
+      "sha256": "a0b428422502e38befe17d87c152bf61d55bf1b430e8f0a8ab13d90ed0b63f8e",
+      "size": 15116190
+    },
+    "server_source": {
+      "original": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\B0\\refactor\\server",
+      "snapshot": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T114114Z-adf3bb\\server-src",
+      "files": 76,
+      "sha256": "b098ec2e77b904791b8f797d88c6ecec604f668f5a8390c8e70a15969c7a274f",
+      "git_repo": "C:/Users/gjh/vscodePronject/codexDesk/.local/lanxi-refactor-20261202/B0",
+      "git_path": "refactor/server",
+      "git_head": "5aaec5b68a68429068cd164b5fd39561635470f9",
+      "git_status": [
+        "?? refactor/server/"
+      ]
+    },
+    "server_bin": {
+      "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T114114Z-adf3bb\\bin\\lanxi-server.exe",
+      "sha256": "2bbb84a0f2dc7ee8c11aa94726226a0401c90039a27a4e810aec9e31aea61576",
+      "size": 12264448
+    },
+    "postgres": {
+      "bin": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\.runtime\\B0\\tools\\pg\\pgroot2\\bin",
+      "port": 8770,
+      "data_dir": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T114114Z-adf3bb\\pgdata",
+      "log": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\desktop\\evidence\\real-cli-20261202T114114Z-adf3bb\\stack\\postgres.log",
+      "dsn": "postgres://postgres@127.0.0.1:8770/postgres?sslmode=disable",
+      "version": "postgres (PostgreSQL) 17.12"
+    },
+    "server": {
+      "url": "http://127.0.0.1:3059",
+      "log": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\desktop\\evidence\\real-cli-20261202T114114Z-adf3bb\\stack\\server.log",
+      "pid": 51760,
+      "workspace_id": "workspace_C1",
+      "devices": {
+        "a": "device_C1A",
+        "b": "device_C1B"
+      },
+      "final_manifest": {
+        "workspace_id": "workspace_C1",
+        "branch": "main",
+        "snapshot_id": "snap_C1_4",
+        "snapshot_seq": 4,
+        "head_seq": 4,
+        "retention_until": 1796298097,
+        "entries": [
+          {
+            "path": "p",
+            "version": 3,
+            "sha256": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+            "size": 40,
+            "deleted": false
+          },
+          {
+            "path": "q",
+            "version": 1,
+            "sha256": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+            "size": 40,
+            "deleted": false
+          }
+        ],
+        "next_cursor": null
+      },
+      "final_event_count": 4
+    }
+  },
+  "commands": [
+    "node C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\desktop\\run_dual_client_acceptance.mjs --lanxi-sync C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\review-1202\\A0-P1-192622\\refactor\\desktop\\src-tauri\\src\\sync\\target\\debug\\lanxi-sync.exe --server-url http://127.0.0.1:3059 --workspace workspace_C1 --branch main --device-a device_C1A --device-b device_C1B --token-a token-C1A --token-b token-C1B --work C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T114114Z-adf3bb\\dual --evidence C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\desktop\\evidence\\real-cli-20261202T114114Z-adf3bb\\dual"
+  ],
+  "exit_codes": {
+    "server_build": 0,
+    "initdb": 0,
+    "migrate": 0,
+    "create-workspace": 0,
+    "create-device": 0,
+    "build_lib": 0,
+    "acceptance": 0
+  },
+  "finished_at": "2026-12-02T11:41:38.076Z"
+}

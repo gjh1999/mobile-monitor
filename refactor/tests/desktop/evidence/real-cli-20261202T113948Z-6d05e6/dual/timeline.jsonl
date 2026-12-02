@@ -1,0 +1,14 @@
+{"at":"2026-12-02T11:40:22.126Z","scenario":"real-cli-preflight","event":"preflight","detail":"device_C1A@C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T113948Z-6d05e6\\dual\\projects\\device_A / device_C1B@C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T113948Z-6d05e6\\dual\\projects\\device_B → http://127.0.0.1:8789"}
+{"at":"2026-12-02T11:40:22.126Z","scenario":"real-cli-save-a-to-b","event":"A.write","detail":"p <- v8"}
+{"at":"2026-12-02T11:40:22.126Z","scenario":"real-cli-save-a-to-b","event":"B.sync","detail":"pull after A commit"}
+{"at":"2026-12-02T11:40:22.126Z","scenario":"real-cli-save-a-to-b","event":"B.ack","detail":"seq=1"}
+{"at":"2026-12-02T11:40:22.126Z","scenario":"real-cli-disconnect-reconnect","event":"A.write","detail":"p <- v9 while B offline"}
+{"at":"2026-12-02T11:40:22.126Z","scenario":"real-cli-disconnect-reconnect","event":"B.reconnect","detail":"pull after_seq=1"}
+{"at":"2026-12-02T11:40:22.126Z","scenario":"real-cli-conflict-both-sides","event":"B.write","detail":"p <- stale while offline"}
+{"at":"2026-12-02T11:40:22.126Z","scenario":"real-cli-conflict-both-sides","event":"A.write","detail":"p <- v10 while B offline"}
+{"at":"2026-12-02T11:40:22.126Z","scenario":"real-cli-conflict-both-sides","event":"B.reconnect","detail":"detect conflict"}
+{"at":"2026-12-02T11:40:22.126Z","scenario":"real-cli-manual-merge-sync","event":"B.write","detail":"q <- alt, manual sync"}
+{"at":"2026-12-02T11:40:22.126Z","scenario":"real-cli-upstream-interface-gaps","event":"upstream-gap","detail":"/schedule: lanxi-sync config --project-dir <dir> --policy high|12h|24h|on-enter --json；或 status --json 增加 policy/next_due_at，并让 sync 按策略决定是否上传。"}
+{"at":"2026-12-02T11:40:22.126Z","scenario":"real-cli-upstream-interface-gaps","event":"upstream-gap","detail":"/enter: lanxi-sync enter --project-dir <dir> --json（记录进入时间并按策略触发同步），或由桌面进程在进入项目时直接调用 sync。"}
+{"at":"2026-12-02T11:40:22.126Z","scenario":"real-cli-upstream-interface-gaps","event":"upstream-gap","detail":"/lease/acquire: lanxi-sync lease acquire|renew|release --project-dir <dir> --json，返回 lease_id、fencing_token、expires_at；或 status --json 增加当前租约字段。"}
+{"at":"2026-12-02T11:40:22.126Z","scenario":"real-cli-upstream-interface-gaps","event":"upstream-gap","detail":"/resolve: lanxi-sync conflict list --project-dir <dir> --json；lanxi-sync conflict resolve --conflict-id <id> --action keep-local|keep-remote|merge|accept-delete [--file <merged>] --json，解决后以最新远端版本为基线重新提交。"}

@@ -1,0 +1,114 @@
+{
+  "check": "C1 fixed samples",
+  "generated_at": "2026-12-02T12:09:37.289Z",
+  "protocol_version": "lanxi.v0-draft.1",
+  "fixture_id": "B0-F0-v1",
+  "fixtures_sha256": "d14751e1e432dd6f784e4dbb7926d4ecaed2c7d40f592a6813721b1538b874e8",
+  "total": 17,
+  "passed": 17,
+  "failed": 0,
+  "assertions": [
+    {
+      "category": "fixtures",
+      "name": "contents sha256 and size match B0 bytes",
+      "ok": true,
+      "detail": "v7=a47bd93f1a8d1db4…/29B, v8=0be5ed7221bea6b3…/39B, alt=6e680392b82f13fb…/40B, v9=f797a7d603f4faff…/39B, v10=be033d69fa67e65e…/40B, stale=f06b09c2091de4cf…/37B, q3=92e73c1572e76f85…/39B"
+    },
+    {
+      "category": "protocol",
+      "name": "canonical request digest matches all fixtures",
+      "ok": true,
+      "detail": "11 operations"
+    },
+    {
+      "category": "samples",
+      "name": "waiting (schedule) is distinct from conflict",
+      "ok": true,
+      "detail": "waiting=waiting, conflict=conflict"
+    },
+    {
+      "category": "samples",
+      "name": "waiting (lease) shows write access blocked",
+      "ok": true,
+      "detail": "lease-A-17, local edit queued"
+    },
+    {
+      "category": "samples",
+      "name": "write failure keeps cursor and forbids ACK",
+      "ok": true,
+      "detail": "cursor 40, ACK 41 forbidden"
+    },
+    {
+      "category": "samples",
+      "name": "conflict shows both sides with hashes",
+      "ok": true,
+      "detail": "stale vs v8, copy p.conflict-device_B"
+    },
+    {
+      "category": "samples",
+      "name": "remote deletion vs local edit is a conflict",
+      "ok": true,
+      "detail": "tombstone v2 vs q3"
+    },
+    {
+      "category": "samples",
+      "name": "recovered apply record returns to synced",
+      "ok": true,
+      "detail": "cursor 41"
+    },
+    {
+      "category": "samples",
+      "name": "snapshot reconciliation states",
+      "ok": true,
+      "detail": "snapshot 42 → event 43 → cursor 43"
+    },
+    {
+      "category": "schedule",
+      "name": "four policies and manual merge",
+      "ok": true,
+      "detail": "high / 12h / 24h / on-enter / manual / branch-blocked"
+    },
+    {
+      "category": "recovery",
+      "name": "apply record target / baseline / third content",
+      "ok": true,
+      "detail": "commit / retry / conflict cases"
+    },
+    {
+      "category": "conflict",
+      "name": "keep local rebases on latest remote version",
+      "ok": true,
+      "detail": "resolve-workspace_W-p-evt_W_files_41"
+    },
+    {
+      "category": "conflict",
+      "name": "keep remote and accept delete",
+      "ok": true,
+      "detail": "remote adopted / deletion accepted"
+    },
+    {
+      "category": "conflict",
+      "name": "merge hashes merged bytes and rebases",
+      "ok": true,
+      "detail": "bb3adacb8f52f78a"
+    },
+    {
+      "category": "conflict",
+      "name": "remote movement reopens a resolved conflict",
+      "ok": true,
+      "detail": "reopened at v9"
+    },
+    {
+      "category": "recovery",
+      "name": "snapshot G6 flow",
+      "ok": true,
+      "detail": "snapshot 42, event 43"
+    },
+    {
+      "category": "state",
+      "name": "phase precedence and ACK blocking",
+      "ok": true,
+      "detail": "waiting/synced/offline/paused/write-failed"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+C1 dual-client acceptance — fixtures — ALL PASSED
+protocol lanxi.v0-draft.1 fixture B0-F0-v1
+scenarios 5, assertions 55, failed 0
+fixtures.json sha256 d14751e1e432dd6f784e4dbb7926d4ecaed2c7d40f592a6813721b1538b874e8
+
+PASS save-a-to-b (2.73 ms, 9 assertions)
+PASS disconnect-and-reconnect (0.81 ms, 9 assertions)
+PASS conflict-both-sides-and-resolution (1.41 ms, 18 assertions)
+PASS four-tier-scheduling (0.11 ms, 10 assertions)
+PASS manual-merge-flush (0.54 ms, 9 assertions)
+
+real integration: pending: A1 (Rust local core) and B1 (Go coordinator) not delivered to this copy

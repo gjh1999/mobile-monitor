@@ -1,0 +1,913 @@
+{
+  "check": "C1 dual-client acceptance",
+  "generated_at": "2026-12-02T11:40:22.125Z",
+  "mode": "real-cli",
+  "protocol_version": "lanxi.v0-draft.1",
+  "fixture_id": "B0-F0-v1",
+  "fixtures_sha256": "d14751e1e432dd6f784e4dbb7926d4ecaed2c7d40f592a6813721b1538b874e8",
+  "all_passed": true,
+  "totals": {
+    "scenarios": 7,
+    "assertions": 103,
+    "failed": 0
+  },
+  "scenarios": [
+    {
+      "name": "real-cli-preflight",
+      "ok": true,
+      "elapsed_ms": 651.71,
+      "assertions": [
+        {
+          "label": "A device",
+          "ok": true,
+          "expected": "device_C1A",
+          "actual": "device_C1A"
+        },
+        {
+          "label": "B device",
+          "ok": true,
+          "expected": "device_C1B",
+          "actual": "device_C1B"
+        },
+        {
+          "label": "A workspace",
+          "ok": true,
+          "expected": "workspace_C1",
+          "actual": "workspace_C1"
+        },
+        {
+          "label": "B workspace",
+          "ok": true,
+          "expected": "workspace_C1",
+          "actual": "workspace_C1"
+        },
+        {
+          "label": "A branch",
+          "ok": true,
+          "expected": "main",
+          "actual": "main"
+        },
+        {
+          "label": "B branch",
+          "ok": true,
+          "expected": "main",
+          "actual": "main"
+        },
+        {
+          "label": "A/B use different project dirs",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "A SQLite state exists",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "B SQLite state exists",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "A status opened SQLite",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "B status opened SQLite",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "A git exit",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "A git branch",
+          "ok": true,
+          "expected": "main",
+          "actual": "main"
+        },
+        {
+          "label": "B git exit",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "B git branch",
+          "ok": true,
+          "expected": "main",
+          "actual": "main"
+        },
+        {
+          "label": "real service health",
+          "ok": true,
+          "expected": "ready",
+          "actual": "ready"
+        },
+        {
+          "label": "capabilities supported count",
+          "ok": true,
+          "expected": 7,
+          "actual": 7
+        },
+        {
+          "label": "capabilities unsupported count",
+          "ok": true,
+          "expected": 4,
+          "actual": 4
+        },
+        {
+          "label": "capability gap POST /schedule",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "capability gap POST /enter",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "capability gap POST /lease/acquire",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "capability gap POST /resolve",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "A baseline sync exit",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "B baseline sync exit",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "A baseline cursor",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "B baseline cursor",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        }
+      ],
+      "metrics": {
+        "device_a": "device_C1A",
+        "device_b": "device_C1B",
+        "project_a": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T113948Z-6d05e6\\dual\\projects\\device_A",
+        "project_b": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T113948Z-6d05e6\\dual\\projects\\device_B",
+        "cli_sha256": "a0b428422502e38befe17d87c152bf61d55bf1b430e8f0a8ab13d90ed0b63f8e",
+        "proxy_a": "http://127.0.0.1:6478",
+        "proxy_b": "http://127.0.0.1:6485"
+      }
+    },
+    {
+      "name": "real-cli-save-a-to-b",
+      "ok": true,
+      "elapsed_ms": 561.27,
+      "assertions": [
+        {
+          "label": "A written sha256",
+          "ok": true,
+          "expected": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+          "actual": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263"
+        },
+        {
+          "label": "A sync exit",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "A uploads committed",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "A cursor",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "B sync exit",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "B applied",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "B cursor",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "B p sha256",
+          "ok": true,
+          "expected": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+          "actual": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263"
+        },
+        {
+          "label": "B p content",
+          "ok": true,
+          "expected": "B0 fixture: path p version 8 from op-1\n",
+          "actual": "B0 fixture: path p version 8 from op-1\n"
+        },
+        {
+          "label": "real CLI end-to-end measured",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        }
+      ],
+      "metrics": {
+        "end_to_end_ms": 561.18
+      }
+    },
+    {
+      "name": "real-cli-disconnect-reconnect",
+      "ok": true,
+      "elapsed_ms": 702.45,
+      "assertions": [
+        {
+          "label": "B offline phase",
+          "ok": true,
+          "expected": "offline",
+          "actual": "offline"
+        },
+        {
+          "label": "B offline flag",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "A v9 sync exit",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "A cursor",
+          "ok": true,
+          "expected": 2,
+          "actual": 2
+        },
+        {
+          "label": "B p unchanged while offline",
+          "ok": true,
+          "expected": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+          "actual": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263"
+        },
+        {
+          "label": "B offline sync exit",
+          "ok": true,
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "label": "B offline sync reported errors",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "B cursor unchanged while offline",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "B reconnect exit",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "B reconnect applied",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "B cursor after reconnect",
+          "ok": true,
+          "expected": 2,
+          "actual": 2
+        },
+        {
+          "label": "B p sha after reconnect",
+          "ok": true,
+          "expected": "f797a7d603f4faff75e71520cf00e209050216ee3eda929ddffa51021d1e5fdb",
+          "actual": "f797a7d603f4faff75e71520cf00e209050216ee3eda929ddffa51021d1e5fdb"
+        },
+        {
+          "label": "reconnect applied measured",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        }
+      ],
+      "metrics": {
+        "reconnect_ms": 112.21
+      }
+    },
+    {
+      "name": "real-cli-conflict-both-sides",
+      "ok": true,
+      "elapsed_ms": 3446.17,
+      "assertions": [
+        {
+          "label": "A v10 sync exit",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "A cursor",
+          "ok": true,
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "label": "B offline sync exit",
+          "ok": true,
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "label": "B queued local edit while offline",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "B reconnect exit",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "B reports new conflicts",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "B cursor after conflict",
+          "ok": true,
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "label": "B last ack",
+          "ok": true,
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "label": "B has conflict for p",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "conflict local sha256",
+          "ok": true,
+          "expected": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c",
+          "actual": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c"
+        },
+        {
+          "label": "conflict remote sha256",
+          "ok": true,
+          "expected": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+          "actual": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b"
+        },
+        {
+          "label": "conflict status",
+          "ok": true,
+          "expected": "open",
+          "actual": "open"
+        },
+        {
+          "label": "conflict sides differ",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "local conflict copy sha256",
+          "ok": true,
+          "expected": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c",
+          "actual": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c"
+        },
+        {
+          "label": "remote conflict copy sha256",
+          "ok": true,
+          "expected": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+          "actual": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b"
+        },
+        {
+          "label": "B main path not silently overwritten",
+          "ok": true,
+          "expected": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c",
+          "actual": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c"
+        },
+        {
+          "label": "A p sha256",
+          "ok": true,
+          "expected": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+          "actual": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b"
+        },
+        {
+          "label": "B pending p status",
+          "ok": true,
+          "expected": "conflict",
+          "actual": "conflict"
+        }
+      ],
+      "metrics": {
+        "conflict_id": "1",
+        "conflict_local_copy": "conflicts/upload-op-09d4f376b16738532080664d9ba7cc54/local/p",
+        "conflict_remote_copy": "conflicts/upload-op-09d4f376b16738532080664d9ba7cc54/remote/p"
+      }
+    },
+    {
+      "name": "real-cli-manual-merge-sync",
+      "ok": true,
+      "elapsed_ms": 322.54,
+      "assertions": [
+        {
+          "label": "manual merge exit",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "manual merge uploads committed",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "manual merge cursor",
+          "ok": true,
+          "expected": 4,
+          "actual": 4
+        },
+        {
+          "label": "manual merge scheduling gap",
+          "ok": true,
+          "expected": "unsupported_by_cli",
+          "actual": "unsupported_by_cli"
+        },
+        {
+          "label": "A sync exit",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "A applied q event",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "A cursor",
+          "ok": true,
+          "expected": 4,
+          "actual": 4
+        },
+        {
+          "label": "A q sha256",
+          "ok": true,
+          "expected": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+          "actual": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025"
+        }
+      ],
+      "metrics": {
+        "manual_request_to_flush_ms": 170.03
+      }
+    },
+    {
+      "name": "real-cli-upstream-interface-gaps",
+      "ok": true,
+      "elapsed_ms": 6.56,
+      "assertions": [
+        {
+          "label": "/schedule status",
+          "ok": true,
+          "expected": 501,
+          "actual": 501
+        },
+        {
+          "label": "/schedule error",
+          "ok": true,
+          "expected": "unsupported_by_cli",
+          "actual": "unsupported_by_cli"
+        },
+        {
+          "label": "/schedule has minimal upstream request",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "/enter status",
+          "ok": true,
+          "expected": 501,
+          "actual": 501
+        },
+        {
+          "label": "/enter error",
+          "ok": true,
+          "expected": "unsupported_by_cli",
+          "actual": "unsupported_by_cli"
+        },
+        {
+          "label": "/enter has minimal upstream request",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "/lease/acquire status",
+          "ok": true,
+          "expected": 501,
+          "actual": 501
+        },
+        {
+          "label": "/lease/acquire error",
+          "ok": true,
+          "expected": "unsupported_by_cli",
+          "actual": "unsupported_by_cli"
+        },
+        {
+          "label": "/lease/acquire has minimal upstream request",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "/resolve status",
+          "ok": true,
+          "expected": 501,
+          "actual": 501
+        },
+        {
+          "label": "/resolve error",
+          "ok": true,
+          "expected": "unsupported_by_cli",
+          "actual": "unsupported_by_cli"
+        },
+        {
+          "label": "/resolve has minimal upstream request",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        }
+      ],
+      "metrics": {}
+    },
+    {
+      "name": "real-cli-server-state",
+      "ok": true,
+      "elapsed_ms": 202.6,
+      "assertions": [
+        {
+          "label": "manifest workspace",
+          "ok": true,
+          "expected": "workspace_C1",
+          "actual": "workspace_C1"
+        },
+        {
+          "label": "manifest branch",
+          "ok": true,
+          "expected": "main",
+          "actual": "main"
+        },
+        {
+          "label": "server p version",
+          "ok": true,
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "label": "server p sha256",
+          "ok": true,
+          "expected": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+          "actual": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b"
+        },
+        {
+          "label": "server q version",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "server q sha256",
+          "ok": true,
+          "expected": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+          "actual": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025"
+        },
+        {
+          "label": "server event seqs",
+          "ok": true,
+          "expected": "[1,2,3,4]",
+          "actual": "[1,2,3,4]"
+        },
+        {
+          "label": "event ids are opaque non-empty strings",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "A cursor",
+          "ok": true,
+          "expected": 4,
+          "actual": 4
+        },
+        {
+          "label": "B cursor",
+          "ok": true,
+          "expected": 4,
+          "actual": 4
+        },
+        {
+          "label": "A last ack",
+          "ok": true,
+          "expected": 4,
+          "actual": 4
+        },
+        {
+          "label": "B last ack",
+          "ok": true,
+          "expected": 4,
+          "actual": 4
+        },
+        {
+          "label": "B baseline p version",
+          "ok": true,
+          "expected": 3,
+          "actual": 3
+        },
+        {
+          "label": "B baseline p sha256",
+          "ok": true,
+          "expected": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+          "actual": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b"
+        },
+        {
+          "label": "B baseline q version",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "B baseline q sha256",
+          "ok": true,
+          "expected": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+          "actual": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025"
+        }
+      ],
+      "metrics": {}
+    }
+  ],
+  "final_hashes": {
+    "a_p": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+    "a_q": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+    "b_p": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c",
+    "b_q": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+    "a_cursor": 4,
+    "b_cursor": 4,
+    "a_last_ack": 4,
+    "b_last_ack": 4,
+    "server_head": 4,
+    "server_p_version": 3,
+    "server_q_version": 1,
+    "sqlite_a_sha256": "26361f161cbd32f01f6b6f4771a6d470c3beab776652d304db2c1148fe7f47b6",
+    "sqlite_b_sha256": "ed2c8b3afe759ad1c8ef7b1ddf57850d4019b05395252aba08c56aabf49c6ba5"
+  },
+  "real_integration": "real lanxi-sync CLI (A0) ↔ real Go service (B0) ↔ PostgreSQL; scheduling, standalone lease and conflict-resolution commands pending upstream",
+  "real_cli": {
+    "cli": {
+      "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\review-1202\\A0-P1-192622\\refactor\\desktop\\src-tauri\\src\\sync\\target\\debug\\lanxi-sync.exe",
+      "sha256": "a0b428422502e38befe17d87c152bf61d55bf1b430e8f0a8ab13d90ed0b63f8e",
+      "size": 15116190,
+      "help": "用法:\n  lanxi-sync init   --project-dir <目录> --device-id <设备> --server-url <地址> [--workspace-id <ID>] [--branch <分支>] [--token <令牌>]\n  lanxi-sync status --project-dir <目录> [--json]\n  lanxi-sync sync   --project-dir <目录> [--json]\n服务地址只支持 http://，正式桌面集成使用 HTTPS 客户端。"
+    },
+    "server_url": "http://127.0.0.1:8789",
+    "workspace_id": "workspace_C1",
+    "branch": "main",
+    "device_a": "device_C1A",
+    "device_b": "device_C1B",
+    "project_a": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T113948Z-6d05e6\\dual\\projects\\device_A",
+    "project_b": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T113948Z-6d05e6\\dual\\projects\\device_B",
+    "proxy_a": "http://127.0.0.1:6478",
+    "proxy_b": "http://127.0.0.1:6485",
+    "capabilities": {
+      "supported": [
+        "GET /state",
+        "POST /file",
+        "GET /file",
+        "POST /sync",
+        "POST /disconnect",
+        "POST /reconnect",
+        "POST /manual-merge"
+      ],
+      "unsupported": [
+        {
+          "operation": "POST /schedule",
+          "reason": "lanxi-sync CLI 没有四档调度配置，也没有下次到期时间或策略视图。",
+          "upstream_request": "lanxi-sync config --project-dir <dir> --policy high|12h|24h|on-enter --json；或 status --json 增加 policy/next_due_at，并让 sync 按策略决定是否上传。"
+        },
+        {
+          "operation": "POST /enter",
+          "reason": "lanxi-sync CLI 没有“进入项目”事件或进入后延迟同步。",
+          "upstream_request": "lanxi-sync enter --project-dir <dir> --json（记录进入时间并按策略触发同步），或由桌面进程在进入项目时直接调用 sync。"
+        },
+        {
+          "operation": "POST /lease/acquire",
+          "reason": "CLI 只在 sync 内部隐式取得并释放租约，没有独立写权命令或租约视图。",
+          "upstream_request": "lanxi-sync lease acquire|renew|release --project-dir <dir> --json，返回 lease_id、fencing_token、expires_at；或 status --json 增加当前租约字段。"
+        },
+        {
+          "operation": "POST /resolve",
+          "reason": "CLI 只留存冲突双方并阻止该路径继续自动上传，没有列出/解决冲突命令。",
+          "upstream_request": "lanxi-sync conflict list --project-dir <dir> --json；lanxi-sync conflict resolve --conflict-id <id> --action keep-local|keep-remote|merge|accept-delete [--file <merged>] --json，解决后以最新远端版本为基线重新提交。"
+        }
+      ],
+      "notes": [
+        "POST /manual-merge 执行一次真实 lanxi-sync sync；CLI 没有调度策略，因此“手动合流”与手动触发同步等价。",
+        "断线由本代理的 TCP 转发层模拟；恢复后请求原样转发到真实服务。",
+        "所有状态字段来自 lanxi-sync status/sync 的 --json 输出，代理不保存同步状态。"
+      ]
+    },
+    "service_health": {
+      "status": "ready"
+    },
+    "server_manifest": {
+      "workspace_id": "workspace_C1",
+      "branch": "main",
+      "snapshot_id": "snap_C1_4",
+      "snapshot_seq": 4,
+      "head_seq": 4,
+      "retention_until": 1796298021,
+      "entries": [
+        {
+          "path": "p",
+          "version": 3,
+          "sha256": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+          "size": 40,
+          "deleted": false
+        },
+        {
+          "path": "q",
+          "version": 1,
+          "sha256": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+          "size": 40,
+          "deleted": false
+        }
+      ],
+      "next_cursor": null
+    },
+    "server_events": {
+      "workspace_id": "workspace_C1",
+      "stream": "files",
+      "after_seq": 0,
+      "head_seq": 4,
+      "events": [
+        {
+          "event_id": "evt_workspace_C1_files_1",
+          "workspace_id": "workspace_C1",
+          "stream": "files",
+          "seq": 1,
+          "device_id": "device_C1A",
+          "event_type": "file.created",
+          "path": "p",
+          "base_version": 0,
+          "new_version": 1,
+          "sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+          "size": 39,
+          "timestamp": 1796211617
+        },
+        {
+          "event_id": "evt_workspace_C1_files_2",
+          "workspace_id": "workspace_C1",
+          "stream": "files",
+          "seq": 2,
+          "device_id": "device_C1A",
+          "event_type": "file.updated",
+          "path": "p",
+          "base_version": 1,
+          "new_version": 2,
+          "sha256": "f797a7d603f4faff75e71520cf00e209050216ee3eda929ddffa51021d1e5fdb",
+          "size": 39,
+          "timestamp": 1796211617
+        },
+        {
+          "event_id": "evt_workspace_C1_files_3",
+          "workspace_id": "workspace_C1",
+          "stream": "files",
+          "seq": 3,
+          "device_id": "device_C1A",
+          "event_type": "file.updated",
+          "path": "p",
+          "base_version": 2,
+          "new_version": 3,
+          "sha256": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+          "size": 40,
+          "timestamp": 1796211619
+        },
+        {
+          "event_id": "evt_workspace_C1_files_4",
+          "workspace_id": "workspace_C1",
+          "stream": "files",
+          "seq": 4,
+          "device_id": "device_C1B",
+          "event_type": "file.created",
+          "path": "q",
+          "base_version": 0,
+          "new_version": 1,
+          "sha256": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+          "size": 40,
+          "timestamp": 1796211621
+        }
+      ],
+      "has_more": false
+    },
+    "sqlite_a": {
+      "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T113948Z-6d05e6\\dual\\projects\\device_A\\.lanxi-sync\\state.sqlite3",
+      "sha256": "26361f161cbd32f01f6b6f4771a6d470c3beab776652d304db2c1148fe7f47b6"
+    },
+    "sqlite_b": {
+      "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T113948Z-6d05e6\\dual\\projects\\device_B\\.lanxi-sync\\state.sqlite3",
+      "sha256": "ed2c8b3afe759ad1c8ef7b1ddf57850d4019b05395252aba08c56aabf49c6ba5"
+    }
+  },
+  "pending_upstream_interfaces": [
+    {
+      "operation": "POST /schedule",
+      "reason": "lanxi-sync CLI 没有四档调度配置，也没有下次到期时间或策略视图。",
+      "upstream_request": "lanxi-sync config --project-dir <dir> --policy high|12h|24h|on-enter --json；或 status --json 增加 policy/next_due_at，并让 sync 按策略决定是否上传。",
+      "status": "pending_upstream_interface"
+    },
+    {
+      "operation": "POST /enter",
+      "reason": "lanxi-sync CLI 没有“进入项目”事件或进入后延迟同步。",
+      "upstream_request": "lanxi-sync enter --project-dir <dir> --json（记录进入时间并按策略触发同步），或由桌面进程在进入项目时直接调用 sync。",
+      "status": "pending_upstream_interface"
+    },
+    {
+      "operation": "POST /lease/acquire",
+      "reason": "CLI 只在 sync 内部隐式取得并释放租约，没有独立写权命令或租约视图。",
+      "upstream_request": "lanxi-sync lease acquire|renew|release --project-dir <dir> --json，返回 lease_id、fencing_token、expires_at；或 status --json 增加当前租约字段。",
+      "status": "pending_upstream_interface"
+    },
+    {
+      "operation": "POST /resolve",
+      "reason": "CLI 只留存冲突双方并阻止该路径继续自动上传，没有列出/解决冲突命令。",
+      "upstream_request": "lanxi-sync conflict list --project-dir <dir> --json；lanxi-sync conflict resolve --conflict-id <id> --action keep-local|keep-remote|merge|accept-delete [--file <merged>] --json，解决后以最新远端版本为基线重新提交。",
+      "status": "pending_upstream_interface"
+    }
+  ],
+  "evidence_dir": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\desktop\\evidence\\real-cli-20261202T113948Z-6d05e6\\dual",
+  "work_dir": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T113948Z-6d05e6\\dual",
+  "environment": {
+    "node": "v24.15.0",
+    "platform": "win32",
+    "arch": "x64"
+  }
+}

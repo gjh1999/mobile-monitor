@@ -1,0 +1,47 @@
+{
+  "supported": [
+    "GET /healthz",
+    "GET /capabilities",
+    "GET /state",
+    "POST /file",
+    "GET /file",
+    "POST /delete",
+    "POST /sync",
+    "POST /disconnect",
+    "POST /reconnect",
+    "POST /schedule",
+    "POST /enter",
+    "POST /manual-merge",
+    "GET /conflicts",
+    "POST /lease/acquire",
+    "POST /lease/renew",
+    "POST /lease/release",
+    "POST /lease/status",
+    "POST /resolve"
+  ],
+  "unsupported": [],
+  "limitations": [
+    {
+      "area": "schedule",
+      "note": "四档策略与 next_due_at 由真实 CLI config/status 持久化；sync --scheduled 才会按到期时间跳过，普通 sync 与 merge 不跳过。"
+    },
+    {
+      "area": "enter",
+      "note": "on-enter 由真实 CLI enter --delay-ms 在进程内等待后同步；代理不另设计时器。"
+    },
+    {
+      "area": "lease",
+      "note": "租约 TTL 由 CLI 固定为 30 秒；独立续租/释放直接调用真实 CLI，代理不延长或伪造租约。"
+    },
+    {
+      "area": "resolve",
+      "note": "冲突解决调用真实 CLI conflict list/resolve；resolve 后代理再执行一次真实 sync，使 keep-local/merge 以最新远端基线重新提交。"
+    }
+  ],
+  "notes": [
+    "POST /manual-merge 执行真实 lanxi-sync merge，仍由 CLI 校验登记分支与写租约。",
+    "POST /schedule、POST /enter、租约与冲突接口分别转发到真实 CLI 的 config/enter/lease/conflict 命令。",
+    "断线由本代理的 TCP 转发层模拟；恢复后请求原样转发到真实服务。",
+    "所有状态字段来自 lanxi-sync status/sync/config/lease/conflict 的 --json 输出，代理不保存或伪造同步状态。"
+  ]
+}

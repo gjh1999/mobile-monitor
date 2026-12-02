@@ -1,0 +1,119 @@
+{
+  "note": "A0 sync source snapshot used to build the real lanxi-sync.exe for this acceptance run; A0 formal final delivery was still pending at execution time.",
+  "source_root": "C:/Users/gjh/vscodePronject/codexDesk/.local/lanxi-refactor-20261202/A0/refactor/desktop/src-tauri/src/sync",
+  "snapshot": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-a0ext-20261202T120459Z-a0ext\\a0-src",
+  "captured_at": "2026-12-02T12:04:59Z",
+  "file_count": 20,
+  "binary": {
+    "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-a0ext-20261202T120459Z-a0ext\\target\\debug\\lanxi-sync.exe",
+    "size": 15453411,
+    "sha256": "75aec2a64b2de577b35aeb4bfcfe1068eb6e92630cf4b4581c2a6857edaba782"
+  },
+  "build_log": {
+    "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-a0ext-20261202T120459Z-a0ext\\cargo-build.log",
+    "size": 232,
+    "sha256": "542282eca11712988a80ab1642b89bead98a9d362f5e75ad8fa3b297e505f579"
+  },
+  "files": [
+    {
+      "path": ".gitignore",
+      "size": 22,
+      "sha256": "c8f83c287f0fbcf84b747acafbcfa55a2b3aa7ade40accc1c1b514e5d75c2bf4"
+    },
+    {
+      "path": "bin/lanxi-fixture-server.rs",
+      "size": 2492,
+      "sha256": "326bfd5f7a1fbe6e33d57f7a76284aebaf5369e377de2fd9fd4acd760ce4f95e"
+    },
+    {
+      "path": "bin/lanxi-sync.rs",
+      "size": 17887,
+      "sha256": "7e9d9d4b95373f6802ea25a6148408c59ecd3e471670c4fa2f31ab498767b3ed"
+    },
+    {
+      "path": "branch.rs",
+      "size": 6761,
+      "sha256": "e09d0c0f631ad7a7d7cf4551dcada2e9ce569b0a1bf4057fd969cb65ebddcc7f"
+    },
+    {
+      "path": "Cargo.lock",
+      "size": 154,
+      "sha256": "c4364dc43b0d96523a4b98cdc56f5c49406ad836a6dddb7103c6c39b8e0743ed"
+    },
+    {
+      "path": "Cargo.toml",
+      "size": 433,
+      "sha256": "cead8dba282e6317aa0bef7429ef28cb678eaee89b9a75e2de39e98df3acbdba"
+    },
+    {
+      "path": "engine.rs",
+      "size": 98248,
+      "sha256": "e460a3752f98d65f219d009938e73715b6da2e39c8856a1be0276715a0c682cc"
+    },
+    {
+      "path": "error.rs",
+      "size": 1622,
+      "sha256": "12abd462c0310fcfc501948bec787c9e0d28c40b2582ed191abad60a0d017ad0"
+    },
+    {
+      "path": "fixture_server.rs",
+      "size": 54124,
+      "sha256": "5627f063ad4c64aa55048b93f601fa203ca3da0a7b9e94b833d90783dc1828fb"
+    },
+    {
+      "path": "http.rs",
+      "size": 11905,
+      "sha256": "b9347a4b177602b7ab0c0261da75bc7cf650ea784612ef05581331f86879a780"
+    },
+    {
+      "path": "json.rs",
+      "size": 13056,
+      "sha256": "499e851073a59ceb12e45538a6bd278db2b51f0272d128b54529d363de747a36"
+    },
+    {
+      "path": "lib.rs",
+      "size": 649,
+      "sha256": "c7a0a9c48ba744ffc3dcc14d1121e8e61822074eae53174410b82007ce115de7"
+    },
+    {
+      "path": "protocol.rs",
+      "size": 13313,
+      "sha256": "9438fbfe176ede2a55b7189c44636aa85907ab92edc8f03fb138a756c858a501"
+    },
+    {
+      "path": "README.md",
+      "size": 9572,
+      "sha256": "636e5d388e868e9f2b1fade00abee92ccab9bc483205134eba06760096abc6a7"
+    },
+    {
+      "path": "scan.rs",
+      "size": 10977,
+      "sha256": "570ae2fbb8f05e5bbfa1378bc904ab48002148842ede840a549243b27fe1ce44"
+    },
+    {
+      "path": "schedule.rs",
+      "size": 9186,
+      "sha256": "8d9912c4252255d9bb711e03f0355679ef3b3191d3a46bb1cd6019a38815a956"
+    },
+    {
+      "path": "sha256.rs",
+      "size": 7203,
+      "sha256": "6a384f100558f13c92a5c87cb9945e24d98f3a4ba95dca1c28b618c9fc0ce263"
+    },
+    {
+      "path": "sqlite.rs",
+      "size": 18210,
+      "sha256": "4226f23ab8455de2621dbd42703f16dd299d69600a622c3cbf0cb029463c5008"
+    },
+    {
+      "path": "store.rs",
+      "size": 32305,
+      "sha256": "d65482cbe49c5b3e2ba618fc835ed4113ffdf7ce71dab17a88bad6e40194129e"
+    },
+    {
+      "path": "tests/end_to_end.rs",
+      "size": 39961,
+      "sha256": "8b53faf459d191fcd5fbaad6929d98ac9957a6d419e562b0c44d1a30ff239232"
+    }
+  ]
+}

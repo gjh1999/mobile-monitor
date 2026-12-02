@@ -1,0 +1,13 @@
+{"at":"2026-12-02T12:09:41.165Z","scenario":"agent-preflight","event":"preflight","detail":"device_A@C:/isolated/A / device_B@C:/isolated/B"}
+{"at":"2026-12-02T12:09:41.165Z","scenario":"agent-save-a-to-b","event":"A.write","detail":"p <- v8"}
+{"at":"2026-12-02T12:09:41.165Z","scenario":"agent-save-a-to-b","event":"B.sync","detail":"pull after A commit"}
+{"at":"2026-12-02T12:09:41.165Z","scenario":"agent-disconnect-reconnect","event":"B.disconnect","detail":"simulate offline"}
+{"at":"2026-12-02T12:09:41.165Z","scenario":"agent-disconnect-reconnect","event":"A.write","detail":"p <- v9 while B offline"}
+{"at":"2026-12-02T12:09:41.165Z","scenario":"agent-conflict-both-sides","event":"B.disconnect","detail":"offline edit begins"}
+{"at":"2026-12-02T12:09:41.165Z","scenario":"agent-conflict-both-sides","event":"A.write","detail":"p <- v10 while B offline"}
+{"at":"2026-12-02T12:09:41.165Z","scenario":"agent-conflict-both-sides","event":"B.reconnect","detail":"detect conflict"}
+{"at":"2026-12-02T12:09:41.165Z","scenario":"agent-conflict-both-sides","event":"B.lease","detail":"acquire write access for resolution"}
+{"at":"2026-12-02T12:09:41.165Z","scenario":"agent-conflict-both-sides","event":"B.resolve","detail":"keep-local rebased on latest remote"}
+{"at":"2026-12-02T12:09:41.165Z","scenario":"agent-four-tier-and-manual-merge","event":"B.schedule","detail":"switch to 24h"}
+{"at":"2026-12-02T12:09:41.165Z","scenario":"agent-four-tier-and-manual-merge","event":"B.write","detail":"p <- alt, should wait"}
+{"at":"2026-12-02T12:09:41.165Z","scenario":"agent-four-tier-and-manual-merge","event":"B.manual-merge","detail":"force transfer"}

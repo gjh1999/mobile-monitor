@@ -1,0 +1,65 @@
+{
+  "fixtures_sha256": "d14751e1e432dd6f784e4dbb7926d4ecaed2c7d40f592a6813721b1538b874e8",
+  "contents": {
+    "v7": {
+      "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+      "size": 29
+    },
+    "v8": {
+      "sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+      "size": 39
+    },
+    "alt": {
+      "sha256": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+      "size": 40
+    },
+    "v9": {
+      "sha256": "f797a7d603f4faff75e71520cf00e209050216ee3eda929ddffa51021d1e5fdb",
+      "size": 39
+    },
+    "v10": {
+      "sha256": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+      "size": 40
+    },
+    "stale": {
+      "sha256": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c",
+      "size": 37
+    },
+    "q3": {
+      "sha256": "92e73c1572e76f85abfea06fa713b3449d115e204d3fcdd52c97bef9c0e24528",
+      "size": 39
+    }
+  },
+  "final_hashes": {
+    "a_p": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+    "a_q": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+    "b_p": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c",
+    "b_q": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+    "a_cursor": 4,
+    "b_cursor": 4,
+    "a_last_ack": 4,
+    "b_last_ack": 4,
+    "server_head": 4,
+    "server_p_version": 3,
+    "server_q_version": 1,
+    "sqlite_a_sha256": "26361f161cbd32f01f6b6f4771a6d470c3beab776652d304db2c1148fe7f47b6",
+    "sqlite_b_sha256": "ed2c8b3afe759ad1c8ef7b1ddf57850d4019b05395252aba08c56aabf49c6ba5"
+  },
+  "real_cli": {
+    "cli": {
+      "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\review-1202\\A0-P1-192622\\refactor\\desktop\\src-tauri\\src\\sync\\target\\debug\\lanxi-sync.exe",
+      "sha256": "a0b428422502e38befe17d87c152bf61d55bf1b430e8f0a8ab13d90ed0b63f8e",
+      "size": 15116190,
+      "help": "用法:\n  lanxi-sync init   --project-dir <目录> --device-id <设备> --server-url <地址> [--workspace-id <ID>] [--branch <分支>] [--token <令牌>]\n  lanxi-sync status --project-dir <目录> [--json]\n  lanxi-sync sync   --project-dir <目录> [--json]\n服务地址只支持 http://，正式桌面集成使用 HTTPS 客户端。"
+    },
+    "server_url": "http://127.0.0.1:8789",
+    "sqlite_a": {
+      "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T113948Z-6d05e6\\dual\\projects\\device_A\\.lanxi-sync\\state.sqlite3",
+      "sha256": "26361f161cbd32f01f6b6f4771a6d470c3beab776652d304db2c1148fe7f47b6"
+    },
+    "sqlite_b": {
+      "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T113948Z-6d05e6\\dual\\projects\\device_B\\.lanxi-sync\\state.sqlite3",
+      "sha256": "ed2c8b3afe759ad1c8ef7b1ddf57850d4019b05395252aba08c56aabf49c6ba5"
+    }
+  }
+}

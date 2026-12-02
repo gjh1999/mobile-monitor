@@ -1,0 +1,137 @@
+{
+  "check": "C1 real CLI stack acceptance",
+  "generated_at": "2026-12-02T12:11:27.991Z",
+  "stamp": "20261202T121127Z-a0ext",
+  "work_dir": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T121127Z-a0ext",
+  "evidence_dir": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\desktop\\evidence\\real-cli-20261202T121127Z-a0ext",
+  "environment": {
+    "node": "v24.15.0",
+    "platform": "win32",
+    "arch": "x64",
+    "cwd": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0",
+    "go": "go version go1.27.4 windows/amd64"
+  },
+  "components": {
+    "lanxi_sync": {
+      "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-a0ext-20261202T120459Z-a0ext\\target\\debug\\lanxi-sync.exe",
+      "sha256": "75aec2a64b2de577b35aeb4bfcfe1068eb6e92630cf4b4581c2a6857edaba782",
+      "size": 15453411
+    },
+    "server_source": {
+      "original": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\B0\\refactor\\server",
+      "snapshot": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T121127Z-a0ext\\server-src",
+      "files": 76,
+      "sha256": "6101306d69a89b78efa689e970d4e94a049a3dac0ed7fd06f0792070dacd79cf",
+      "git_repo": "C:/Users/gjh/vscodePronject/codexDesk/.local/lanxi-refactor-20261202/B0",
+      "git_path": "refactor/server",
+      "git_head": "5aaec5b68a68429068cd164b5fd39561635470f9",
+      "git_status": [
+        "?? refactor/server/"
+      ]
+    },
+    "server_bin": {
+      "path": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T121127Z-a0ext\\bin\\lanxi-server.exe",
+      "sha256": "cfe862030a55aa1316f785383cc9da4b78b0d5fa1d3dad28fe0bcea9410473ab",
+      "size": 12286976
+    },
+    "postgres": {
+      "bin": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\.runtime\\B0\\tools\\pg\\pgroot2\\bin",
+      "port": 9698,
+      "data_dir": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T121127Z-a0ext\\pgdata",
+      "log": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\desktop\\evidence\\real-cli-20261202T121127Z-a0ext\\stack\\postgres.log",
+      "dsn": "postgres://postgres@127.0.0.1:9698/postgres?sslmode=disable",
+      "version": "postgres (PostgreSQL) 17.12"
+    },
+    "server": {
+      "url": "http://127.0.0.1:11379",
+      "log": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\desktop\\evidence\\real-cli-20261202T121127Z-a0ext\\stack\\server.log",
+      "pid": 13396,
+      "workspace_id": "workspace_C1",
+      "devices": {
+        "a": "device_C1A",
+        "b": "device_C1B"
+      },
+      "final_manifest": {
+        "workspace_id": "workspace_C1",
+        "branch": "main",
+        "snapshot_id": "snap_C1_15",
+        "snapshot_seq": 15,
+        "head_seq": 15,
+        "retention_until": 1796299952,
+        "entries": [
+          {
+            "path": "p",
+            "version": 8,
+            "sha256": null,
+            "size": 0,
+            "deleted": true
+          },
+          {
+            "path": "q",
+            "version": 1,
+            "sha256": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+            "size": 40,
+            "deleted": false
+          },
+          {
+            "path": "s-12h",
+            "version": 1,
+            "sha256": "f33d59904179355d57467ed7c557e4bd0f322922887131b78e12a87c68c65f81",
+            "size": 13,
+            "deleted": false
+          },
+          {
+            "path": "s-24h",
+            "version": 1,
+            "sha256": "0a81ac575e54aa11fbd6c5eb181b4acda60c4cb426badd8ee34e45bc674a51b8",
+            "size": 13,
+            "deleted": false
+          },
+          {
+            "path": "s-branch",
+            "version": 1,
+            "sha256": "3824397be33fbd78cbe7223a13b89f03e247368cbdf962aab29a949c97c046df",
+            "size": 24,
+            "deleted": false
+          },
+          {
+            "path": "s-enter",
+            "version": 1,
+            "sha256": "1d6e88382d8255af9bbc7dcb7edf9d6e30f31d698805f5288bbd934222272d93",
+            "size": 15,
+            "deleted": false
+          },
+          {
+            "path": "s-high",
+            "version": 1,
+            "sha256": "470013a00a2488f0b2162c2dffb7e74827cbda85f3cf70b48839fdee7fca23c7",
+            "size": 14,
+            "deleted": false
+          },
+          {
+            "path": "s-lease",
+            "version": 1,
+            "sha256": "b967b6d8e3b1725f3a29f21758b7fc5b65627c588d524cd9ec674fbbf32c3866",
+            "size": 20,
+            "deleted": false
+          }
+        ],
+        "next_cursor": null
+      },
+      "final_event_count": 15
+    }
+  },
+  "commands": [
+    "node C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\desktop\\run_dual_client_acceptance.mjs --lanxi-sync C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-a0ext-20261202T120459Z-a0ext\\target\\debug\\lanxi-sync.exe --server-url http://127.0.0.1:11379 --workspace workspace_C1 --branch main --device-a device_C1A --device-b device_C1B --token-a token-C1A --token-b token-C1B --work C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-real-stack-20261202T121127Z-a0ext\\dual --evidence C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\desktop\\evidence\\real-cli-20261202T121127Z-a0ext\\dual"
+  ],
+  "exit_codes": {
+    "server_build": 0,
+    "initdb": 0,
+    "migrate": 0,
+    "create-workspace": 0,
+    "create-device": 0,
+    "build_lib": 0,
+    "acceptance": 0
+  },
+  "finished_at": "2026-12-02T12:12:32.712Z"
+}

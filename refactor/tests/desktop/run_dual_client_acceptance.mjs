@@ -572,6 +572,42 @@ async function hashFile(path) {
   return sha256BytesHex(await readFile(path))
 }
 
+function textContent(text) {
+  const bytes = Buffer.from(text, 'utf8')
+  return { text, sha256: sha256BytesHex(bytes), size: bytes.length }
+}
+
+async function pathExists(path) {
+  return stat(path).then(
+    () => true,
+    () => false,
+  )
+}
+
+async function conflictCopySha256(projectDir, relative) {
+  if (!relative) return null
+  return sha256BytesHex(await readFile(join(projectDir, '.lanxi-sync', relative)))
+}
+
+/**
+ * 同一路径可能同时存在“上传被拒”和“事件应用分叉”两条冲突记录。
+ * 逐条用真实 CLI 解决，返回最后一条的 resolve+sync 结果供场景断言。
+ */
+async function resolveAllForPath(agent, relative, action, mergedText) {
+  const listed = await agent.listConflicts()
+  const conflicts = listed.conflicts.filter((conflict) => conflict.path === relative)
+  const results = []
+  for (const conflict of conflicts) {
+    results.push(await agent.resolveConflict(String(conflict.id), action, mergedText))
+  }
+  return {
+    listed,
+    conflicts,
+    results,
+    last: results.length > 0 ? results[results.length - 1] : null,
+  }
+}
+
 async function runRealCliScenarios(args, workDir, evidenceDir) {
   const workspaceId = args.workspace ?? fixtures.workspace.workspace_id
   const branch = args.branch ?? 'main'
@@ -651,17 +687,27 @@ async function runRealCliScenarios(args, workDir, evidenceDir) {
         await recordGitBranch(ctx, projectB, branch, 'B')
         const health = await serverRequest(serverUrl, '/healthz', args.tokenA)
         ctx.record('real service health', 'ready', health.status)
-        ctx.record('capabilities supported count', 7, capabilities.supported.length)
-        ctx.record('capabilities unsupported count', 4, capabilities.unsupported.length)
+        ctx.record('capabilities unsupported count', 0, capabilities.unsupported.length)
         for (const operation of [
           'POST /schedule',
           'POST /enter',
+          'POST /manual-merge',
+          'GET /conflicts',
           'POST /lease/acquire',
+          'POST /lease/renew',
+          'POST /lease/release',
+          'POST /lease/status',
           'POST /resolve',
         ]) {
           ctx.recordTrue(
-            `capability gap ${operation}`,
-            capabilities.unsupported.some((entry) => entry.operation === operation),
+            `capability supported ${operation}`,
+            capabilities.supported.includes(operation),
+          )
+        }
+        for (const command of ['config', 'enter', 'lease', 'conflict', 'merge']) {
+          ctx.recordTrue(
+            `CLI help advertises ${command}`,
+            capabilities.cli.help.includes(`${command}`),
           )
         }
         const baselineA = await agentA.sync()
@@ -796,10 +842,11 @@ async function runRealCliScenarios(args, workDir, evidenceDir) {
         ctx.note('B.write', 'q <- alt, manual sync')
         await agentB.writeFile('q', alt.text)
         const manual = await agentB.manualMerge()
+        ctx.record('manual merge command', 'merge', manual.command)
+        ctx.record('manual merge report flag', true, manual.manual)
         ctx.record('manual merge exit', 0, manual.exit_code)
         ctx.record('manual merge uploads committed', 1, manual.submitted)
         ctx.record('manual merge cursor', 4, manual.cursor)
-        ctx.record('manual merge scheduling gap', 'unsupported_by_cli', manual.scheduling)
         const syncA = await agentA.sync()
         ctx.record('A sync exit', 0, syncA.exit_code)
         ctx.record('A applied q event', 1, syncA.applied)
@@ -811,28 +858,38 @@ async function runRealCliScenarios(args, workDir, evidenceDir) {
     )
 
     scenarios.push(
-      await runScenario('real-cli-upstream-interface-gaps', timeline, async (ctx) => {
-        const probes = [
-          ['/schedule', { policy: '24h' }],
-          ['/enter', {}],
-          ['/lease/acquire', {}],
-          ['/resolve', { conflict_id: '1', action: 'keep-local' }],
-        ]
-        for (const [path, body] of probes) {
-          const response = await fetch(`${agentA.url}${path}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-          })
-          const payload = await response.json()
-          ctx.record(`${path} status`, 501, response.status)
-          ctx.record(`${path} error`, 'unsupported_by_cli', payload.error)
+      await runScenario('real-cli-interfaces-supported', timeline, async (ctx) => {
+        ctx.record('capabilities unsupported count', 0, capabilities.unsupported.length)
+        for (const operation of [
+          'POST /schedule',
+          'POST /enter',
+          'POST /manual-merge',
+          'GET /conflicts',
+          'POST /lease/acquire',
+          'POST /lease/renew',
+          'POST /lease/release',
+          'POST /lease/status',
+          'POST /resolve',
+        ]) {
           ctx.recordTrue(
-            `${path} has minimal upstream request`,
-            typeof payload.upstream_request === 'string' && payload.upstream_request.length > 0,
+            `supported ${operation}`,
+            capabilities.supported.includes(operation),
           )
-          ctx.note('upstream-gap', `${path}: ${payload.upstream_request}`)
         }
+        const leaseStatus = await agentA.lease('status')
+        ctx.record('lease status CLI exit', 0, leaseStatus.exit_code)
+        ctx.recordTrue('lease status returns CLI payload', Boolean(leaseStatus.payload))
+        const conflicts = await agentB.listConflicts()
+        ctx.record('conflict list CLI exit', 0, conflicts.exit_code)
+        ctx.recordTrue('conflict list returns array', Array.isArray(conflicts.conflicts))
+        ctx.recordTrue(
+          'conflict list reports p',
+          conflicts.conflicts.some((conflict) => conflict.path === 'p'),
+        )
+        ctx.note(
+          'interfaces',
+          `lease status exit ${leaseStatus.exit_code}; conflict list exit ${conflicts.exit_code}`,
+        )
       }),
     )
 
@@ -910,6 +967,7 @@ async function runRealCliScenarios(args, workDir, evidenceDir) {
           capabilities: {
             supported: capabilities.supported,
             unsupported: capabilities.unsupported,
+            limitations: capabilities.limitations,
             notes: capabilities.notes,
           },
           service_health: await serverRequest(serverUrl, '/healthz', args.tokenA),
@@ -918,6 +976,459 @@ async function runRealCliScenarios(args, workDir, evidenceDir) {
           sqlite_a: { path: sqliteA, sha256: finalHashes.sqlite_a_sha256 },
           sqlite_b: { path: sqliteB, sha256: finalHashes.sqlite_b_sha256 },
         }
+      }),
+    )
+
+    const keepRemoteLocal = textContent('keep-remote-B-local\n')
+    const keepRemoteRemote = textContent('keep-remote-A-remote\n')
+    const mergeLocal = textContent('merge-B-local\n')
+    const mergeRemote = textContent('merge-A-remote\n')
+    const mergeResult = textContent('merge-result-both-sides\n')
+    const deleteLocal = textContent('accept-delete-B-local\n')
+
+    scenarios.push(
+      await runScenario('real-cli-conflict-keep-local', timeline, async (ctx) => {
+        const baseCursor = (await agentB.getState()).cursor
+        const listed = await agentB.listConflicts()
+        ctx.record('conflict list CLI exit', 0, listed.exit_code)
+        const pConflicts = listed.conflicts.filter((conflict) => conflict.path === 'p')
+        ctx.recordTrue('open conflict for p exists', pConflicts.length > 0)
+        ctx.recordTrue(
+          'conflict ids are positive integers',
+          pConflicts.every((conflict) => Number.isInteger(Number(conflict.id)) && Number(conflict.id) > 0),
+        )
+        const first = pConflicts[0]
+        ctx.record('conflict local sha256', stale.sha256, first.local_sha256)
+        ctx.record('conflict remote sha256', v10.sha256, first.remote_sha256)
+        ctx.record('conflict status', 'open', first.resolved ? 'resolved' : 'open')
+        ctx.record(
+          'conflict local copy sha256',
+          stale.sha256,
+          await conflictCopySha256(projectB, first.local_copy),
+        )
+        ctx.record(
+          'conflict remote copy sha256',
+          v10.sha256,
+          await conflictCopySha256(projectB, first.remote_copy),
+        )
+        ctx.metrics.keep_local_conflict_count = pConflicts.length
+
+        const resolved = await resolveAllForPath(agentB, 'p', 'keep-local')
+        ctx.record('resolved conflict records', pConflicts.length, resolved.results.length)
+        ctx.recordTrue(
+          'all keep-local resolves ok',
+          resolved.results.every((result) => result.ok),
+        )
+        const last = resolved.last
+        ctx.record('resolve action', 'keep-local', last.resolve.action)
+        ctx.record('resolve path', 'p', last.resolve.path)
+        ctx.record('resolve local sha256', stale.sha256, last.resolve.local_sha256)
+        ctx.recordTrue('resolve ran a real sync', Boolean(last.sync))
+        ctx.record('post-resolve sync exit', 0, last.sync.exit_code)
+        ctx.record('post-resolve uploads committed', 1, last.sync.submitted)
+        ctx.record('B cursor after keep-local', baseCursor + 1, last.sync.cursor)
+        ctx.record(
+          'B p sha256 after keep-local',
+          stale.sha256,
+          (await agentB.readFile('p')).sha256,
+        )
+        const syncA = await agentA.sync()
+        ctx.record('A applied keep-local', 1, syncA.applied)
+        ctx.record('A cursor after keep-local', baseCursor + 1, syncA.cursor)
+        ctx.record(
+          'A p sha256 after keep-local',
+          stale.sha256,
+          (await agentA.readFile('p')).sha256,
+        )
+        ctx.record(
+          'keep-local copies unchanged',
+          true,
+          (await conflictCopySha256(projectB, first.local_copy)) === stale.sha256 &&
+            (await conflictCopySha256(projectB, first.remote_copy)) === v10.sha256,
+        )
+      }),
+    )
+
+    scenarios.push(
+      await runScenario('real-cli-conflict-keep-remote', timeline, async (ctx) => {
+        const baseCursor = (await agentB.getState()).cursor
+        await agentB.disconnect()
+        await agentB.writeFile('p', keepRemoteLocal.text)
+        const offline = await agentB.sync()
+        ctx.record('B offline sync exit', 3, offline.exit_code)
+        ctx.record('B cursor while offline', baseCursor, offline.cursor)
+
+        await agentA.writeFile('p', keepRemoteRemote.text)
+        const syncARemote = await agentA.sync()
+        ctx.record('A remote upload exit', 0, syncARemote.exit_code)
+        ctx.record('A remote upload committed', 1, syncARemote.submitted)
+        ctx.record('A cursor after remote upload', baseCursor + 1, syncARemote.cursor)
+
+        const reconnected = await agentB.reconnect()
+        ctx.record('B reconnect exit', 0, reconnected.exit_code)
+        ctx.recordTrue('B reconnect reports conflict', reconnected.conflicts >= 1)
+        ctx.record('B cursor after reconnect', baseCursor + 1, reconnected.cursor)
+
+        const pConflicts = (await agentB.listConflicts()).conflicts.filter(
+          (conflict) => conflict.path === 'p',
+        )
+        ctx.recordTrue('keep-remote conflict for p exists', pConflicts.length > 0)
+        const first = pConflicts[0]
+        ctx.record('keep-remote local sha256', keepRemoteLocal.sha256, first.local_sha256)
+        ctx.record('keep-remote remote sha256', keepRemoteRemote.sha256, first.remote_sha256)
+        ctx.record(
+          'keep-remote local copy sha256',
+          keepRemoteLocal.sha256,
+          await conflictCopySha256(projectB, first.local_copy),
+        )
+        ctx.record(
+          'keep-remote remote copy sha256',
+          keepRemoteRemote.sha256,
+          await conflictCopySha256(projectB, first.remote_copy),
+        )
+        ctx.metrics.keep_remote_conflict_count = pConflicts.length
+
+        const resolved = await resolveAllForPath(agentB, 'p', 'keep-remote')
+        ctx.recordTrue(
+          'all keep-remote resolves ok',
+          resolved.results.every((result) => result.ok),
+        )
+        const last = resolved.last
+        ctx.record('resolve action', 'keep-remote', last.resolve.action)
+        ctx.record('post-resolve sync exit', 0, last.sync.exit_code)
+        ctx.record('post-resolve uploads committed', 0, last.sync.submitted)
+        ctx.record('B cursor after keep-remote', baseCursor + 1, last.sync.cursor)
+        ctx.record(
+          'B p sha256 after keep-remote',
+          keepRemoteRemote.sha256,
+          (await agentB.readFile('p')).sha256,
+        )
+        ctx.record(
+          'A p sha256 after keep-remote',
+          keepRemoteRemote.sha256,
+          (await agentA.readFile('p')).sha256,
+        )
+      }),
+    )
+
+    scenarios.push(
+      await runScenario('real-cli-conflict-merge', timeline, async (ctx) => {
+        const baseCursor = (await agentB.getState()).cursor
+        await agentB.disconnect()
+        await agentB.writeFile('p', mergeLocal.text)
+        const offline = await agentB.sync()
+        ctx.record('B offline sync exit', 3, offline.exit_code)
+        ctx.record('B cursor while offline', baseCursor, offline.cursor)
+
+        await agentA.writeFile('p', mergeRemote.text)
+        const syncARemote = await agentA.sync()
+        ctx.record('A remote upload exit', 0, syncARemote.exit_code)
+        ctx.record('A remote upload committed', 1, syncARemote.submitted)
+        ctx.record('A cursor after remote upload', baseCursor + 1, syncARemote.cursor)
+
+        const reconnected = await agentB.reconnect()
+        ctx.record('B reconnect exit', 0, reconnected.exit_code)
+        ctx.recordTrue('B reconnect reports conflict', reconnected.conflicts >= 1)
+        ctx.record('B cursor after reconnect', baseCursor + 1, reconnected.cursor)
+
+        const pConflicts = (await agentB.listConflicts()).conflicts.filter(
+          (conflict) => conflict.path === 'p',
+        )
+        ctx.recordTrue('merge conflict for p exists', pConflicts.length > 0)
+        const first = pConflicts[0]
+        ctx.record('merge local sha256', mergeLocal.sha256, first.local_sha256)
+        ctx.record('merge remote sha256', mergeRemote.sha256, first.remote_sha256)
+        ctx.metrics.merge_conflict_count = pConflicts.length
+
+        const resolved = await resolveAllForPath(agentB, 'p', 'merge', mergeResult.text)
+        ctx.recordTrue(
+          'all merge resolves ok',
+          resolved.results.every((result) => result.ok),
+        )
+        const last = resolved.last
+        ctx.record('resolve action', 'merge', last.resolve.action)
+        ctx.record('merged file sha256', mergeResult.sha256, last.merged_sha256)
+        ctx.record('post-resolve sync exit', 0, last.sync.exit_code)
+        ctx.record('post-resolve uploads committed', 1, last.sync.submitted)
+        ctx.record('B cursor after merge', baseCursor + 2, last.sync.cursor)
+        ctx.record(
+          'B p sha256 after merge',
+          mergeResult.sha256,
+          (await agentB.readFile('p')).sha256,
+        )
+        const syncA = await agentA.sync()
+        ctx.record('A applied merge', 1, syncA.applied)
+        ctx.record('A cursor after merge', baseCursor + 2, syncA.cursor)
+        ctx.record(
+          'A p sha256 after merge',
+          mergeResult.sha256,
+          (await agentA.readFile('p')).sha256,
+        )
+      }),
+    )
+
+    scenarios.push(
+      await runScenario('real-cli-conflict-accept-delete', timeline, async (ctx) => {
+        const baseCursor = (await agentB.getState()).cursor
+        await agentB.disconnect()
+        await agentB.writeFile('p', deleteLocal.text)
+        const offline = await agentB.sync()
+        ctx.record('B offline sync exit', 3, offline.exit_code)
+        ctx.record('B cursor while offline', baseCursor, offline.cursor)
+
+        const deletedA = await agentA.deleteFile('p')
+        ctx.record('A delete local file', true, deletedA.deleted)
+        const syncADelete = await agentA.sync()
+        ctx.record('A delete sync exit', 0, syncADelete.exit_code)
+        ctx.record('A delete upload committed', 1, syncADelete.submitted)
+        ctx.record('A cursor after delete', baseCursor + 1, syncADelete.cursor)
+
+        const reconnected = await agentB.reconnect()
+        ctx.record('B reconnect exit', 0, reconnected.exit_code)
+        ctx.recordTrue('B reconnect reports conflict', reconnected.conflicts >= 1)
+        ctx.record('B cursor after reconnect', baseCursor + 1, reconnected.cursor)
+        ctx.record('B main path preserved', true, await pathExists(join(projectB, 'p')))
+
+        const pConflicts = (await agentB.listConflicts()).conflicts.filter(
+          (conflict) => conflict.path === 'p',
+        )
+        ctx.recordTrue('accept-delete conflict for p exists', pConflicts.length > 0)
+        const first = pConflicts[0]
+        ctx.record('accept-delete local sha256', deleteLocal.sha256, first.local_sha256)
+        ctx.record('accept-delete remote sha256', null, first.remote_sha256)
+        ctx.record('accept-delete remote deleted flag', true, first.remote_deleted)
+        const remoteMarker = JSON.parse(
+          await readFile(join(projectB, '.lanxi-sync', first.remote_copy), 'utf8'),
+        )
+        ctx.record('accept-delete remote marker', true, remoteMarker.remote_deleted)
+        ctx.record(
+          'accept-delete local copy sha256',
+          deleteLocal.sha256,
+          await conflictCopySha256(projectB, first.local_copy),
+        )
+        ctx.metrics.accept_delete_conflict_count = pConflicts.length
+
+        const resolved = await resolveAllForPath(agentB, 'p', 'accept-delete')
+        ctx.recordTrue(
+          'all accept-delete resolves ok',
+          resolved.results.every((result) => result.ok),
+        )
+        const last = resolved.last
+        ctx.record('resolve action', 'accept-delete', last.resolve.action)
+        ctx.record('post-resolve sync exit', 0, last.sync.exit_code)
+        ctx.record('post-resolve uploads committed', 0, last.sync.submitted)
+        ctx.record('B cursor after accept-delete', baseCursor + 1, last.sync.cursor)
+        ctx.record('B p deleted', false, await pathExists(join(projectB, 'p')))
+        ctx.record('A p deleted', false, await pathExists(join(projectA, 'p')))
+      }),
+    )
+
+    scenarios.push(
+      await runScenario('real-cli-four-tier-scheduling-and-manual-merge', timeline, async (ctx) => {
+        const startCursor = (await agentB.getState()).cursor
+        const high = await agentB.setPolicy('high')
+        ctx.record('high policy', 'high', high.policy)
+        ctx.recordTrue('high is due immediately', high.schedule?.due === true)
+        const highFile = textContent('schedule-high\n')
+        await agentB.writeFile('s-high', highFile.text)
+        const highSync = await agentB.scheduledSync()
+        ctx.record('high scheduled skipped', false, highSync.skipped)
+        ctx.record('high scheduled exit', 0, highSync.exit_code)
+        ctx.record('high scheduled uploads', 1, highSync.submitted)
+        ctx.record('cursor after high', startCursor + 1, highSync.cursor)
+
+        const twelve = await agentB.setPolicy('12h')
+        const nowSeconds = Math.floor(Date.now() / 1000)
+        ctx.record('12h policy', '12h', twelve.policy)
+        ctx.recordTrue(
+          '12h next_due_at is about 12 hours ahead',
+          twelve.next_due_at >= nowSeconds + 11 * 3600 &&
+            twelve.next_due_at <= nowSeconds + 12 * 3600 + 120,
+        )
+        const twelveFile = textContent('schedule-12h\n')
+        await agentB.writeFile('s-12h', twelveFile.text)
+        const skip12 = await agentB.scheduledSync()
+        ctx.record('12h scheduled skipped', true, skip12.skipped)
+        ctx.record('12h skip reason', 'not_due', skip12.reason)
+        ctx.record('12h cursor unchanged', startCursor + 1, skip12.cursor)
+
+        const twentyFour = await agentB.setPolicy('24h')
+        ctx.record('24h policy', '24h', twentyFour.policy)
+        ctx.recordTrue(
+          '24h next_due_at is about 24 hours ahead',
+          twentyFour.next_due_at >= nowSeconds + 23 * 3600 &&
+            twentyFour.next_due_at <= nowSeconds + 24 * 3600 + 120,
+        )
+        const twentyFourFile = textContent('schedule-24h\n')
+        await agentB.writeFile('s-24h', twentyFourFile.text)
+        const skip24 = await agentB.scheduledSync()
+        ctx.record('24h scheduled skipped', true, skip24.skipped)
+        ctx.record('24h skip reason', 'not_due', skip24.reason)
+        ctx.record('24h cursor unchanged', startCursor + 1, skip24.cursor)
+
+        const manual = await agentB.manualMerge()
+        ctx.record('manual merge command', 'merge', manual.command)
+        ctx.record('manual merge report flag', true, manual.manual)
+        ctx.record('manual merge exit', 0, manual.exit_code)
+        ctx.record('manual merge uploads pending 12h/24h', 2, manual.submitted)
+        ctx.record('cursor after manual merge', startCursor + 3, manual.cursor)
+        ctx.recordTrue(
+          '24h next_due_at refreshed after manual success',
+          manual.state?.schedule?.next_due_at >= nowSeconds + 23 * 3600,
+        )
+        const syncA1 = await agentA.sync()
+        ctx.record('A applied scheduled/manual files', 3, syncA1.applied)
+        ctx.record('A cursor after manual merge', startCursor + 3, syncA1.cursor)
+        ctx.record(
+          'A s-12h sha256',
+          twelveFile.sha256,
+          (await agentA.readFile('s-12h')).sha256,
+        )
+        ctx.record(
+          'A s-24h sha256',
+          twentyFourFile.sha256,
+          (await agentA.readFile('s-24h')).sha256,
+        )
+
+        const enterPolicy = await agentB.setPolicy('on-enter')
+        ctx.record('on-enter policy', 'on-enter', enterPolicy.policy)
+        ctx.record('on-enter not due before enter', false, enterPolicy.schedule?.due)
+        const enterFile = textContent('schedule-enter\n')
+        await agentB.writeFile('s-enter', enterFile.text)
+        const enterResult = await agentB.enterProject(3000)
+        ctx.record('on-enter CLI entered', true, enterResult.entered)
+        ctx.recordTrue(
+          'on-enter recorded enter time',
+          Number.isInteger(enterResult.schedule?.enter_requested_at),
+        )
+        ctx.recordTrue('on-enter waited for delay', enterResult.elapsed_ms >= 2800)
+        ctx.recordTrue('on-enter ran a real sync', Boolean(enterResult.report))
+        ctx.record('on-enter uploads', 1, enterResult.report?.uploads_committed)
+        ctx.record('on-enter cursor', startCursor + 4, enterResult.state?.cursor)
+        ctx.metrics.on_enter_elapsed_ms = enterResult.elapsed_ms
+        const syncA2 = await agentA.sync()
+        ctx.record('A applied on-enter file', 1, syncA2.applied)
+        ctx.record(
+          'A s-enter sha256',
+          enterFile.sha256,
+          (await agentA.readFile('s-enter')).sha256,
+        )
+
+        await runProcess('git', ['checkout', '-q', '-b', 'feature'], { cwd: projectB })
+        const branchFile = textContent('schedule-branch-blocked\n')
+        await agentB.writeFile('s-branch', branchFile.text)
+        const branchMerge = await agentB.manualMerge()
+        ctx.record('branch-blocked merge exit', 2, branchMerge.exit_code)
+        ctx.record('branch-blocked paused', true, branchMerge.report?.paused)
+        ctx.recordTrue(
+          'branch-blocked reason',
+          String(branchMerge.report?.paused_reason ?? '').includes('branch_mismatch'),
+        )
+        ctx.record('branch-blocked uploads', 0, branchMerge.submitted)
+        ctx.record('branch-blocked cursor unchanged', startCursor + 4, branchMerge.cursor)
+        await runProcess('git', ['checkout', '-q', 'main'], { cwd: projectB })
+
+        const held = await agentA.lease('acquire')
+        ctx.record('A lease acquired for write-permission check', true, held.ok)
+        const leaseFile = textContent('schedule-lease-held\n')
+        await agentB.writeFile('s-lease', leaseFile.text)
+        const leaseBlocked = await agentB.manualMerge()
+        ctx.record('lease-held merge exit', 3, leaseBlocked.exit_code)
+        ctx.recordTrue(
+          'lease-held merge reports lease_held',
+          (leaseBlocked.report?.errors ?? []).some((message) =>
+            String(message).includes('lease_held'),
+          ),
+        )
+        ctx.record('lease-held merge uploads', 0, leaseBlocked.submitted)
+        ctx.record('lease-held cursor unchanged', startCursor + 4, leaseBlocked.cursor)
+        const released = await agentA.lease('release')
+        ctx.record('A lease released for write-permission check', true, released.ok)
+        const retry = await agentB.manualMerge()
+        ctx.record('merge after release exit', 0, retry.exit_code)
+        ctx.record('merge after release uploads', 2, retry.submitted)
+        ctx.record('cursor after branch/lease files', startCursor + 6, retry.cursor)
+
+        const syncA3 = await agentA.sync()
+        ctx.record('A applied branch/lease files', 2, syncA3.applied)
+        ctx.record('A cursor after branch/lease files', startCursor + 6, syncA3.cursor)
+        ctx.record(
+          'A s-branch sha256',
+          branchFile.sha256,
+          (await agentA.readFile('s-branch')).sha256,
+        )
+        ctx.record(
+          'A s-lease sha256',
+          leaseFile.sha256,
+          (await agentA.readFile('s-lease')).sha256,
+        )
+        ctx.metrics.schedule_events = 6
+      }),
+    )
+
+    scenarios.push(
+      await runScenario('real-cli-lease-lifecycle-and-fencing', timeline, async (ctx) => {
+        const initial = await agentA.lease('status')
+        ctx.record('lease status CLI exit', 0, initial.exit_code)
+        ctx.record('no persisted lease before acquire', null, initial.lease)
+
+        const acquired = await agentA.lease('acquire')
+        ctx.record('A lease acquire exit', 0, acquired.exit_code)
+        ctx.recordTrue('A lease acquire ok', acquired.ok)
+        ctx.recordTrue('A lease has id', Boolean(acquired.lease?.lease_id))
+        ctx.recordTrue('A lease has fencing token', Number(acquired.lease?.fencing_token) > 0)
+        const tokenA = acquired.lease.fencing_token
+
+        const renewed = await agentA.lease('renew')
+        ctx.record('A lease renew exit', 0, renewed.exit_code)
+        ctx.record('A lease renew same id', acquired.lease.lease_id, renewed.lease?.lease_id)
+        ctx.recordTrue(
+          'A lease renew extends expiry',
+          renewed.lease?.expires_at >= acquired.lease.expires_at,
+        )
+
+        const heldByB = await agentB.lease('acquire')
+        ctx.record('B lease acquire while A holds exit', 1, heldByB.exit_code)
+        ctx.record('B lease acquire while A holds ok', false, heldByB.ok)
+        ctx.recordTrue(
+          'B lease acquire reports lease_held',
+          String(heldByB.error ?? '').includes('lease_held'),
+        )
+
+        const expiresAt = renewed.lease?.expires_at ?? Math.floor(Date.now() / 1000) + 31
+        const waitMs = Math.max(
+          0,
+          (expiresAt - Math.floor(Date.now() / 1000) + 2) * 1000,
+        )
+        ctx.note('lease.wait', `wait ${waitMs} ms for A lease expiry`)
+        ctx.metrics.lease_wait_ms = waitMs
+        await new Promise((resolvePromise) => setTimeout(resolvePromise, waitMs))
+
+        const acquiredB = await agentB.lease('acquire')
+        ctx.record('B lease acquire after expiry exit', 0, acquiredB.exit_code)
+        ctx.recordTrue('B lease acquire after expiry ok', acquiredB.ok)
+        ctx.recordTrue(
+          'B fencing token is newer',
+          Number(acquiredB.lease?.fencing_token) > tokenA,
+        )
+
+        const staleRenew = await agentA.lease('renew')
+        ctx.record('stale A lease renew exit', 1, staleRenew.exit_code)
+        ctx.record('stale A lease renew ok', false, staleRenew.ok)
+        ctx.recordTrue(
+          'old writer rejected with lease_fenced/lease_expired',
+          /lease_(fenced|expired)/.test(String(staleRenew.error ?? '')),
+        )
+        ctx.metrics.stale_lease_error = String(staleRenew.error ?? '')
+
+        const releasedB = await agentB.lease('release')
+        ctx.record('B lease release exit', 0, releasedB.exit_code)
+        ctx.recordTrue('B lease release ok', releasedB.ok)
+        ctx.record(
+          'B released lease id',
+          acquiredB.lease.lease_id,
+          releasedB.lease?.lease_id,
+        )
       }),
     )
   } finally {
@@ -961,7 +1472,7 @@ async function runRealCliScenarios(args, workDir, evidenceDir) {
     timeline,
     finalHashes,
     realIntegration:
-      'real lanxi-sync CLI (A0) ↔ real Go service (B0) ↔ PostgreSQL; scheduling, standalone lease and conflict-resolution commands pending upstream',
+      'real lanxi-sync CLI (A0) ↔ real Go service (B0) ↔ PostgreSQL; four-tier scheduling/manual merge, standalone lease lifecycle/fencing and conflict resolution exercised through the real CLI',
     realCli,
     pendingUpstream,
   }

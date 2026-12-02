@@ -1,0 +1,21 @@
+C1 fixed sample checks — 17/17 passed
+protocol lanxi.v0-draft.1 fixture B0-F0-v1
+fixtures.json sha256 d14751e1e432dd6f784e4dbb7926d4ecaed2c7d40f592a6813721b1538b874e8
+
+PASS fixtures / contents sha256 and size match B0 bytes
+PASS protocol / canonical request digest matches all fixtures
+PASS samples / waiting (schedule) is distinct from conflict
+PASS samples / waiting (lease) shows write access blocked
+PASS samples / write failure keeps cursor and forbids ACK
+PASS samples / conflict shows both sides with hashes
+PASS samples / remote deletion vs local edit is a conflict
+PASS samples / recovered apply record returns to synced
+PASS samples / snapshot reconciliation states
+PASS schedule / four policies and manual merge
+PASS recovery / apply record target / baseline / third content
+PASS conflict / keep local rebases on latest remote version
+PASS conflict / keep remote and accept delete
+PASS conflict / merge hashes merged bytes and rebases
+PASS conflict / remote movement reopens a resolved conflict
+PASS recovery / snapshot G6 flow
+PASS state / phase precedence and ACK blocking

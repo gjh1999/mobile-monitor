@@ -1,0 +1,289 @@
+{
+  "manifest": {
+    "workspace_id": "workspace_C1",
+    "branch": "main",
+    "snapshot_id": "snap_C1_15",
+    "snapshot_seq": 15,
+    "head_seq": 15,
+    "retention_until": 1796299952,
+    "entries": [
+      {
+        "path": "p",
+        "version": 8,
+        "sha256": null,
+        "size": 0,
+        "deleted": true
+      },
+      {
+        "path": "q",
+        "version": 1,
+        "sha256": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+        "size": 40,
+        "deleted": false
+      },
+      {
+        "path": "s-12h",
+        "version": 1,
+        "sha256": "f33d59904179355d57467ed7c557e4bd0f322922887131b78e12a87c68c65f81",
+        "size": 13,
+        "deleted": false
+      },
+      {
+        "path": "s-24h",
+        "version": 1,
+        "sha256": "0a81ac575e54aa11fbd6c5eb181b4acda60c4cb426badd8ee34e45bc674a51b8",
+        "size": 13,
+        "deleted": false
+      },
+      {
+        "path": "s-branch",
+        "version": 1,
+        "sha256": "3824397be33fbd78cbe7223a13b89f03e247368cbdf962aab29a949c97c046df",
+        "size": 24,
+        "deleted": false
+      },
+      {
+        "path": "s-enter",
+        "version": 1,
+        "sha256": "1d6e88382d8255af9bbc7dcb7edf9d6e30f31d698805f5288bbd934222272d93",
+        "size": 15,
+        "deleted": false
+      },
+      {
+        "path": "s-high",
+        "version": 1,
+        "sha256": "470013a00a2488f0b2162c2dffb7e74827cbda85f3cf70b48839fdee7fca23c7",
+        "size": 14,
+        "deleted": false
+      },
+      {
+        "path": "s-lease",
+        "version": 1,
+        "sha256": "b967b6d8e3b1725f3a29f21758b7fc5b65627c588d524cd9ec674fbbf32c3866",
+        "size": 20,
+        "deleted": false
+      }
+    ],
+    "next_cursor": null
+  },
+  "events": {
+    "workspace_id": "workspace_C1",
+    "stream": "files",
+    "after_seq": 0,
+    "head_seq": 15,
+    "events": [
+      {
+        "event_id": "evt_workspace_C1_files_1",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 1,
+        "device_id": "device_C1A",
+        "event_type": "file.created",
+        "path": "p",
+        "base_version": 0,
+        "new_version": 1,
+        "sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+        "size": 39,
+        "timestamp": 1796213507
+      },
+      {
+        "event_id": "evt_workspace_C1_files_2",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 2,
+        "device_id": "device_C1A",
+        "event_type": "file.updated",
+        "path": "p",
+        "base_version": 1,
+        "new_version": 2,
+        "sha256": "f797a7d603f4faff75e71520cf00e209050216ee3eda929ddffa51021d1e5fdb",
+        "size": 39,
+        "timestamp": 1796213507
+      },
+      {
+        "event_id": "evt_workspace_C1_files_3",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 3,
+        "device_id": "device_C1A",
+        "event_type": "file.updated",
+        "path": "p",
+        "base_version": 2,
+        "new_version": 3,
+        "sha256": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+        "size": 40,
+        "timestamp": 1796213508
+      },
+      {
+        "event_id": "evt_workspace_C1_files_4",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 4,
+        "device_id": "device_C1B",
+        "event_type": "file.created",
+        "path": "q",
+        "base_version": 0,
+        "new_version": 1,
+        "sha256": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+        "size": 40,
+        "timestamp": 1796213508
+      },
+      {
+        "event_id": "evt_workspace_C1_files_5",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 5,
+        "device_id": "device_C1B",
+        "event_type": "file.updated",
+        "path": "p",
+        "base_version": 3,
+        "new_version": 4,
+        "sha256": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c",
+        "size": 37,
+        "timestamp": 1796213509
+      },
+      {
+        "event_id": "evt_workspace_C1_files_6",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 6,
+        "device_id": "device_C1A",
+        "event_type": "file.updated",
+        "path": "p",
+        "base_version": 4,
+        "new_version": 5,
+        "sha256": "6bf7c6b80e9533dc8b23bf9b9fcb238bdc2c938a1e49ff922d9794fa44bbf1e3",
+        "size": 21,
+        "timestamp": 1796213510
+      },
+      {
+        "event_id": "evt_workspace_C1_files_7",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 7,
+        "device_id": "device_C1A",
+        "event_type": "file.updated",
+        "path": "p",
+        "base_version": 5,
+        "new_version": 6,
+        "sha256": "e6a119af90645da7cdd4fed22da8d5ff65f2f096531aef5bb55b4723ba8defe0",
+        "size": 15,
+        "timestamp": 1796213511
+      },
+      {
+        "event_id": "evt_workspace_C1_files_8",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 8,
+        "device_id": "device_C1B",
+        "event_type": "file.updated",
+        "path": "p",
+        "base_version": 6,
+        "new_version": 7,
+        "sha256": "5944b513a17b721f5369cf4c58d48a32683ee6782a94182a6efc29725df49fa5",
+        "size": 24,
+        "timestamp": 1796213511
+      },
+      {
+        "event_id": "evt_workspace_C1_files_9",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 9,
+        "device_id": "device_C1A",
+        "event_type": "file.deleted",
+        "path": "p",
+        "base_version": 7,
+        "new_version": 8,
+        "sha256": null,
+        "size": 0,
+        "deleted": true,
+        "timestamp": 1796213512
+      },
+      {
+        "event_id": "evt_workspace_C1_files_10",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 10,
+        "device_id": "device_C1B",
+        "event_type": "file.created",
+        "path": "s-high",
+        "base_version": 0,
+        "new_version": 1,
+        "sha256": "470013a00a2488f0b2162c2dffb7e74827cbda85f3cf70b48839fdee7fca23c7",
+        "size": 14,
+        "timestamp": 1796213513
+      },
+      {
+        "event_id": "evt_workspace_C1_files_11",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 11,
+        "device_id": "device_C1B",
+        "event_type": "file.created",
+        "path": "s-12h",
+        "base_version": 0,
+        "new_version": 1,
+        "sha256": "f33d59904179355d57467ed7c557e4bd0f322922887131b78e12a87c68c65f81",
+        "size": 13,
+        "timestamp": 1796213514
+      },
+      {
+        "event_id": "evt_workspace_C1_files_12",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 12,
+        "device_id": "device_C1B",
+        "event_type": "file.created",
+        "path": "s-24h",
+        "base_version": 0,
+        "new_version": 1,
+        "sha256": "0a81ac575e54aa11fbd6c5eb181b4acda60c4cb426badd8ee34e45bc674a51b8",
+        "size": 13,
+        "timestamp": 1796213514
+      },
+      {
+        "event_id": "evt_workspace_C1_files_13",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 13,
+        "device_id": "device_C1B",
+        "event_type": "file.created",
+        "path": "s-enter",
+        "base_version": 0,
+        "new_version": 1,
+        "sha256": "1d6e88382d8255af9bbc7dcb7edf9d6e30f31d698805f5288bbd934222272d93",
+        "size": 15,
+        "timestamp": 1796213517
+      },
+      {
+        "event_id": "evt_workspace_C1_files_14",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 14,
+        "device_id": "device_C1B",
+        "event_type": "file.created",
+        "path": "s-branch",
+        "base_version": 0,
+        "new_version": 1,
+        "sha256": "3824397be33fbd78cbe7223a13b89f03e247368cbdf962aab29a949c97c046df",
+        "size": 24,
+        "timestamp": 1796213518
+      },
+      {
+        "event_id": "evt_workspace_C1_files_15",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 15,
+        "device_id": "device_C1B",
+        "event_type": "file.created",
+        "path": "s-lease",
+        "base_version": 0,
+        "new_version": 1,
+        "sha256": "b967b6d8e3b1725f3a29f21758b7fc5b65627c588d524cd9ec674fbbf32c3866",
+        "size": 20,
+        "timestamp": 1796213518
+      }
+    ],
+    "has_more": false
+  }
+}

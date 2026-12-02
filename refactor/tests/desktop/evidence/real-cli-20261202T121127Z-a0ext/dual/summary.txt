@@ -1,0 +1,20 @@
+C1 dual-client acceptance — real-cli — ALL PASSED
+protocol lanxi.v0-draft.1 fixture B0-F0-v1
+scenarios 13, assertions 277, failed 0
+fixtures.json sha256 d14751e1e432dd6f784e4dbb7926d4ecaed2c7d40f592a6813721b1538b874e8
+
+PASS real-cli-preflight (1215.98 ms, 35 assertions)
+PASS real-cli-save-a-to-b (1345.74 ms, 10 assertions)
+PASS real-cli-disconnect-reconnect (389.83 ms, 13 assertions)
+PASS real-cli-conflict-both-sides (780.67 ms, 18 assertions)
+PASS real-cli-manual-merge-sync (289.71 ms, 9 assertions)
+PASS real-cli-interfaces-supported (139.28 ms, 15 assertions)
+PASS real-cli-server-state (79.34 ms, 16 assertions)
+PASS real-cli-conflict-keep-local (832.03 ms, 22 assertions)
+PASS real-cli-conflict-keep-remote (1114.03 ms, 20 assertions)
+PASS real-cli-conflict-merge (1302.84 ms, 21 assertions)
+PASS real-cli-conflict-accept-delete (811.18 ms, 23 assertions)
+PASS real-cli-four-tier-scheduling-and-manual-merge (5793.99 ms, 54 assertions)
+PASS real-cli-lease-lifecycle-and-fencing (33729.1 ms, 21 assertions)
+
+real integration: real lanxi-sync CLI (A0) ↔ real Go service (B0) ↔ PostgreSQL; four-tier scheduling/manual merge, standalone lease lifecycle/fencing and conflict resolution exercised through the real CLI

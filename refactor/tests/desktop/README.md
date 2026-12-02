@@ -26,7 +26,7 @@ node ../tests/desktop/run_real_cli_stack.mjs `
 ```
 
 预期：固定样例检查 `17/17`，双客户端夹具验收 `5` 个场景、`55` 项断言全部通过；
-真实 CLI 全栈 `7` 个场景、`103` 项断言全部通过；末行均包含 `ALL PASSED`，退出码 0。
+真实 CLI 全栈 `13` 个场景、`277` 项断言全部通过；末行均包含 `ALL PASSED`，退出码 0。
 
 ## 固定样例检查（run_checks.mjs）
 
@@ -75,16 +75,18 @@ node refactor/tests/desktop/run_dual_client_acceptance.mjs `
 
 | 方法 | 路径 | 语义 |
 |---|---|---|
-| GET | `/state` | 设备、工作区、项目目录、阶段、游标、头部、冲突、租约 |
+| GET | `/state` | 设备、工作区、项目目录、阶段、游标、调度、冲突、租约 |
 | POST | `/file` | `{path, content_base64}` 写入本机文件并登记同步任务 |
 | GET | `/file?path=` | 返回本机文件内容、SHA-256 与大小；不存在返回 404 |
+| POST | `/delete` | `{path}` 删除本机文件，供远端删除冲突用例使用 |
 | POST | `/sync` | 执行一轮拉取/调度；返回应用数、冲突数、游标、阶段、`elapsed_ms` |
 | POST | `/disconnect` / `/reconnect` | 模拟断线与重连；重连应补拉事件 |
-| POST | `/schedule` | `{policy}` 切换四档策略 |
-| POST | `/enter` | 记录进入项目时间，约 5 秒后后台同步 |
-| POST | `/manual-merge` | 手动合流，绕过计时但仍校验分支与写入权 |
-| POST | `/lease/acquire` | 取得写权 |
-| POST | `/resolve` | `{conflict_id, action, merged_text_base64?}` 解决冲突 |
+| POST | `/schedule` | `{policy}` 切换四档策略，返回真实 CLI 的 `next_due_at` |
+| POST | `/enter` | `{delay_ms}` 记录进入项目时间；on-enter 策略下等待后同步 |
+| POST | `/manual-merge` | 执行真实 `merge`，绕过计时但仍校验分支与写入租约 |
+| GET | `/conflicts` | 列出真实 CLI 的未解决冲突 |
+| POST | `/lease/acquire` / `renew` / `release` / `status` | 独立租约操作与视图 |
+| POST | `/resolve` | `{conflict_id, action, merged_text_base64?}` 解决冲突后执行真实 sync |
 
 代理管线自测（本地假代理，不代表真实联调）：
 
@@ -98,41 +100,50 @@ node refactor/tests/desktop/run_dual_client_acceptance.mjs --selftest-agents
 `refactor/docs/protocol-draft/` 为准；夹具协调器与本地假代理只是测试替身，不是服务端或
 A1 客户端实现。
 
-## 真实 lanxi-sync CLI 模式（P1 联调续单）
+## 真实 lanxi-sync CLI 模式（P1 验收续单）
 
 `lanxi_sync_agent.mjs` 是回环验收代理：它启动本地 HTTP 服务实现 `AgentClient`
-契约，并启动一个透明 TCP 转发层指向真实 Go 服务。所有 `/state` 与 `/sync` 字段
-来自真实 `lanxi-sync status/sync --json`；代理不保存、不注入、不伪造同步状态。
-`/disconnect` 直接销毁新连接，CLI 观察到真实连接重置；`/reconnect` 恢复转发后
-执行一次真实同步。真实 CLI 模式只读取 `fixtures.json` 的测试文本与期望 SHA-256
-作为写入内容；不使用 `FixtureCoordinator`、`fake-agent` 或任何夹具同步状态。
+契约，并启动一个透明 TCP 转发层指向真实 Go 服务。所有状态字段来自真实
+`lanxi-sync status/sync/config/enter/lease/conflict --json`；代理不保存、不注入、
+不伪造同步状态。`/disconnect` 直接销毁新连接，CLI 观察到真实连接重置；
+`/reconnect` 恢复转发后执行一次真实同步。真实 CLI 模式只读取 `fixtures.json`
+的测试文本与期望 SHA-256 作为写入内容；不使用 `FixtureCoordinator`、`fake-agent`
+或任何夹具同步状态。
 
 | 代理接口 | 真实动作 |
 |---|---|
-| GET `/state` | `lanxi-sync status --json` |
-| POST `/file`、GET `/file` | 在独立 Git 项目内写入/读取文件；不触发同步 |
+| GET `/state` | `lanxi-sync status --json`（含 `schedule`/`lease` 字段） |
+| POST `/file`、GET `/file`、POST `/delete` | 在独立 Git 项目内写入/读取/删除文件；不触发同步 |
 | POST `/sync` | `lanxi-sync sync --json`，返回退出码、报告与状态 |
 | POST `/disconnect` / `/reconnect` | 切断/恢复透明转发；重连后再执行一次 sync |
-| POST `/manual-merge` | 执行一次真实 sync；CLI 无调度策略，手动合流等价于手动同步 |
+| POST `/schedule` | `lanxi-sync config --policy <policy> --json` |
+| POST `/enter` | `lanxi-sync enter --delay-ms <ms> --json`；on-enter 策略下由 CLI 等待后同步 |
+| POST `/manual-merge` | `lanxi-sync merge --json`，仍校验登记分支与写租约 |
+| GET `/conflicts` | `lanxi-sync conflict list --json` |
+| POST `/lease/acquire` / `renew` / `release` / `status` | 对应 `lanxi-sync lease <action> --json` |
+| POST `/resolve` | `lanxi-sync conflict resolve --conflict-id <id> --action <action> [--file <merged>] --json`，随后执行真实 sync |
 
-以下接口 CLI 尚无命令，代理返回 501 并给出最小上游请求，结果中单列待验：
-
-- `POST /schedule`：四档策略、`next_due_at` 与按策略决定是否上传。
-- `POST /enter`：进入项目事件或进入后延迟同步。
-- `POST /lease/acquire`：独立租约获取/续租/释放与租约视图。
-- `POST /resolve`：冲突列出与解决（keep-local/keep-remote/merge/accept-delete）。
+结果中的 `pending_upstream_interfaces` 预期为空；四档调度、进入后同步、独立租约
+与冲突解决均由真实 CLI 命令支撑。`sync --scheduled` 才按 `next_due_at` 跳过，
+`merge` 手动合流不因 12h/24h 计时被跳过，但仍受分支与写租约约束。
 
 真实 CLI 模式场景（`run_dual_client_acceptance.mjs --lanxi-sync ...`）：
 
 | 场景 | 断言要点 |
 |---|---|
-| real-cli-preflight | 两设备/项目/Git 分支独立；SQLite 状态存在；真实服务 `/healthz`；能力缺口清单；两端基线同步 |
+| real-cli-preflight | 两设备/项目/Git 分支独立；SQLite 状态存在；真实服务 `/healthz`；能力清单全部受支持；两端基线同步 |
 | real-cli-save-a-to-b | A 写入 `p` 并真实 sync 上传；B 真实 sync 拉取；文件哈希与游标；记录端到端耗时 |
 | real-cli-disconnect-reconnect | B 断开后 A 提交 v9；B 离线同步退出码 3 且游标不动；重连补拉 v9；记录耗时 |
 | real-cli-conflict-both-sides | B 离线改 `p`、A 提交 v10；B 重连后服务端 409，双方副本与哈希留存；主路径不被静默覆盖 |
-| real-cli-manual-merge-sync | 真实 sync 上传 `q`；A 拉取；标注调度能力缺口 |
-| real-cli-upstream-interface-gaps | 四个缺失接口均返回 501 与最小上游请求 |
+| real-cli-manual-merge-sync | 真实 `merge` 上传 `q`；A 拉取；报告 `manual=true` |
+| real-cli-interfaces-supported | 能力清单无缺口；`lease status` 与 `conflict list` 由真实 CLI 返回 |
 | real-cli-server-state | 直接读取真实 `manifest`/`events`：`p` v3、`q` v1、事件 1–4；两端 ACK 4 与 SQLite 哈希 |
+| real-cli-conflict-keep-local | `conflict list` 取真实冲突；keep-local 后以最新远端基线重新上传；A/B 字节一致；双方副本未变 |
+| real-cli-conflict-keep-remote | 新冲突 keep-remote 后主路径与 A 均为远端字节；本机副本仍保留 |
+| real-cli-conflict-merge | `--file` 提交合并结果；A/B 均为合并字节；双方原始副本留存 |
+| real-cli-conflict-accept-delete | 远端删除冲突 accept-delete 后 A/B 主路径均删除；本机副本与删除标记留存 |
+| real-cli-four-tier-scheduling-and-manual-merge | high 立即；12h/24h `--scheduled` 跳过且不推进游标；manual merge 上传待传；on-enter 约 3 秒后同步；分支不符与 lease_held 均阻止手动合流 |
+| real-cli-lease-lifecycle-and-fencing | acquire/renew、第二设备 lease_held、到期后新代次取得、旧写入方 renew 被 `lease_fenced` 拒绝、release |
 
 直接对已启动的真实服务运行：
 
@@ -162,10 +173,16 @@ node refactor/tests/desktop/run_dual_client_acceptance.mjs `
   共享输入新增的重命名 `from_new_version` 源路径墓碑由 A1 实现，真实双端联调时补验。
 - `event_id` 按不透明字符串处理，连续性与去重只看 `(stream, seq)`。
 - 对象上传长度由 HTTP 运行时按字节设置，服务端与夹具均以真实字节的 SHA-256 复核。
-- 真实 CLI 模式使用 A0 副本已构建的 `lanxi-sync.exe`（SHA-256 记录在结果与清单中）。
-  A0 正在按联调补充约定更新源码与清单；本轮未在该副本内重新构建 Rust 二进制。
+- 真实 CLI 模式按 A0 副本当前 `refactor/desktop/src-tauri/src/sync/` 源码快照构建
+  `lanxi-sync.exe`（源码清单、二进制 SHA-256 与构建日志记录在证据中）。A0 定版后
+  需用其最终 CLI 参数复跑；若 CLI 参数变化，本目录按新参数调整。
+- 租约 TTL 由 A0 CLI 固定为 30 秒；lease-lifecycle 场景实际等待约 32 秒以取得新
+  fencing token，测试总耗时因此较长。
+- 同一路径在重连时可能同时产生“上传被拒”和“事件应用分叉”两条冲突记录；验收逐条
+  用真实 `conflict resolve` 解决后再检查主路径与双方副本。
 - 真实服务来自 B0 副本当前 `refactor/server/` 工作树快照（HEAD 与逐文件 SHA-256
   记录在 `stack/stack.json`、`stack/server-source-sha256.txt`）。B0 的 cleanup/serve
   跨进程互斥退修不影响本用例的同步路径，但仍属上游待闭合事项。
-- 服务与 CLI 都在回环地址、明文 HTTP 上运行；真实跨设备网络时延、TLS、R51 回切
-  仍待阶段联调，不由本目录的夹具或回环结果代替。
+- 四档调度、独立租约与冲突解决已通过真实 CLI 与真实 Go/PostgreSQL 验证；A0/B0
+  封存最终版本、真实跨设备网络、TLS 与 R51 回切仍待阶段联调，不由本目录的夹具或
+  回环结果代替。
