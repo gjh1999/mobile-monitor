@@ -118,6 +118,26 @@ def verified_summary_event(codex_home, workspace_id, source_id, target_id, item_
     }
 
 
+def handle_native_request(rpc, request, *, state_dir, codex_home):
+    """Handle one local queue operation using the owning Codex connection."""
+    operation = request["operation"]
+    thread_id = request["thread_id"]
+    if operation == "deliver":
+        existing = reconcile_message(rpc, thread_id, item_id=request["item_id"])
+        if existing["state"] == "confirmed":
+            return existing
+        return dispatch_message(rpc, thread_id, request["item_id"], request["content"])
+    if operation == "probe":
+        return reconcile_message(rpc, thread_id, item_id=request["item_id"])
+    if operation == "prepare_delete":
+        check_native_retirement(rpc, thread_id)
+        return {"state": "ready"}
+    if operation == "clear_native":
+        apply_native_tombstone(state_dir, codex_home, thread_id)
+        return {"state": "confirmed"}
+    raise ValueError("unsupported native conversation operation")
+
+
 def project_thread(thread, workspace_id):
     events = []
     if not isinstance(thread.get("id"), str) or not thread["id"]:

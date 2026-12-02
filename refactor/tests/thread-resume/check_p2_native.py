@@ -16,7 +16,8 @@ from run_c0_thread_resume import FixtureHandler, PROMPT_A, write_codex_config
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from codex_mirror import (
     apply_native_tombstone, check_native_retirement, dispatch_message,
-    prepare_retirement_summary, project_thread, reconcile_message, verified_summary_event,
+    handle_native_request, prepare_retirement_summary, project_thread, reconcile_message,
+    verified_summary_event,
 )
 from session_retirement import _has_context, local_version
 from universal_rpc import UniversalRPC
@@ -73,6 +74,8 @@ def run(root, port):
     try:
         receipt = reconcile_message(rpc, thread_id, item_id=item_id)
         assert receipt["state"] == "confirmed", receipt
+        request = {"operation": "deliver", "thread_id": thread_id, "item_id": item_id, "content": PROMPT_A}
+        assert handle_native_request(rpc, request, state_dir=root, codex_home=home) == receipt
         after = project_thread(read_thread(rpc, thread_id), "p2-fixture")
         assert after == before
         assert sum(event["item_id"] == item_id for event in after) == 1
