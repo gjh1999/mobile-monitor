@@ -22,6 +22,7 @@ from check_p2_native import (
 )
 from p2_native_bridge import wait_for_idle
 from run_c0_thread_resume import FixtureHandler, PROMPT_A, write_codex_config
+from personal_sync import PersonalSync
 
 
 def command(*args):
@@ -84,12 +85,37 @@ def run(args):
                      "-objects-dir", root / "objects", "-listen", "127.0.0.1:0",
                      "-address-file", address) as server:
             url = wait_for(server, lambda: address.read_text().strip() if address.exists() else None)
+            check_r51_file_entry(args.sync, root, url)
             with ThreadingHTTPServer(("127.0.0.1", 0), FixtureHandler) as model:
                 Thread(target=model.serve_forever, daemon=True).start()
                 try:
                     check_clients(args.sync, root, url, model.server_port)
                 finally:
                     model.shutdown()
+
+
+def check_r51_file_entry(sync, root, url):
+    project = "fixture-owner/p2-r51"
+    remote = f"https://github.com/{project}.git"
+    worktrees = {key: root / f"r51-file-{key}" for key in "AB"}
+    for key, path in worktrees.items():
+        path.mkdir()
+        command("git", "-C", path, "init", "-b", "main")
+        command("git", "-C", path, "remote", "add", "origin", remote)
+        command("git", "-C", path, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                "commit", "--allow-empty", "-m", "baseline")
+        command(sync, "init", "--project-dir", path, "--device-id", f"device_{key}",
+                "--server-url", url, "--workspace-id", "workspace_W", "--token", f"token-{key}")
+    command(sync, "lease", "acquire", "--project-dir", worktrees["A"])
+    spec = {"remote": remote, "branch": "main", "memoryPath": ".codex/memories"}
+    (worktrees["A"] / "r51-entry.txt").write_bytes(b"R51 project synchronization\n")
+    for key, path in worktrees.items():
+        profile = root / f"r51-profile-{key}"
+        profile.mkdir()
+        flow = PersonalSync(profile, {"rustFileSync": {"project": project, "executable": str(sync)}})
+        flow._sync_project_code(path, project, spec)
+    assert (worktrees["B"] / "r51-entry.txt").read_bytes() == b"R51 project synchronization\n"
+    print("R51 project sync backend wrote the file through the real Rust and PostgreSQL path")
 
 
 def check_clients(sync, root, url, model_port):
