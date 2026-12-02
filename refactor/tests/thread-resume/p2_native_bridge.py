@@ -23,7 +23,7 @@ def main():
     process = UniversalRPC._find_process("codex", env=env)
     rpc = UniversalRPC("codex", custom_process=process)
     try:
-        if request["operation"] == "deliver":
+        if request["operation"] in {"deliver", "prepare_delete"}:
             rpc.call("thread/resume", {"threadId": request["thread_id"]})
         result = handle_native_request(rpc, request, state_dir=root, codex_home=home)
         if request["operation"] == "deliver" and result["state"] == "confirmed":

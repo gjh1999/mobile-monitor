@@ -3,11 +3,24 @@
 import argparse
 from contextlib import contextmanager
 import json
+from http.server import ThreadingHTTPServer
+import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import tempfile
+from threading import Thread
 import time
+import sys
+from urllib.request import Request, urlopen
+
+from check_p2_native import (
+    dispatch_message, local_version, prepare_retirement_summary,
+    UniversalRPC, verified_summary_event,
+)
+from p2_native_bridge import wait_for_idle
+from run_c0_thread_resume import FixtureHandler, PROMPT_A, write_codex_config
 
 
 def command(*args):
@@ -69,36 +82,76 @@ def run(args):
                      "-objects-dir", root / "objects", "-listen", "127.0.0.1:0",
                      "-address-file", address) as server:
             url = wait_for(server, lambda: address.read_text().strip() if address.exists() else None)
-            check_clients(args.sync, root, url)
+            with ThreadingHTTPServer(("127.0.0.1", 0), FixtureHandler) as model:
+                Thread(target=model.serve_forever, daemon=True).start()
+                try:
+                    check_clients(args.sync, root, url, model.server_port)
+                finally:
+                    model.shutdown()
 
 
-def check_clients(sync, root, url):
+def check_clients(sync, root, url, model_port):
+    native_roots = {key: root / f"lanxi-p2-device-{key}" for key in "AB"}
+    homes = {key: path / "codex-home" for key, path in native_roots.items()}
+    for home in homes.values():
+        write_codex_config(home, model_port)
+    rpc = UniversalRPC("codex", custom_process=UniversalRPC._find_process(
+        "codex", env=dict(os.environ, CODEX_HOME=str(homes["A"]), NO_PROXY="localhost,127.0.0.1"),
+    ))
+    try:
+        source = rpc.call("thread/start", {
+            "cwd": str(root), "approvalPolicy": "never", "sandbox": "workspace-write",
+        })["thread"]["id"]
+        assert dispatch_message(rpc, source, "m1", PROMPT_A)["state"] == "confirmed"
+        wait_for_idle(rpc, source)
+        target = rpc.call("thread/start", {
+            "cwd": str(root), "approvalPolicy": "never", "sandbox": "workspace-write",
+        })["thread"]["id"]
+        summary = prepare_retirement_summary(root, source, target, "# Session summary")
+        rpc.call("thread/inject_items", {"threadId": target, "items": [summary["native_item"]]})
+    finally:
+        rpc.close()
+        rpc.p.wait(timeout=5)
+    source_path, _, _ = local_version(homes["A"], source)
+    copy = homes["B"] / source_path.relative_to(homes["A"])
+    copy.parent.mkdir(parents=True)
+    shutil.copyfile(source_path, copy)
+
     for key in "AB":
         (root / key).mkdir()
         command(sync, "init", "--project-dir", root / key, "--device-id", f"device_{key}",
                 "--server-url", url, "--workspace-id", "workspace_W", "--token", f"token-{key}")
 
     def cli(key, *args):
-        return json.loads(command(sync, "conversation", *args, "--project-dir", root / key, "--json"))
+        env = dict(os.environ, LANXI_P2_FIXTURE_ROOT=str(native_roots[key]),
+                   LANXI_NATIVE_BRIDGE=sys.executable,
+                   LANXI_NATIVE_BRIDGE_SCRIPT=str(Path(__file__).with_name("p2_native_bridge.py")))
+        return json.loads(subprocess.check_output(
+            [str(sync), "conversation", *map(str, args), "--project-dir", str(root / key), "--json"],
+            encoding="utf-8", env=env, timeout=45,
+        ))
 
-    send = cli("A", "send", "--thread-id", "p2-source", "--item-id", "m1", "--content", "hello")["send"]
+    send = cli("A", "send", "--thread-id", source, "--item-id", "m1", "--content", PROMPT_A)["send"]
     assert send["mirror_status"] == "confirmed" and send["mirror_seq"] == 1, send
     pull = cli("B", "sync")["report"]
     assert pull["events_applied"] == 1, pull
     assert cli("B", "sync")["report"]["events_applied"] == 0
 
-    summary = root / "summary.md"
-    summary.write_bytes(b"# Session summary\n")
-    target = cli("A", "send", "--thread-id", "p2-target", "--item-id", "s1",
-                 "--content", summary.read_text())["send"]
-    assert target["mirror_status"] == "confirmed", target
-    removed = cli("A", "delete", "--thread-id", "p2-source", "--deletion-id", "d1",
-                  "--summary-file", summary, "--target-thread-id", "p2-target",
-                  "--target-item-id", "s1")["deletion"]
+    event = verified_summary_event(homes["A"], "workspace_W", source, target, "s1", summary)
+    request = Request(f"{url}/api/v1/conversations/events", json.dumps(event).encode(),
+                      {"Authorization": "Bearer token-A", "Content-Type": "application/json"})
+    with urlopen(request, timeout=10) as response:
+        assert json.load(response)["event"]["item_id"] == "s1"
+    removed = cli("A", "delete", "--thread-id", source, "--deletion-id", "d1",
+                  "--summary-file", summary["path"], "--target-thread-id", target,
+                  "--target-item-id", "s1", "--sync")["deletion"]
     assert removed["acked"], removed
+    assert local_version(homes["A"], source) is None
+    assert local_version(homes["B"], source) is not None
     recovered = cli("B", "sync")["report"]
     assert recovered["tombstones_applied"] == recovered["tombstones_acked"] == 1, recovered
-    assert cli("B", "messages", "--thread-id", "p2-source")["messages"] == []
+    assert cli("B", "messages", "--thread-id", source)["messages"] == []
+    assert local_version(homes["B"], source) is None
     assert cli("B", "sync")["report"]["tombstones_acked"] == 0
     print("P2 real PostgreSQL coordinator passed replay, offline deletion and cleanup receipts")
 
