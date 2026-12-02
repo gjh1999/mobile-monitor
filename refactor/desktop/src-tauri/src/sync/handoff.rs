@@ -1124,17 +1124,7 @@ impl HandoffEngine {
             updated_at: now,
         };
         if let Some(snapshot_id) = record.snapshot_id.clone() {
-            let path = format!(
-                "/api/v1/workspaces/{}/manifest?snapshot_id={}",
-                encode_segment(&self.config.workspace_id),
-                encode_segment(&snapshot_id)
-            );
-            let manifest = self.client.get_json(&path)?;
-            let snapshot = parse_snapshot_value(
-                &manifest,
-                &self.config.workspace_id,
-                &self.config.branch,
-            )?;
+            let snapshot = self.fetch_fixed_snapshot(Some(&snapshot_id))?;
             if let Some(expected) = &record.manifest_sha256 {
                 if &snapshot.sha256() != expected {
                     return Err(SyncError::Protocol(
@@ -1142,10 +1132,42 @@ impl HandoffEngine {
                     ));
                 }
             }
-            record.manifest_json = Some(manifest.serialize());
+            record.manifest_json = Some(snapshot.canonical_json().serialize());
         }
         self.store.save_handoff_record(&record)?;
         Ok(record)
+    }
+
+    fn fetch_fixed_snapshot(&self, expected_id: Option<&str>) -> Result<FixedSnapshot> {
+        let endpoint = format!(
+            "/api/v1/workspaces/{}/manifest",
+            encode_segment(&self.config.workspace_id),
+        );
+        let first_path = match expected_id {
+            Some(id) => format!("{endpoint}?snapshot_id={}", encode_segment(id)),
+            None => endpoint.clone(),
+        };
+        let mut value = self.client.get_json(&first_path)?;
+        let mut snapshot = parse_snapshot_value(&value, &self.config.workspace_id, &self.config.branch)?;
+        if expected_id.is_some_and(|id| id != snapshot.snapshot_id) {
+            return Err(SyncError::Protocol("返回了不同的固定快照".to_string()));
+        }
+        let fixed_path = format!("{endpoint}?snapshot_id={}", encode_segment(&snapshot.snapshot_id));
+        let mut seen = BTreeSet::new();
+        while let Some(cursor) = value.string_field("next_cursor").filter(|cursor| !cursor.is_empty()) {
+            if !seen.insert(cursor.clone()) {
+                return Err(SyncError::Protocol("快照分页游标重复".to_string()));
+            }
+            value = self.client.get_json(&format!("{fixed_path}&cursor={}", encode_segment(&cursor)))?;
+            let page = parse_snapshot_value(&value, &self.config.workspace_id, &self.config.branch)?;
+            if page.snapshot_id != snapshot.snapshot_id || page.snapshot_seq != snapshot.snapshot_seq {
+                return Err(SyncError::Protocol("快照分页的标识或序号不一致".to_string()));
+            }
+            snapshot.entries.extend(page.entries);
+        }
+        snapshot.entries.sort_by(|left, right| left.path.cmp(&right.path));
+        validate_manifest_entries(&snapshot.entries)?;
+        Ok(snapshot)
     }
 
     pub fn begin(
@@ -1402,14 +1424,9 @@ impl HandoffEngine {
             }
             (snapshot, text)
         } else {
-            let path = format!(
-                "/api/v1/workspaces/{}/manifest",
-                encode_segment(&self.config.workspace_id)
-            );
-            let value = self.client.get_json(&path)?;
-            let snapshot =
-                parse_snapshot_value(&value, &self.config.workspace_id, &self.config.branch)?;
-            (snapshot, value.serialize())
+            let snapshot = self.fetch_fixed_snapshot(None)?;
+            let text = snapshot.canonical_json().serialize();
+            (snapshot, text)
         };
         if let Err(reason) = self.snapshot_matches_local(&snapshot, cursor)? {
             report.stable = false;
@@ -1720,14 +1737,7 @@ impl HandoffEngine {
             .file_cursor
             .ok_or_else(|| SyncError::Protocol("交接记录缺少 file_cursor".to_string()))?;
         let empty_before = ensure_empty_dir(target_dir)?;
-        let path = format!(
-            "/api/v1/workspaces/{}/manifest?snapshot_id={}",
-            encode_segment(&self.config.workspace_id),
-            encode_segment(&snapshot_id)
-        );
-        let value = self.client.get_json(&path)?;
-        let snapshot =
-            parse_snapshot_value(&value, &self.config.workspace_id, &self.config.branch)?;
+        let snapshot = self.fetch_fixed_snapshot(Some(&snapshot_id))?;
         if snapshot.snapshot_id != snapshot_id || snapshot.snapshot_seq != file_cursor {
             return Err(SyncError::Protocol(format!(
                 "固定快照不符: 期望 {}@{}，实际 {}@{}",

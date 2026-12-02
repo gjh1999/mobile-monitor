@@ -84,7 +84,7 @@ def run(args):
         address = root / "address"
         with process(root / "server.log", args.server, "serve", "-database-url", db,
                      "-objects-dir", root / "objects", "-listen", "127.0.0.1:0",
-                     "-address-file", address) as server:
+                     "-address-file", address, "-manifest-page-size", 1 if args.p3_handoff else 1000) as server:
             url = wait_for(server, lambda: address.read_text().strip() if address.exists() else None)
             check_r51_file_entry(args.sync, root, url, args.qt)
             if args.exe:
@@ -294,6 +294,7 @@ def check_handoff(sync, root, url, codex=None, model_port=None):
     verified = handoff(target, "verify", "--target-dir", recovered, "--target-inventory", target_inventory)
     assert verified["verified"] and verified["receipt"]["execution_allowed"], verified
     assert (recovered / "r51-entry.txt").read_bytes() == b"R51 project synchronization\n"
+    assert (recovered / "unchanged.txt").read_bytes() == b"confirmed checkpoint bytes\n"
     for row in installed:
         thread = row["thread_id"]
         cwd = Path(row["mapped_cwd"])
