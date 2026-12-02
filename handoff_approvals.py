@@ -3,6 +3,7 @@
 from contextlib import closing
 import json
 import sqlite3
+from coordination_client import ControlDenied
 
 
 def apply_decision(path, approvals, rpc, token, decision, *, verify_authority):
@@ -55,7 +56,16 @@ def apply_decision(path, approvals, rpc, token, decision, *, verify_authority):
             ).fetchone()
             return _replay(previous, payload)
 
-        outcome = approvals.decide_pending(token, allow=choice == "accept_once", client="codex")
+        def before_write():
+            if verify_authority(decision) is not True:
+                raise ControlDenied(detail="handoff approval source authority changed")
+            if item["expires"] <= approvals.clock():
+                raise ControlDenied(detail="handoff approval expired before delivery")
+            return True
+
+        outcome = approvals.decide_pending(
+            token, allow=choice == "accept_once", client="codex", transport_guard=before_write,
+        )
         if outcome == ("allowed" if choice == "accept_once" else "denied"):
             state = "executed"
         elif outcome in {"not_found", "expired", "control_lost"}:

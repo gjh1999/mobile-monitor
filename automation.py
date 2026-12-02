@@ -43,7 +43,7 @@ class Approvals:
    for v in self.items.values():
     if v['rpc'] is rpc and v['decision'] is None and v['request'].get('params',{}).get('threadId')==thread:
      v['decision']='resolved'
- def decide(self,token,allow):
+ def decide(self,token,allow,*,transport_guard=None):
   guard=None
   with self.lock:
    v=self.items[token]
@@ -60,7 +60,10 @@ class Approvals:
    result=({'permissions':p.get('permissions',{}) if allow else {},'scope':'turn'} if req['method']=='item/permissions/requestApproval' else {'decision':'accept' if allow else 'decline'})
    v['decision']='responding'
    try:
-    if not allow or guard is None:v['rpc'].send({'id':req['id'],'result':result})
+    if transport_guard is not None:
+     v['rpc'].send({'id':req['id'],'result':result},guard=lambda: (
+      transport_guard() and (not allow or guard is None or guard())))
+    elif not allow or guard is None:v['rpc'].send({'id':req['id'],'result':result})
     else:v['rpc'].send({'id':req['id'],'result':result},guard=guard)
    except ControlDenied:
     v['decision']=None
@@ -68,13 +71,13 @@ class Approvals:
    except Exception:v['decision']='unknown_delivery'
    else:v['decision']='allowed' if allow else 'denied'
    return v['decision']
- def decide_pending(self,token,allow,client=None):
+ def decide_pending(self,token,allow,client=None,*,transport_guard=None):
   with self.lock:
    value=self.items.get(token)
    if value is None or client is not None and getattr(value['rpc'],'client_type','codex')!=client:return 'not_found'
    if value['decision'] is not None:return value['decision']
    if value['expires']<=self.clock():return 'expired'
-  try:return self.decide(token,allow)
+  try:return self.decide(token,allow,transport_guard=transport_guard)
   except ValueError:return 'details_unavailable'
   except (OSError,RPCError,queue.Empty):return 'unavailable'
  def expire(self):

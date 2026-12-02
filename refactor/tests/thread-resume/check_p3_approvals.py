@@ -24,7 +24,8 @@ def run(root, port):
     approvals = rpc.approvals = Approvals()
     ledger = root / "receipts.sqlite3"
     try:
-        for label, choice in (("accept", "accept_once"), ("deny", "deny"), ("lost", "accept_once")):
+        for label, choice in (("accept", "accept_once"), ("deny", "deny"),
+                              ("lost", "accept_once"), ("revoked", "accept_once")):
             work = root / label
             work.mkdir()
             thread = rpc.call("thread/start", {
@@ -56,16 +57,27 @@ def run(root, port):
                     raise OSError("simulated connection loss after the native write")
 
             transport = patch.object(rpc, "send", side_effect=lost_response) if label == "lost" else nullcontext()
+            checks = 0
+
+            def verify_authority(value):
+                nonlocal checks
+                checks += 1
+                return (value["source_device_id"] == "device_A" and value["fencing_token"] == 7
+                        and (label != "revoked" or checks == 1))
+
+            expected = {"lost": "unknown", "revoked": "rejected"}.get(label, "executed")
             with transport:
                 for _ in range(2):
                     assert apply_decision(
                         ledger, approvals, rpc, token, record,
-                        verify_authority=lambda value: value["source_device_id"] == "device_A"
-                        and value["fencing_token"] == 7,
-                    ) == ("unknown" if label == "lost" else "executed")
+                        verify_authority=verify_authority,
+                    ) == expected
+            if label == "revoked":
+                assert checks == 2 and approvals.pending("codex")
+                assert approvals.decide_pending(token, allow=False, client="codex") == "denied"
             wait_for_idle(rpc, thread, sent["turn_id"])
             marker = work / "marker.txt"
-            if choice == "accept_once":
+            if choice == "accept_once" and label != "revoked":
                 assert marker.read_text().splitlines() == ["A-marker"]
             else:
                 assert not marker.exists()
@@ -75,7 +87,7 @@ def run(root, port):
     finally:
         rpc.close()
         rpc.p.wait(timeout=5)
-    print("P3 native approvals covered accept, decline, and lost receipt without re-execution")
+    print("P3 native approvals covered accept, decline, lost receipt and authority revocation")
 
 
 if __name__ == "__main__":
