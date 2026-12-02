@@ -3,10 +3,47 @@
 import argparse
 import json
 from pathlib import Path
+from queue import Empty
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from rpc_errors import RPCError, RPCNotSent
 from universal_rpc import UniversalRPC
+
+
+def dispatch_message(rpc, thread_id, item_id, content):
+    """Send one locally reserved outbox item through the caller's native session."""
+    if not all(isinstance(value, str) and value for value in (thread_id, item_id, content)):
+        raise ValueError("thread ID, item ID and message content are required")
+    try:
+        response = rpc.call("turn/start", {
+            "threadId": thread_id,
+            "clientUserMessageId": item_id,
+            "input": [{"type": "text", "text": content, "text_elements": []}],
+        })
+    except RPCNotSent:
+        return {"state": "pending"}
+    except (ConnectionError, TimeoutError, OSError, Empty, RPCError):
+        # A lost reply can follow native acceptance. Only a pre-write refusal
+        # makes a retry safe without positive reconciliation evidence.
+        return {"state": "unknown"}
+    turn_id = (response.get("turn") or {}).get("id")
+    if not isinstance(turn_id, str) or not turn_id:
+        return {"state": "unknown"}
+    return {"state": "confirmed", "turn_id": turn_id}
+
+
+def reconcile_message(rpc, thread_id, receipt_turn_id):
+    """Confirm a known native receipt against history without resubmitting."""
+    if not receipt_turn_id:
+        return {"state": "unknown"}
+    response = rpc.call("thread/read", {"threadId": thread_id, "includeTurns": True})
+    thread = response["thread"]
+    if thread.get("id") == thread_id and any(
+        turn.get("id") == receipt_turn_id for turn in thread.get("turns", [])
+    ):
+        return {"state": "confirmed", "turn_id": receipt_turn_id}
+    return {"state": "unknown"}
 
 
 def project_thread(thread, workspace_id):
