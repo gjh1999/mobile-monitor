@@ -175,6 +175,7 @@ def check_handoff(sync, root, url, codex=None, model_port=None):
     from run_c0_thread_resume import PROMPT_B, native_turn
 
     source, target = (root / f"r51-file-{key}" for key in "AB")
+    (source / "unchanged.txt").write_bytes(b"confirmed checkpoint bytes\n")
     baseline = command("git", "-C", source, "rev-parse", "HEAD").strip()
     command("git", "-C", target, "fetch", source, baseline)
     command("git", "-C", target, "reset", "--mixed", baseline)
@@ -266,6 +267,32 @@ def check_handoff(sync, root, url, codex=None, model_port=None):
         assert (cwd / "marker.txt").read_text().splitlines() == ["B-marker"]
     if installed:
         print("P3 resumed both native threads in their coordinator-verified directories", flush=True)
+    check_handoff_file_rollback(sync, root, source)
+
+
+def check_handoff_file_rollback(sync, root, source):
+    bundle = root / "rollback"
+    restored = root / "rollback-restored"
+    (source / "r51-entry.txt").unlink()
+    local = b"unpublished local bytes\n"
+    (source / "local-only.txt").write_bytes(local)
+
+    def rollback(action, *args):
+        return json.loads(command(sync, "rollback", action, "--project-dir", source, "--json", *args))
+
+    exported = rollback("export", "--handoff-id", "p3-wire", "--output", bundle)
+    assert exported["exported"] and exported["baseline_kind"] == "handoff_snapshot", exported
+    manifest = json.loads((bundle / "manifest.json").read_text(encoding="utf-8"))
+    files = {row["path"]: row for row in manifest["files"]}
+    assert files["r51-entry.txt"]["change"] == "deleted"
+    assert files["local-only.txt"]["confirmation"] == "local_uncommitted"
+    assert files["unchanged.txt"]["confirmation"] == "confirmed"
+    assert rollback("verify", "--bundle", bundle)["ok"]
+    assert rollback("apply", "--bundle", bundle, "--target-dir", restored)["applied"]
+    assert not (restored / "r51-entry.txt").exists()
+    assert (restored / "local-only.txt").read_bytes() == local
+    assert (restored / "unchanged.txt").read_bytes() == b"confirmed checkpoint bytes\n"
+    print("P3 rollback restored confirmed and local bytes while preserving the deletion", flush=True)
 
 
 def open_r51_sync_dialog(flow):
