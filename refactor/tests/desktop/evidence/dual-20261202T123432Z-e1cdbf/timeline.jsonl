@@ -1,0 +1,27 @@
+{"at":"2026-12-02T12:34:32.253Z","scenario":"save-a-to-b","event":"A.save","detail":"p <- v8"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"save-a-to-b","event":"B.pull","detail":"after_seq=40"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"save-a-to-b","event":"B.ack","detail":"seq=41"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"disconnect-and-reconnect","event":"A.save","detail":"p <- v9 while B offline"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"disconnect-and-reconnect","event":"B.reconnect","detail":"pull after_seq=41"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"conflict-both-sides-and-resolution","event":"B.save","detail":"p <- stale while offline"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"conflict-both-sides-and-resolution","event":"A.save","detail":"p <- v10 while B offline"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"conflict-both-sides-and-resolution","event":"B.reconnect","detail":"detect dirty local file"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"conflict-both-sides-and-resolution","event":"B.resolve","detail":"keep-local rebased on v10"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"four-tier-scheduling","event":"schedule","detail":"high: 高优先级：防抖 300–500 ms 后处理已保存变化"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"four-tier-scheduling","event":"schedule","detail":"12h: 等待 12 小时计时到期"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"four-tier-scheduling","event":"schedule","detail":"24h: 等待 24 小时计时到期"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"four-tier-scheduling","event":"schedule","detail":"on-enter: 进入项目约 5 秒后的后台同步已到期"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"manual-merge-flush","event":"B.save","detail":"p <- alt under 24h policy"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"manual-merge-flush","event":"B.manual-merge","detail":"force flush"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"conversation-offline-send-immediate","event":"A.compose","detail":"offline m1"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"conversation-offline-send-immediate","event":"A.restart","detail":"restore pending outbox"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"conversation-offline-send-immediate","event":"A.reconnect","detail":"flush exactly once"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"conversation-reconnect-dedupe","event":"A.send","detail":"m2 online"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"conversation-reconnect-dedupe","event":"A.replay","detail":"same source_event_id twice"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"conversation-history-read-only","event":"B.replay","detail":"render history twice and sync again"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"conversation-unknown-outcome","event":"A.send","detail":"adapter receipt lost"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"conversation-unknown-outcome","event":"A.resolve","detail":"query adapter receipt"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"conversation-offline-deletion","event":"B.offline","detail":"compose pending item to t1"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"conversation-offline-deletion","event":"A.deletion","detail":"summary into t2, delete t1"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"conversation-offline-deletion","event":"B.reconnect","detail":"tombstone first, then target replay"}
+{"at":"2026-12-02T12:34:32.253Z","scenario":"conversation-offline-deletion","event":"B.restart","detail":"tombstone survives restart"}

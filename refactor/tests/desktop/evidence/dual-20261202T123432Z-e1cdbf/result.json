@@ -1,0 +1,892 @@
+{
+  "check": "C1 dual-client acceptance",
+  "generated_at": "2026-12-02T12:34:32.252Z",
+  "mode": "fixtures",
+  "protocol_version": "lanxi.v0-draft.1",
+  "fixture_id": "B0-F0-v1",
+  "fixtures_sha256": "d14751e1e432dd6f784e4dbb7926d4ecaed2c7d40f592a6813721b1538b874e8",
+  "all_passed": true,
+  "totals": {
+    "scenarios": 10,
+    "assertions": 121,
+    "failed": 0
+  },
+  "scenarios": [
+    {
+      "name": "save-a-to-b",
+      "ok": true,
+      "elapsed_ms": 2.14,
+      "assertions": [
+        {
+          "label": "A auto-flushed",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "A cursor after save",
+          "ok": true,
+          "expected": 41,
+          "actual": 41
+        },
+        {
+          "label": "A head after save",
+          "ok": true,
+          "expected": 41,
+          "actual": 41
+        },
+        {
+          "label": "request digest equals receipt digest",
+          "ok": true,
+          "expected": "fbdbb633dbb358ffed00765cde2bcd6fd8084efea61047350b39d17068467d96",
+          "actual": "fbdbb633dbb358ffed00765cde2bcd6fd8084efea61047350b39d17068467d96"
+        },
+        {
+          "label": "B applied",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "B cursor",
+          "ok": true,
+          "expected": 41,
+          "actual": 41
+        },
+        {
+          "label": "B p sha256",
+          "ok": true,
+          "expected": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+          "actual": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263"
+        },
+        {
+          "label": "B content equals v8",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "fixture end-to-end under 5s",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        }
+      ],
+      "metrics": {
+        "end_to_end_ms": 2.07,
+        "b_pull_ms": 0.27
+      }
+    },
+    {
+      "name": "disconnect-and-reconnect",
+      "ok": true,
+      "elapsed_ms": 0.75,
+      "assertions": [
+        {
+          "label": "B offline phase",
+          "ok": true,
+          "expected": "offline",
+          "actual": "offline"
+        },
+        {
+          "label": "A cursor after offline save",
+          "ok": true,
+          "expected": 42,
+          "actual": 42
+        },
+        {
+          "label": "B offline pull status",
+          "ok": true,
+          "expected": "offline",
+          "actual": "offline"
+        },
+        {
+          "label": "B cursor unchanged",
+          "ok": true,
+          "expected": 41,
+          "actual": 41
+        },
+        {
+          "label": "B p sha256 unchanged",
+          "ok": true,
+          "expected": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+          "actual": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263"
+        },
+        {
+          "label": "B reconnect applied",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "B cursor after reconnect",
+          "ok": true,
+          "expected": 42,
+          "actual": 42
+        },
+        {
+          "label": "B p sha256 after reconnect",
+          "ok": true,
+          "expected": "f797a7d603f4faff75e71520cf00e209050216ee3eda929ddffa51021d1e5fdb",
+          "actual": "f797a7d603f4faff75e71520cf00e209050216ee3eda929ddffa51021d1e5fdb"
+        },
+        {
+          "label": "reconnect applied under 5s",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        }
+      ],
+      "metrics": {
+        "outage_seconds": 1,
+        "reconnect_to_applied_ms": 0.12
+      }
+    },
+    {
+      "name": "conflict-both-sides-and-resolution",
+      "ok": true,
+      "elapsed_ms": 1.24,
+      "assertions": [
+        {
+          "label": "B local edit queued",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "A cursor after v10",
+          "ok": true,
+          "expected": 43,
+          "actual": 43
+        },
+        {
+          "label": "B new conflicts",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "B phase",
+          "ok": true,
+          "expected": "conflict",
+          "actual": "conflict"
+        },
+        {
+          "label": "conflict local sha256",
+          "ok": true,
+          "expected": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c",
+          "actual": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c"
+        },
+        {
+          "label": "conflict remote sha256",
+          "ok": true,
+          "expected": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+          "actual": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b"
+        },
+        {
+          "label": "conflict copy path",
+          "ok": true,
+          "expected": "p.conflict-device_B",
+          "actual": "p.conflict-device_B"
+        },
+        {
+          "label": "local bytes preserved in conflict side",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "remote applied to path",
+          "ok": true,
+          "expected": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+          "actual": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b"
+        },
+        {
+          "label": "conflict persisted then cursor advanced",
+          "ok": true,
+          "expected": 43,
+          "actual": 43
+        },
+        {
+          "label": "no silent overwrite",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "B lease fencing token",
+          "ok": true,
+          "expected": 18,
+          "actual": 18
+        },
+        {
+          "label": "conflict status",
+          "ok": true,
+          "expected": "resolved",
+          "actual": "resolved"
+        },
+        {
+          "label": "resolution base version",
+          "ok": true,
+          "expected": 10,
+          "actual": 10
+        },
+        {
+          "label": "B cursor after resolution",
+          "ok": true,
+          "expected": 44,
+          "actual": 44
+        },
+        {
+          "label": "B p sha256 after resolution",
+          "ok": true,
+          "expected": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c",
+          "actual": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c"
+        },
+        {
+          "label": "A applied resolution event",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "A p sha256 after resolution",
+          "ok": true,
+          "expected": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c",
+          "actual": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c"
+        }
+      ],
+      "metrics": {}
+    },
+    {
+      "name": "four-tier-scheduling",
+      "ok": true,
+      "elapsed_ms": 0.11,
+      "assertions": [
+        {
+          "label": "high immediate",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "12h waiting",
+          "ok": true,
+          "expected": false,
+          "actual": false
+        },
+        {
+          "label": "12h dueAt",
+          "ok": true,
+          "expected": 1838550040,
+          "actual": 1838550040
+        },
+        {
+          "label": "24h waiting",
+          "ok": true,
+          "expected": false,
+          "actual": false
+        },
+        {
+          "label": "24h dueAt",
+          "ok": true,
+          "expected": 1881750040,
+          "actual": 1881750040
+        },
+        {
+          "label": "on-enter immediate after 5s",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "manual merge immediate",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "manual merge reason",
+          "ok": true,
+          "expected": "manual",
+          "actual": "manual"
+        },
+        {
+          "label": "branch block wins",
+          "ok": true,
+          "expected": false,
+          "actual": false
+        },
+        {
+          "label": "branch block reason",
+          "ok": true,
+          "expected": "blocked",
+          "actual": "blocked"
+        }
+      ],
+      "metrics": {
+        "policies": {
+          "high": {
+            "immediate": true,
+            "dueAt": 1795350100,
+            "reason": "due"
+          },
+          "12h": {
+            "immediate": false,
+            "dueAt": 1838550040,
+            "reason": "schedule"
+          },
+          "24h": {
+            "immediate": false,
+            "dueAt": 1881750040,
+            "reason": "schedule"
+          },
+          "on-enter": {
+            "immediate": true,
+            "dueAt": 1795349100,
+            "reason": "due"
+          }
+        }
+      }
+    },
+    {
+      "name": "manual-merge-flush",
+      "ok": true,
+      "elapsed_ms": 0.78,
+      "assertions": [
+        {
+          "label": "B pending after save",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "B phase while waiting",
+          "ok": true,
+          "expected": "waiting",
+          "actual": "waiting"
+        },
+        {
+          "label": "B wait reason",
+          "ok": true,
+          "expected": "schedule",
+          "actual": "schedule"
+        },
+        {
+          "label": "B did not auto-flush",
+          "ok": true,
+          "expected": 44,
+          "actual": 44
+        },
+        {
+          "label": "manual flush status",
+          "ok": true,
+          "expected": "flushed",
+          "actual": "flushed"
+        },
+        {
+          "label": "B cursor after manual merge",
+          "ok": true,
+          "expected": 45,
+          "actual": 45
+        },
+        {
+          "label": "A applied manual merge",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "A p sha256 after manual merge",
+          "ok": true,
+          "expected": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+          "actual": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025"
+        },
+        {
+          "label": "manual merge under 5s in fixture mode",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        }
+      ],
+      "metrics": {
+        "manual_request_to_flush_ms": 0.14
+      }
+    },
+    {
+      "name": "conversation-offline-send-immediate",
+      "ok": true,
+      "elapsed_ms": 1.39,
+      "assertions": [
+        {
+          "label": "bubble visible before await",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "bubble pending immediately",
+          "ok": true,
+          "expected": "pending",
+          "actual": "pending"
+        },
+        {
+          "label": "adapter not called while offline",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "compose status",
+          "ok": true,
+          "expected": "pending",
+          "actual": "pending"
+        },
+        {
+          "label": "input not retained after persist",
+          "ok": true,
+          "expected": false,
+          "actual": false
+        },
+        {
+          "label": "server event count offline",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "restart keeps bubble",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "restart keeps pending",
+          "ok": true,
+          "expected": "pending",
+          "actual": "pending"
+        },
+        {
+          "label": "restart does not call adapter",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "adapter calls after reconnect",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "server events after reconnect",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "one bubble after reconnect",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "bubble confirmed after reconnect",
+          "ok": true
+        },
+        {
+          "label": "second reconnect does not resend",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "B sees m1 once",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "B sees m1 content",
+          "ok": true,
+          "expected": "m1",
+          "actual": "m1"
+        },
+        {
+          "label": "same source event is not duplicated on server",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        }
+      ],
+      "metrics": {
+        "offline_item_id": "device_A-1"
+      }
+    },
+    {
+      "name": "conversation-reconnect-dedupe",
+      "ok": true,
+      "elapsed_ms": 0.34,
+      "assertions": [
+        {
+          "label": "A confirmed",
+          "ok": true,
+          "expected": "confirmed",
+          "actual": "confirmed"
+        },
+        {
+          "label": "one server event",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "B applied all events once",
+          "ok": true,
+          "expected": 7,
+          "actual": 7
+        },
+        {
+          "label": "B second sync applies nothing",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "B displays once",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "replay keeps original seq",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "B still displays once after replay",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "server dedupe counted",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "A still displays once",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        }
+      ],
+      "metrics": {}
+    },
+    {
+      "name": "conversation-history-read-only",
+      "ok": true,
+      "elapsed_ms": 0.2,
+      "assertions": [
+        {
+          "label": "history item count",
+          "ok": true,
+          "expected": 4,
+          "actual": 4
+        },
+        {
+          "label": "tool call kinds",
+          "ok": true,
+          "expected": [
+            "message",
+            "tool_call",
+            "tool_result",
+            "message"
+          ],
+          "actual": [
+            "message",
+            "tool_call",
+            "tool_result",
+            "message"
+          ]
+        },
+        {
+          "label": "all history items read-only",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "no tool execution side effect",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "adapter calls during replay",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "replay item ids stable",
+          "ok": true,
+          "expected": [
+            "t1-user-1",
+            "t1-tool-1",
+            "t1-tool-result-1",
+            "t1-assistant-1"
+          ],
+          "actual": [
+            "t1-user-1",
+            "t1-tool-1",
+            "t1-tool-result-1",
+            "t1-assistant-1"
+          ]
+        },
+        {
+          "label": "adapter calls after reconnect replay",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "server events unchanged by replay",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "history still one copy",
+          "ok": true,
+          "expected": 4,
+          "actual": 4
+        }
+      ],
+      "metrics": {}
+    },
+    {
+      "name": "conversation-unknown-outcome",
+      "ok": true,
+      "elapsed_ms": 0.31,
+      "assertions": [
+        {
+          "label": "compose status",
+          "ok": true,
+          "expected": "unknown",
+          "actual": "unknown"
+        },
+        {
+          "label": "adapter called once",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "server event not posted",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "reconnect does not resend unknown",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "lookup resolves confirmed",
+          "ok": true,
+          "expected": "confirmed",
+          "actual": "confirmed"
+        },
+        {
+          "label": "adapter still called once",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "confirmed event posted once",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "B displays once",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "A displays once",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        }
+      ],
+      "metrics": {}
+    },
+    {
+      "name": "conversation-offline-deletion",
+      "ok": true,
+      "elapsed_ms": 1.3,
+      "assertions": [
+        {
+          "label": "B cached source thread",
+          "ok": true,
+          "expected": 4,
+          "actual": 4
+        },
+        {
+          "label": "B pending item",
+          "ok": true,
+          "expected": "pending",
+          "actual": "pending"
+        },
+        {
+          "label": "B outbox has item",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "A deletion stage",
+          "ok": true,
+          "expected": "acknowledged",
+          "actual": "acknowledged"
+        },
+        {
+          "label": "server tombstone count",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "B still stale while offline",
+          "ok": true,
+          "expected": false,
+          "actual": false
+        },
+        {
+          "label": "late event rejected",
+          "ok": true,
+          "expected": "thread_deleted",
+          "actual": "thread_deleted"
+        },
+        {
+          "label": "late event counter",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "B applied tombstone",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        },
+        {
+          "label": "B sync order head",
+          "ok": true,
+          "expected": "tombstone:thread_t1",
+          "actual": "tombstone:thread_t1"
+        },
+        {
+          "label": "B source thread deleted",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "B source projection empty",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "B pending item cleared",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "B ack after cleanup",
+          "ok": true,
+          "expected": "acked",
+          "actual": "acked"
+        },
+        {
+          "label": "target summary visible",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "target summary hash",
+          "ok": true,
+          "expected": "a35b6d6553acf6eac5955c4e616599c1574459456ab7f5fc74e5b42a52ef18ba",
+          "actual": "a35b6d6553acf6eac5955c4e616599c1574459456ab7f5fc74e5b42a52ef18ba"
+        },
+        {
+          "label": "restart keeps source deleted",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "restart does not revive events",
+          "ok": true,
+          "expected": 0,
+          "actual": 0
+        },
+        {
+          "label": "restart keeps target summary",
+          "ok": true,
+          "expected": 2,
+          "actual": 2
+        },
+        {
+          "label": "A ack visible",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "B ack visible",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "server still lists one tombstone",
+          "ok": true,
+          "expected": 1,
+          "actual": 1
+        }
+      ],
+      "metrics": {}
+    }
+  ],
+  "final_hashes": {
+    "a_p": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+    "b_p": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+    "coordinator_head": 45,
+    "coordinator_events": 5,
+    "a_cursor": 45,
+    "b_cursor": 45,
+    "conversation_last_scenario": "conversation-offline-deletion"
+  },
+  "real_integration": "file sync: pending A1 (Rust local core) and B1 (Go coordinator); conversation sync: pending A2 (Rust outbox) and B2 (Go conversation API) not delivered to this copy",
+  "real_cli": null,
+  "pending_upstream_interfaces": [],
+  "evidence_dir": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C2\\refactor\\tests\\desktop\\evidence\\dual-20261202T123432Z-e1cdbf",
+  "work_dir": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C2\\.local-evidence\\c1-dual-20261202T123432Z-e1cdbf",
+  "environment": {
+    "node": "v24.15.0",
+    "platform": "win32",
+    "arch": "x64"
+  }
+}

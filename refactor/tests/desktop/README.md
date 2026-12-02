@@ -1,9 +1,9 @@
-# C1 桌面端固定样例与双客户端验收
+# C1/C2 桌面端固定样例与双客户端验收
 
-本目录验证 `refactor/desktop/` 的同步状态与冲突视图，并提供参数化双客户端验收入口。
-固定样例与夹具模式只使用 B0 固定夹具、隔离临时目录和测试线程数据；真实 CLI 模式
-使用独立 PostgreSQL、B0 Go 服务、A0 `lanxi-sync` 和两个隔离 Git 项目，不访问真实
-项目或正式服务。
+本目录验证 `refactor/desktop/` 的同步状态、冲突视图和 P2 会话同步界面，并提供
+参数化双客户端验收入口。固定样例与夹具模式只使用 B0 固定夹具、P2 会话内存替身、
+隔离临时目录和测试线程数据；真实 CLI 模式使用独立 PostgreSQL、B0 Go 服务、
+A0 `lanxi-sync` 和两个隔离 Git 项目，不访问真实项目或正式服务。
 
 ## 复验命令
 
@@ -25,7 +25,8 @@ node ../tests/desktop/run_real_cli_stack.mjs `
   --pg-bin <隔离运行目录>/pg/pgroot2/bin
 ```
 
-预期：固定样例检查 `17/17`，双客户端夹具验收 `5` 个场景、`55` 项断言全部通过；
+预期：固定样例检查 `27/27`（C1 文件同步 17 项 + C2 会话同步 10 项），双客户端夹具
+验收 `10` 个场景、`121` 项断言全部通过（C1 文件 5 个场景 + C2 会话 5 个场景）；
 真实 CLI 全栈 `13` 个场景、`277` 项断言全部通过；末行均包含 `ALL PASSED`，退出码 0。
 
 ## 固定样例检查（run_checks.mjs）
@@ -61,6 +62,38 @@ A/B 联调中记录，不能以本模式数值代替。
 - `evidence/dual-<时间戳>-<随机>/result.json`：场景、断言、哈希、耗时、环境。
 - `evidence/dual-.../timeline.jsonl`、`summary.txt`、`hashes.json`。
 - 完整日志同时写入外层 `.local-evidence/c1-dual-<时间戳>-<随机>/timeline.jsonl`。
+
+## C2 会话同步固定样例（P2）
+
+输入为 `fdb58bd2` 的 `refactor/docs/P2会话同步协议.md`。`conversation-checks.mjs`
+由 `run_checks.mjs` 注册，覆盖固定样例：
+
+| 类别 | 覆盖 |
+|---|---|
+| mirror | 线程序号从 1 连续、按序展示、同 `(thread_id, source_event_id)` 去重、同 ID 不同内容 409 |
+| local-send | 气泡先于持久化立即显示；持久化失败保留输入且不调用适配器 |
+| offline | 断线发送保持 pending，重连只投递一次，重复重连不重发 |
+| unknown | 回执丢失保持 unknown，不自动重发；核对适配器回执后确认并合并 |
+| restart | dispatching 在重启后恢复为 unknown，不自动重发 |
+| history | 工具调用与工具结果只读；回放与重连不执行工具、不调用适配器 |
+| deletion | 摘要哈希与目标线程已提交内容核对；错误摘要拒绝；墓碑先于活动线程；B 回执可查；重启不复活；重复删除幂等、改参数 409 |
+
+会话双客户端场景并入 `run_dual_client_acceptance.mjs` 的夹具模式（与文件同步共用
+`runScenario` 证据结构）：
+
+| 场景 | 断言要点 |
+|---|---|
+| conversation-offline-send-immediate | 气泡先于持久化出现；离线不调用适配器；重启保留 pending；重连恰好投递一次；B 只显示一次 |
+| conversation-reconnect-dedupe | 重复来源事件返回原序号；B 重复拉取与重连仍只显示一次；本机气泡与服务端回显按 item_id 合并 |
+| conversation-history-read-only | 历史工具/结果 `readOnly=true`、`executesTool=false`；回放与重连适配器调用 0 次 |
+| conversation-unknown-outcome | 回执丢失不自动重发；核对后确认；服务端仅一条事件 |
+| conversation-offline-deletion | A 摘要转入 t2 后删除 t1；B 重连先应用墓碑再恢复 t2；待传项清理；B 回执可查；重启后 t1 不复活 |
+
+`conversationFixture.ts` 只是固定样例内存替身，不是 B2 Go/PostgreSQL 服务的实现；
+`ConversationClient` 是界面与验收共用的状态模型，不是 A2 Rust outbox 的替代实现。
+真实接入边界为 `src/sync/conversation.ts` 中的 `ConversationTransport`（事件、删除、
+回执查询）与 `ConversationAdapter`（来源 Codex 发送与回执核对）。真实 A2/B2
+组件交付后，应在相同协议场景下替换固定替身复跑，并保留现有固定样例回归。
 
 ## 真实 A/B 参数化入口
 
@@ -186,3 +219,8 @@ node refactor/tests/desktop/run_dual_client_acceptance.mjs `
 - 四档调度、独立租约与冲突解决已通过真实 CLI 与真实 Go/PostgreSQL 验证；A0/B0
   封存最终版本、真实跨设备网络、TLS 与 R51 回切仍待阶段联调，不由本目录的夹具或
   回环结果代替。
+- C2 会话验收只使用内存协调服务与适配器替身，未连接真实 A2 Rust outbox、B2 Go
+  会话 API、PostgreSQL 或 Codex 实例。固定样例证明前端状态模型与协议行为；
+  真实断网、重启、删除与原生线程结果仍须在 A2/B2 就绪后复跑并记录。
+- 会话事件 `content` 在固定样例中是已裁剪的展示文本。真实适配器必须在写入前
+  剔除原始事件、环境值、令牌与完整命令输出；本目录的替身不能代替该隐私检查。

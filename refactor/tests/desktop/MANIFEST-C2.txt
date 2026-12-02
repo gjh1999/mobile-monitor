@@ -1,0 +1,26 @@
+# C2 P2 会话同步候选变更清单
+# 基线 SHA: 7e8ab8acbb0a50e7a9b6117bc031b67973b7ecd7
+# 生成时间(UTC): 2026-12-02T12:34:59Z
+# 说明: 仅含 refactor/desktop/src、refactor/tests/desktop 与本工单；不含本清单自身。
+# 排除: node_modules/、dist/、dist-lib/、.local-evidence/ 及本清单。
+#
+15c0384a9900331902a432f3e6bb1cbb50052bd30996d60292ad1fc71e3ee360 *refactor/desktop/src/App.vue
+3223dcf63a3704704d9fa5bfb57defcc4dd1e0756365010ea7747d8dc89d8e45 *refactor/desktop/src/sync/index.ts
+b5088228ef3e548c202fe803b5016581402d1137f2e31706b3766e1de30433ac *refactor/desktop/src/sync/conversation.ts
+b536a7ad41e68e2a3420851ccb48da58ef229567d0c85cf04718de7d10939cad *refactor/desktop/src/sync/conversationFixture.ts
+946513bc713f139118d2242caa20f67b2f36250fb4fc81c55d1a2ded69be96a6 *refactor/desktop/src/conversationDemo.ts
+f03e1516ef29a9cef343506e922744eb7fea178b9b05d6729252e527888bd8f4 *refactor/desktop/src/components/ConversationBubble.vue
+bf5be1e69936aef8455b0f38e7bea2170d741b9985d8b1d18ae60a1860a0733e *refactor/desktop/src/components/ConversationDemoPanel.vue
+84f02f524cf4e14fc5a1167a9f58f9a9f064c47b6f84af103e8acd6d36b8da1c *refactor/desktop/src/components/DeletionProgressCard.vue
+a60cbec4e9dd27eb267e9d9ed4050a076bb2eb4794c3c82a70a82eca7de47657 *refactor/tests/desktop/conversation-checks.mjs
+22d153453e646ef8fee239e64fdf502fc9b2b2fe19a1144b1d9d3db1ff85893f *refactor/tests/desktop/conversation-dual-client.mjs
+8953cdc2679961dc48ae9e6d65cae4c522f86c95937f0ce68b5d5083f2085c4d *refactor/tests/desktop/README.md
+5de7536ceff3def542bd7bcfa40aaca75ad2305c2064a18ede1fa1bb6da4065e *refactor/tests/desktop/run_checks.mjs
+e5ef55b930b7fc2483e5764702c207856e0fe7babded625d80f263616e91a774 *refactor/tests/desktop/run_dual_client_acceptance.mjs
+d1edaca949d77bb29b30f587ec8c3cdf8483c85cbd78ae661e43d883a88aeb0e *refactor/docs/工单/C2.md
+81901c5ecd5f37526d2b7cec64b89d95117c36d8f33e8618a9089537aabc5ef0 *refactor/tests/desktop/evidence/checks-20261202T123430Z-0fb34e/result.json
+7eaffd91999d74af8fbdaafc9b84749dc82cc5f92af689dd1d7d61ae47420299 *refactor/tests/desktop/evidence/checks-20261202T123430Z-0fb34e/summary.txt
+6befe640f48e3d1e0c176e1a51f8e563671cb6e545f043364bc9eecbbfec658e *refactor/tests/desktop/evidence/dual-20261202T123432Z-e1cdbf/hashes.json
+c17c92191c46cb8999b2a97e11238c77e8533c0e17e7d16445dcc71cf2a3366b *refactor/tests/desktop/evidence/dual-20261202T123432Z-e1cdbf/result.json
+b33dca1530ede16cf06bb5160b177a955aaf29d37032bc36062335504eb84bf7 *refactor/tests/desktop/evidence/dual-20261202T123432Z-e1cdbf/summary.txt
+d7c3235d4efe1570dbbc6e2fe92aef5ed02879b8217bd55e6da4eff27ad95ec3 *refactor/tests/desktop/evidence/dual-20261202T123432Z-e1cdbf/timeline.jsonl

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import ConflictCard from './components/ConflictCard.vue'
+import ConversationDemoPanel from './components/ConversationDemoPanel.vue'
 import StatusBadge from './components/StatusBadge.vue'
 import SyncStatusCard from './components/SyncStatusCard.vue'
 import { useDemoStore } from './demoStore.js'
@@ -9,6 +10,7 @@ import type { ConflictAction, SyncPolicy } from './sync/types.js'
 const store = useDemoStore()
 const { state, selected, fixtureId, protocolVersion } = store
 
+const mode = ref<'files' | 'conversations'>('files')
 const project = computed(() => selected.value?.project)
 
 function onResolve(conflictId: string, action: ConflictAction, mergedText?: string): void {
@@ -26,14 +28,34 @@ function onPolicyChange(policy: SyncPolicy): void {
       <div>
         <p class="brand">澜汐 LANXI</p>
         <h1>项目同步状态与冲突视图</h1>
-        <p class="subtitle">
+        <p v-if="mode === 'files'" class="subtitle">
           P1 固定样例 · 协议 {{ protocolVersion }} · 夹具 {{ fixtureId }}
         </p>
+        <p v-else class="subtitle">P2 会话同步 · 固定样例 · 协议输入 fdb58bd2</p>
       </div>
-      <p class="build-note">Vue 3 + TypeScript / C1 候选</p>
+      <p class="build-note">Vue 3 + TypeScript / C2 候选</p>
     </header>
 
-    <div class="layout">
+    <nav class="mode-tabs" aria-label="桌面端视图">
+      <button
+        type="button"
+        :class="{ active: mode === 'files' }"
+        :aria-pressed="mode === 'files'"
+        @click="mode = 'files'"
+      >
+        文件同步
+      </button>
+      <button
+        type="button"
+        :class="{ active: mode === 'conversations' }"
+        :aria-pressed="mode === 'conversations'"
+        @click="mode = 'conversations'"
+      >
+        会话同步
+      </button>
+    </nav>
+
+    <div v-if="mode === 'files'" class="layout">
       <nav class="scenario-rail" aria-label="固定样例">
         <h2>样例场景</h2>
         <button
@@ -85,10 +107,16 @@ function onPolicyChange(policy: SyncPolicy): void {
       </main>
     </div>
 
+    <ConversationDemoPanel v-else />
+
     <footer class="app-footer">
-      <p>
+      <p v-if="mode === 'files'">
         固定样例只使用 B0 夹具字节与回环测试数据。真实 A/B 双客户端联调入口见
         <code>refactor/tests/desktop/README.md</code>；A1、B1 未交付前单列待验。
+      </p>
+      <p v-else>
+        会话样例只使用 P2 协议固定数据与内存替身。真实 A2 Rust outbox 与 B2 Go
+        服务未交付到本副本前，真实双端联调单列待验。
       </p>
     </footer>
   </div>
@@ -129,6 +157,34 @@ h1 {
   margin: 0;
   font-size: 0.8rem;
   color: var(--muted);
+}
+
+.mode-tabs {
+  display: inline-flex;
+  gap: 0.3rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  background: var(--panel);
+  justify-self: start;
+}
+
+.mode-tabs button {
+  font: inherit;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid transparent;
+  border-radius: 0.55rem;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.82rem;
+}
+
+.mode-tabs button.active {
+  border-color: #1d4ed8;
+  background: #eef4ff;
+  color: #1d4ed8;
+  font-weight: 600;
 }
 
 .layout {

@@ -25,6 +25,7 @@ import {
 } from '../../desktop/dist-lib/sync/index.js'
 import { FixtureCoordinator } from './fixture-coordinator.mjs'
 import { createFakeAgentPair } from './fake-agent.mjs'
+import { runConversationScenarios } from './conversation-dual-client.mjs'
 import {
   createLanxiSyncAgent,
   ensureGitProject,
@@ -400,6 +401,9 @@ async function runFixtureScenarios() {
     }),
   )
 
+  const conversation = await runConversationScenarios({ runScenario, timeline })
+  scenarios.push(...conversation.scenarios)
+
   const finalHashes = {
     a_p: a.getLocalFile('p')?.sha256 ?? null,
     b_p: b.getLocalFile('p')?.sha256 ?? null,
@@ -407,13 +411,15 @@ async function runFixtureScenarios() {
     coordinator_events: coordinator.eventCount(),
     a_cursor: a.cursor,
     b_cursor: b.cursor,
+    conversation_last_scenario: conversation.finalHashes.conversation_last_scenario,
   }
   return {
     mode: 'fixtures',
     scenarios,
     timeline,
     finalHashes,
-    realIntegration: 'pending: A1 (Rust local core) and B1 (Go coordinator) not delivered to this copy',
+    realIntegration:
+      'file sync: pending A1 (Rust local core) and B1 (Go coordinator); conversation sync: pending A2 (Rust outbox) and B2 (Go conversation API) not delivered to this copy',
     coordinator,
   }
 }

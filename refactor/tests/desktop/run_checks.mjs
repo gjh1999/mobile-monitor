@@ -28,6 +28,7 @@ import {
   snapshotFullyVerified,
   verifySnapshotEntry,
 } from '../../desktop/dist-lib/sync/index.js'
+import { registerConversationChecks } from './conversation-checks.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '../../..')
@@ -547,6 +548,12 @@ await runCheck('state', 'phase precedence and ACK blocking', async () => {
   eq(failed.ackBlockedSeq, 41, 'blocked seq')
   return 'waiting/synced/offline/paused/write-failed'
 })
+
+/* ------------------------------------------------------------------ */
+/* 9. C2 会话同步固定样例                                              */
+/* ------------------------------------------------------------------ */
+
+await registerConversationChecks(runCheck)
 
 /* ------------------------------------------------------------------ */
 /* 输出                                                                */
