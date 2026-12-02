@@ -450,6 +450,36 @@ class PersonalSync:
         self.wake.set()
         return epoch
 
+    def _sync_project_code(self, path, project, spec):
+        pilot = self.settings.get("rustFileSync") or {}
+        if pilot.get("project") != project:
+            relative = spec.get("relativePath")
+            return sync_project(path, spec["remote"], spec.get("branch"),
+                                memory_subdir=spec["memoryPath"],
+                                placeholder_id=folder_id(relative) if relative else None)
+
+        executable = Path(pilot["executable"])
+        if not executable.is_absolute() or not executable.is_file():
+            raise SyncIssue("本机同步引擎不可用。")
+        if path.resolve() != path or not (path / ".lanxi-sync" / "config.json").is_file():
+            raise SyncIssue("本机项目尚未初始化同步引擎。")
+        verify_checkout(path, project)
+        if safe_path(path, spec["memoryPath"]).exists():
+            raise SyncIssue("项目记忆目录需先配置同步排除规则。")
+        result = subprocess.run(
+            [str(executable), "sync", "--project-dir", str(path), "--json"],
+            capture_output=True, text=True, encoding="utf-8", timeout=120,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        try:
+            report = json.loads(result.stdout)["report"]
+        except (ValueError, KeyError, TypeError):
+            raise SyncIssue("本机同步引擎未返回有效结果。") from None
+        if report.get("paused"):
+            raise SyncIssue(report.get("paused_reason") or "项目同步已暂停。")
+        if result.returncode or not report.get("complete") or report.get("conflicts"):
+            raise SyncIssue("项目同步尚未完成，请检查冲突或网络后重试。")
+
     def request_after_open(self, project):
         project_key(project)
         with self.lock:
@@ -755,9 +785,7 @@ class PersonalSync:
                     verify_checkout(path, project)
                     exclude_memory(path, subdir)
                     ready[project] = (path, subdir)
-                relative = spec.get("relativePath")
-                sync_project(path, spec["remote"], spec.get("branch"), memory_subdir=subdir,
-                             placeholder_id=folder_id(relative) if relative else None)
+                self._sync_project_code(path, project, spec)
                 ready[project] = (path, subdir)
                 errors[project] = "已同步"
             except UnsafeRepository as error:

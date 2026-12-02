@@ -51,6 +51,31 @@ class ProjectSyncPrioritiesTests(unittest.TestCase):
     def new_flow(self):
         return PersonalSync(self.root, {}, {"url": "https://example.invalid", "device": "fixture"}, self.home)
 
+    def test_project_sync_pilot_routes_only_the_configured_project(self):
+        executable = self.root / "lanxi-sync.exe"
+        executable.touch()
+        self.flow.settings["rustFileSync"] = {"project": HIGH, "executable": str(executable)}
+        checkout = (self.parent / "high").resolve()
+        state = checkout / ".lanxi-sync"
+        state.mkdir(parents=True)
+        (state / "config.json").write_text("{}")
+        spec = {"remote": "https://example.invalid/repo", "branch": "main", "memoryPath": "memory"}
+        with patch("personal_sync.verify_checkout") as verify, patch(
+            "personal_sync.subprocess.run",
+            return_value=SimpleNamespace(returncode=0, stdout='{"report":{"complete":true}}'),
+        ) as run, patch("personal_sync.sync_project") as legacy:
+            self.flow._sync_project_code(checkout, HIGH, spec)
+            verify.assert_called_once_with(checkout, HIGH)
+            self.assertEqual(run.call_args.args[0],
+                             [str(executable), "sync", "--project-dir", str(checkout), "--json"])
+            legacy.assert_not_called()
+            self.flow._sync_project_code(checkout, OPEN, spec)
+            legacy.assert_called_once()
+            (checkout / "memory").mkdir()
+            with self.assertRaisesRegex(ValueError, "排除规则"):
+                self.flow._sync_project_code(checkout, HIGH, spec)
+            self.assertEqual(run.call_count, 1)
+
     def test_atomic_group_and_policy_edit_is_local_and_persistent(self):
         settings = ProjectSyncSettings(self.root)
         groups = [{"id": "one", "name": "项目一", "projects": [HIGH, OPEN]}]
