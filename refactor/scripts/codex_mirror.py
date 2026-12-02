@@ -8,6 +8,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from rpc_errors import RPCError, RPCNotSent
+from session_retirement import delete_local_session, ensure_leaf
 from universal_rpc import UniversalRPC
 
 
@@ -59,6 +60,22 @@ def reconcile_message(rpc, thread_id, receipt_turn_id=None, *, item_id=None):
     if len(matches) == 1:
         return {"state": "confirmed", "turn_id": matches[0]}
     return {"state": "unknown"}
+
+
+def check_native_retirement(rpc, thread_id):
+    """Check the source session before publishing a conversation deletion."""
+    thread = rpc.call("thread/read", {
+        "threadId": thread_id, "includeTurns": False,
+    })["thread"]
+    status = thread.get("status") or {}
+    if thread.get("id") != thread_id or status.get("type") != "idle" or status.get("activeFlags"):
+        raise ValueError("source Codex thread must be idle before retirement")
+    ensure_leaf(rpc, thread_id)
+
+
+def apply_native_tombstone(state_dir, codex_home, thread_id):
+    """Clean local native records after the caller has persisted a tombstone."""
+    delete_local_session(Path(state_dir), Path(codex_home), thread_id)
 
 
 def project_thread(thread, workspace_id):
