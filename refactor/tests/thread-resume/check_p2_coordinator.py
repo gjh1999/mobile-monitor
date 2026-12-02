@@ -87,6 +87,9 @@ def run(args):
                      "-address-file", address) as server:
             url = wait_for(server, lambda: address.read_text().strip() if address.exists() else None)
             check_r51_file_entry(args.sync, root, url, args.qt)
+            if args.exe:
+                check_packaged_file_entry(args.sync, root, args.exe)
+                return
             if args.p3_handoff:
                 if args.codex:
                     with ThreadingHTTPServer(("127.0.0.1", 0), FixtureHandler) as model:
@@ -168,6 +171,40 @@ def check_r51_file_entry(sync, root, url, qt=False):
                 app.processEvents()
     assert (worktrees["B"] / "r51-entry.txt").read_bytes() == b"R51 project synchronization\n"
     print("R51 manual-sync future resolved with the original status after real Rust/PostgreSQL sync")
+
+
+def check_packaged_file_entry(sync, root, executable):
+    from tests.smoke_personal_exe import running, wait_for as wait_for_exe, write_json
+
+    runtime = root / "portable-r51"
+    runtime.mkdir()
+    shutil.copy2(executable, runtime / executable.name)
+    appdata = root / "packaged-appdata"
+    source, target = (root / f"r51-file-{key}" for key in "AB")
+    project = "fixture-owner/p2-r51"
+    settings = {
+        "codeOnly": True, "memory": False, "intervalSeconds": 2,
+        "projects": [{
+            "remote": f"https://github.com/{project}.git", "branch": "main",
+            "memoryPath": ".codex/memories", "path": str(source),
+        }],
+        "rustFileSync": {"project": project},
+    }
+    write_json(runtime / "personal-sync.json", settings)
+    write_json(runtime / "project-library.json", {"root": str(root / "desktop-projects")})
+    command(sync, "lease", "acquire", "--project-dir", source)
+    name, content = "bundled-engine.txt", b"Written by the bundled Rust sync engine\n"
+    (source / name).write_bytes(content)
+    with running(executable, runtime, local_appdata=appdata) as child:
+        def synced():
+            command(sync, "sync", "--project-dir", target, "--json")
+            received = target / name
+            return received.is_file() and received.read_bytes() == content
+
+        wait_for_exe("打包程序通过内置 Rust 引擎同步项目", synced, child)
+    migrated = appdata / "Lanxi" / "data" / "personal-sync.json"
+    assert json.loads(migrated.read_text(encoding="utf-8")) == settings
+    print("R51 EXE migrated its portable settings and synchronized via the bundled engine", flush=True)
 
 
 def check_handoff(sync, root, url, codex=None, model_port=None):
@@ -481,4 +518,5 @@ if __name__ == "__main__":
     parser.add_argument("--p3-approvals", action="store_true", help="also exercise coordinator-backed native approvals")
     parser.add_argument("--p3-handoff", action="store_true", help="exercise the real CLI handoff after file sync")
     parser.add_argument("--codex", type=lambda path: Path(path).resolve(), help="add two native threads to the P3 handoff")
+    parser.add_argument("--exe", type=lambda path: Path(path).resolve(), help="exercise bundled sync in the Windows EXE")
     run(parser.parse_args())
