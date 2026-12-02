@@ -1,0 +1,32 @@
+{
+  "name": "lanxi-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "澜汐桌面端 P1 项目同步状态与冲突视图（C1 候选）",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build && npm run build:lib",
+    "build:lib": "tsc -p tsconfig.lib.json",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "preview": "vite preview",
+    "pretest": "npm run build:lib",
+    "test": "npm run test:fixtures && npm run test:dual",
+    "pretest:fixtures": "npm run build:lib",
+    "test:fixtures": "node ../tests/desktop/run_checks.mjs",
+    "pretest:dual": "npm run build:lib",
+    "test:dual": "node ../tests/desktop/run_dual_client_acceptance.mjs"
+  },
+  "dependencies": {
+    "vue": "3.5.46"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.1.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.1",
+    "vue-tsc": "3.3.14"
+  }
+}

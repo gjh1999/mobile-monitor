@@ -1,0 +1,12 @@
+C1 dual-client acceptance — agents-selftest — ALL PASSED
+protocol lanxi.v0-draft.1 fixture B0-F0-v1
+scenarios 5, assertions 17, failed 0
+fixtures.json sha256 d14751e1e432dd6f784e4dbb7926d4ecaed2c7d40f592a6813721b1538b874e8
+
+PASS agent-preflight (13.92 ms, 5 assertions)
+PASS agent-save-a-to-b (10.36 ms, 2 assertions)
+PASS agent-disconnect-reconnect (7.72 ms, 3 assertions)
+PASS agent-conflict-both-sides (9.1 ms, 4 assertions)
+PASS agent-four-tier-and-manual-merge (4.53 ms, 3 assertions)
+
+real integration: agent contract self-tested with fake agents; real A1/B1 pending

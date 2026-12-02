@@ -1,0 +1,34 @@
+{
+  "fixtures_sha256": "d14751e1e432dd6f784e4dbb7926d4ecaed2c7d40f592a6813721b1538b874e8",
+  "contents": {
+    "v7": {
+      "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+      "size": 29
+    },
+    "v8": {
+      "sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+      "size": 39
+    },
+    "alt": {
+      "sha256": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+      "size": 40
+    },
+    "v9": {
+      "sha256": "f797a7d603f4faff75e71520cf00e209050216ee3eda929ddffa51021d1e5fdb",
+      "size": 39
+    },
+    "v10": {
+      "sha256": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+      "size": 40
+    },
+    "stale": {
+      "sha256": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c",
+      "size": 37
+    },
+    "q3": {
+      "sha256": "92e73c1572e76f85abfea06fa713b3449d115e204d3fcdd52c97bef9c0e24528",
+      "size": 39
+    }
+  },
+  "final_hashes": {}
+}

@@ -1,0 +1,182 @@
+{
+  "check": "C1 dual-client acceptance",
+  "generated_at": "2026-12-02T11:21:10.290Z",
+  "mode": "agents-selftest",
+  "protocol_version": "lanxi.v0-draft.1",
+  "fixture_id": "B0-F0-v1",
+  "fixtures_sha256": "d14751e1e432dd6f784e4dbb7926d4ecaed2c7d40f592a6813721b1538b874e8",
+  "all_passed": true,
+  "totals": {
+    "scenarios": 5,
+    "assertions": 17,
+    "failed": 0
+  },
+  "scenarios": [
+    {
+      "name": "agent-preflight",
+      "ok": true,
+      "elapsed_ms": 13.92,
+      "assertions": [
+        {
+          "label": "A workspace",
+          "ok": true,
+          "expected": "workspace_W",
+          "actual": "workspace_W"
+        },
+        {
+          "label": "B workspace",
+          "ok": true,
+          "expected": "workspace_W",
+          "actual": "workspace_W"
+        },
+        {
+          "label": "A branch",
+          "ok": true,
+          "expected": "main",
+          "actual": "main"
+        },
+        {
+          "label": "B branch",
+          "ok": true,
+          "expected": "main",
+          "actual": "main"
+        },
+        {
+          "label": "A and B are different devices",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        }
+      ],
+      "metrics": {
+        "device_a": "device_A",
+        "device_b": "device_B",
+        "project_a": "C:/isolated/A",
+        "project_b": "C:/isolated/B"
+      }
+    },
+    {
+      "name": "agent-save-a-to-b",
+      "ok": true,
+      "elapsed_ms": 10.36,
+      "assertions": [
+        {
+          "label": "B p sha256",
+          "ok": true,
+          "expected": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+          "actual": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263"
+        },
+        {
+          "label": "end-to-end measured",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        }
+      ],
+      "metrics": {
+        "end_to_end_ms": 10.31
+      }
+    },
+    {
+      "name": "agent-disconnect-reconnect",
+      "ok": true,
+      "elapsed_ms": 7.72,
+      "assertions": [
+        {
+          "label": "B offline",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "B unchanged while offline",
+          "ok": true,
+          "expected": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+          "actual": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263"
+        },
+        {
+          "label": "B p sha256 after reconnect",
+          "ok": true,
+          "expected": "f797a7d603f4faff75e71520cf00e209050216ee3eda929ddffa51021d1e5fdb",
+          "actual": "f797a7d603f4faff75e71520cf00e209050216ee3eda929ddffa51021d1e5fdb"
+        }
+      ],
+      "metrics": {
+        "reconnect_applied": 1,
+        "reconnect_ms": 1.88
+      }
+    },
+    {
+      "name": "agent-conflict-both-sides",
+      "ok": true,
+      "elapsed_ms": 9.1,
+      "assertions": [
+        {
+          "label": "B reports conflict",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "conflict has id",
+          "ok": true,
+          "expected": true,
+          "actual": true
+        },
+        {
+          "label": "remote applied to path",
+          "ok": true,
+          "expected": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+          "actual": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b"
+        },
+        {
+          "label": "A received resolved local content",
+          "ok": true,
+          "expected": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c",
+          "actual": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c"
+        }
+      ],
+      "metrics": {
+        "conflict_id": "workspace_W:p:evt_W_files_43"
+      }
+    },
+    {
+      "name": "agent-four-tier-and-manual-merge",
+      "ok": true,
+      "elapsed_ms": 4.53,
+      "assertions": [
+        {
+          "label": "24h policy does not upload early",
+          "ok": true,
+          "expected": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c",
+          "actual": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c"
+        },
+        {
+          "label": "manual merge uploads alt",
+          "ok": true,
+          "expected": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+          "actual": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025"
+        },
+        {
+          "label": "12/24h schedule is not due early",
+          "ok": true,
+          "expected": false,
+          "actual": false
+        }
+      ],
+      "metrics": {
+        "manual_merge_ms": 2,
+        "manual_merge_applied": 0
+      }
+    }
+  ],
+  "final_hashes": {},
+  "real_integration": "agent contract self-tested with fake agents; real A1/B1 pending",
+  "evidence_dir": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\refactor\\tests\\desktop\\evidence\\dual-20261202T112110Z-57ffad",
+  "work_dir": "C:\\Users\\gjh\\vscodePronject\\codexDesk\\.local\\lanxi-refactor-20261202\\C0\\.local-evidence\\c1-dual-20261202T112110Z-57ffad",
+  "environment": {
+    "node": "v24.15.0",
+    "platform": "win32",
+    "arch": "x64"
+  }
+}
