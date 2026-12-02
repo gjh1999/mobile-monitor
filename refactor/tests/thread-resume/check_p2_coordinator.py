@@ -120,6 +120,63 @@ def run(args):
                             check_combined_rollback(args.sync, root, project, client, lease)
                 finally:
                     model.shutdown()
+            if args.p3_backup:
+                snapshot = backup_get(url, "/api/v1/workspaces/workspace_W/manifest")
+                ledger = json.loads((root / "combined-rollback/manifest.json").read_text(encoding="utf-8"))
+                paths = [
+                    "/api/v1/workspaces/workspace_W/manifest?snapshot_id=" + snapshot["snapshot_id"],
+                    "/api/v1/workspaces/workspace_W/events?stream=files&after_seq=0",
+                    "/api/v1/conversations?workspace_id=workspace_W",
+                ]
+                for row in ledger["approvals"]:
+                    paths.append(f"/api/v1/workspaces/workspace_W/approvals/{row['request_id']}/decision/{row['decision_id']}")
+                for row in ledger["tombstones"]:
+                    paths.append(f"/api/v1/conversations/{row['thread_id']}/deletions/{row['deletion_id']}?workspace_id=workspace_W")
+                expected = {path: backup_get(url, path) for path in paths}
+    if args.p3_backup:
+        check_server_backup(args, root, snapshot, expected)
+
+
+def backup_get(url, path, binary=False):
+    with urlopen(Request(url + path, headers={"Authorization": "Bearer token-A"}), timeout=10) as response:
+        return response.read() if binary else json.load(response)
+
+
+def check_server_backup(args, root, snapshot, expected):
+    from hashlib import sha256
+
+    backup = root / "backup-transfer"
+    backup.mkdir()
+    assert not (root / "pg/postmaster.pid").exists()
+    shutil.copytree(root / "pg", backup / "pg")
+    shutil.copytree(root / "objects", backup / "objects")
+
+    recovery = root / "backup-recovery"
+    recovery.mkdir()
+    pgdata = recovery / "pg"
+    restored_objects = recovery / "objects"
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    db = f"postgres://postgres@127.0.0.1:{port}/postgres?sslmode=disable"
+    shutil.copytree(backup / "pg", pgdata)
+    shutil.copytree(backup / "objects", restored_objects)
+    stop = (args.pgbin / "pg_ctl.exe", "stop", "-D", pgdata, "-m", "fast", "-w")
+    pglog = recovery / "pg.log"
+    with process(pglog, args.pgbin / "postgres.exe", "-D", pgdata, "-h", "127.0.0.1", "-p", port, stop=stop) as pg:
+        wait_for(pg, lambda: "ready to accept connections" in pglog.read_text(errors="replace"))
+        address = recovery / "address"
+        with process(recovery / "server.log", args.server, "serve", "-database-url", db,
+                     "-objects-dir", restored_objects, "-listen", "127.0.0.1:0", "-address-file", address) as server:
+            url = wait_for(server, lambda: address.read_text().strip() if address.exists() else None)
+            for path, original in expected.items():
+                assert backup_get(url, path) == original, path
+            live = [row for row in snapshot["entries"] if not row["deleted"]]
+            assert live
+            for row in live:
+                payload = backup_get(url, "/api/v1/workspaces/workspace_W/objects/" + row["sha256"], binary=True)
+                assert len(payload) == row["size"] and sha256(payload).hexdigest() == row["sha256"]
+    print("P3 backup restored a fixed snapshot, objects, deletion acknowledgements and approval receipts", flush=True)
 
 
 def check_combined_rollback(sync, root, project, client, lease):
@@ -581,4 +638,8 @@ if __name__ == "__main__":
     parser.add_argument("--p3-handoff", action="store_true", help="exercise the real CLI handoff after file sync")
     parser.add_argument("--codex", type=lambda path: Path(path).resolve(), help="add two native threads to the P3 handoff")
     parser.add_argument("--exe", type=lambda path: Path(path).resolve(), help="exercise bundled sync in the Windows EXE")
-    run(parser.parse_args())
+    parser.add_argument("--p3-backup", action="store_true", help="restore a stopped PostgreSQL fixture into empty data directories")
+    args = parser.parse_args()
+    if args.p3_backup and (not args.qt or not args.p3_approvals or args.p3_handoff or args.exe):
+        parser.error("--p3-backup requires --qt and --p3-approvals")
+    run(args)
