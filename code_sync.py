@@ -336,7 +336,8 @@ def sparse(repo, current, incoming, fresh=False):
     return expand_after_merge
 
 
-PRIVATE_DIRECTORIES = {".git", ".ssh", ".aws", ".azure", ".local", ".lanxi", ".codex", ".gnupg", ".kube", ".docker"}
+PRIVATE_DIRECTORIES = {".git", ".ssh", ".aws", ".azure", ".local", ".lanxi", ".lanxi-sync",
+                       ".codex", ".gnupg", ".kube", ".docker"}
 GENERATED_DIRECTORIES = {
     ".cache", ".gradle", ".idea", ".vs", ".next", ".nuxt", ".pytest_cache", ".tox", ".mypy_cache",
     ".ruff_cache", ".terraform", "node_modules", ".venv", "venv", "dist", "build", "bin", "obj",

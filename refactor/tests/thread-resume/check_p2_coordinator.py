@@ -141,7 +141,11 @@ def check_combined_rollback(sync, root, project, client, lease):
         assert receipt["thread_id"] == row["thread_id"] and receipt["reported_at"] == row["reported_at"]
     verification = rollback("verify", "--bundle", bundle)
     assert verification["ok"] and verification["summaries_checked"] == 1, verification
-    assert rollback("apply", "--bundle", bundle, "--target-dir", restored)["applied"]
+    applied = rollback("apply", "--bundle", bundle, "--target-dir", restored)
+    assert applied["applied"] and applied["approval_history_count"] == 3, applied
+    state = restored / ".lanxi-sync"
+    assert {path.name for path in state.iterdir()} == {"rollback-approvals.json"}
+    assert json.loads((state / "rollback-approvals.json").read_text(encoding="utf-8")) == rows
     assert (restored / "r51-entry.txt").read_bytes() == b"R51 project synchronization\n"
     summary, = manifest["summaries"]
     tombstone, = manifest["tombstones"]

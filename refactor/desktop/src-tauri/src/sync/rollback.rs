@@ -120,6 +120,7 @@ pub struct RollbackApplyReport {
     pub files_written: usize,
     pub bytes_written: u64,
     pub files_removed: usize,
+    pub approval_history_count: usize,
     pub verification_errors: Vec<String>,
 }
 
@@ -135,6 +136,7 @@ impl RollbackApplyReport {
             ("files_written", Value::Int(self.files_written as i64)),
             ("bytes_written", Value::Int(self.bytes_written as i64)),
             ("files_removed", Value::Int(self.files_removed as i64)),
+            ("approval_history_count", Value::Int(self.approval_history_count as i64)),
             (
                 "verification_errors",
                 Value::Array(
@@ -756,6 +758,18 @@ pub fn apply(bundle_dir: &Path, target_dir: &Path) -> Result<RollbackApplyReport
             report
                 .verification_errors
                 .push(format!("恢复目录出现额外文件: {path}"));
+        }
+    }
+    if report.verification_errors.is_empty() {
+        if let Some(approvals) = manifest.get("approvals").filter(|value| {
+            value.as_array().is_some_and(|rows| !rows.is_empty())
+        }) {
+            let state_dir = target_dir.join(STATE_DIR_NAME);
+            fs::create_dir(&state_dir)?;
+            let archive = approvals.serialize();
+            let bytes = archive.as_bytes();
+            write_target_file(&state_dir, "rollback-approvals.json", bytes, &sha256_hex(bytes))?;
+            report.approval_history_count = approvals.as_array().map_or(0, |rows| rows.len());
         }
     }
     Ok(report)
