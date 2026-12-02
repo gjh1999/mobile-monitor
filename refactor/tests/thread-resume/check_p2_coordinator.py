@@ -730,6 +730,7 @@ def check_clients(sync, root, url, model_port, qt=False):
 def check_native_desktop_outbox(sync, root, model_port, qt=False):
     from unittest.mock import patch
     from handoff import find_session
+    from conversation_pipe import run_mirror
     import monitor
 
     directory = root / "native-desktop-outbox"
@@ -752,28 +753,62 @@ def check_native_desktop_outbox(sync, root, model_port, qt=False):
                                       for path in find_session(home, thread)))
             wait_for_idle(rpc, thread, seed["turn_id"])
             prior_turn_ids.append(seed["turn_id"])
-        with patch.object(monitor, "config", return_value=settings):
-            if qt:
-                operation, turn = click_native_desktop_send(directory, controller, rpc, thread)
-                first = {"turn": {"id": turn}}
-            else:
-                operation = "r51-native-outbox"
-                first = controller._send_message(rpc, thread, operation, PROMPT_A, active_turn=None, guard=lambda: True)
-            wait_for(rpc.p, lambda: any(b'"type":"task_complete"' in path.read_bytes()
-                                      for path in find_session(home, thread)))
-            wait_for_idle(rpc, thread, first["turn"]["id"])
-            replay = controller._send_message(rpc, thread, operation, PROMPT_A, active_turn=None, guard=lambda: True)
+        config_path = root / "A/.lanxi-sync/config.json"
+        original = config_path.read_bytes()
+        with socket.socket() as offline:
+            offline.bind(("127.0.0.1", 0))
+            url = f"http://127.0.0.1:{offline.getsockname()[1]}"
+            config_path.write_text(json.dumps({**json.loads(original), "server_url": url}), encoding="utf-8")
+            try:
+                with patch.object(monitor, "config", return_value=settings):
+                    if qt:
+                        operation, turn = click_native_desktop_send(directory, controller, rpc, thread)
+                        first = {"turn": {"id": turn}}
+                    else:
+                        operation = "r51-native-outbox"
+                        first = controller._send_message(rpc, thread, operation, PROMPT_A, active_turn=None, guard=lambda: True)
+                    wait_for(rpc.p, lambda: any(b'"type":"task_complete"' in path.read_bytes()
+                                              for path in find_session(home, thread)))
+                    wait_for_idle(rpc, thread, first["turn"]["id"])
+                    replay = controller._send_message(rpc, thread, operation, PROMPT_A, active_turn=None, guard=lambda: True)
+            finally:
+                config_path.write_bytes(original)
         assert first == replay and first["turn"]["id"]
         saved = rpc.call("thread/read", {"threadId": thread, "includeTurns": True})["thread"]
         assert [turn["id"] for turn in saved["turns"]] == [*prior_turn_ids, first["turn"]["id"]]
         messages = json.loads(command(sync, "conversation", "messages", "--thread-id", thread,
                                       "--project-dir", root / "A", "--json"))["messages"]
         assert sum(row["item_id"] == operation for row in messages) == 1, messages
+        server_url = json.loads(original)["server_url"]
+        endpoint = f"/api/v1/conversations/{thread}/events?workspace_id=workspace_W&after_seq=0"
+        try:
+            initial = backup_get(server_url, endpoint)["events"]
+        except HTTPError as error:
+            assert error.code == 404
+            initial = []
+        assert not initial, initial
+        stop = Event()
+        mirror = Thread(target=run_mirror, args=(stop, lambda: settings["conversationSync"]), daemon=True)
+        mirror.start()
+        try:
+            def delivered():
+                try:
+                    return backup_get(server_url, endpoint)["events"]
+                except HTTPError as error:
+                    if error.code != 404:
+                        raise
+                    return None
+            events = wait_for(rpc.p, delivered)
+            assert [event["item_id"] for event in events] == [operation], events
+        finally:
+            stop.set()
+            mirror.join(8)
+            assert not mirror.is_alive()
     finally:
         rpc.close()
         rpc.p.wait(timeout=5)
         controller.db.close()
-    print("R51 task controller dispatched through the Rust outbox and replayed without rerunning Codex", flush=True)
+    print("R51 task controller dispatched once and the mirror worker uploaded the event after coordinator reconnect", flush=True)
 
 
 def click_native_desktop_send(directory, controller, rpc, thread):

@@ -1,15 +1,19 @@
 """Drive the persistent Rust outbox from the desktop's existing Codex connection."""
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+from threading import Lock
 
 from rpc_errors import RPCError, RPCNotSent
 from universal_rpc import send_user_message
 
+_bridge_lock = Lock()
 
-def send_from_outbox(settings, rpc, thread, operation, text, *, active_turn, guard):
+
+def outbox_location(settings):
     bundle = getattr(sys, "_MEIPASS", None)
     configured = settings.get("executable")
     binary = Path(configured) if configured else Path(bundle, "lanxi-sync.exe") if bundle else None
@@ -18,6 +22,16 @@ def send_from_outbox(settings, rpc, thread, operation, text, *, active_turn, gua
         raise ValueError("本机会话同步引擎不可用。")
     if not project.is_absolute() or not (project / ".lanxi-sync" / "config.json").is_file():
         raise ValueError("本机项目尚未初始化会话同步引擎。")
+    return binary, project
+
+
+def send_from_outbox(settings, rpc, thread, operation, text, *, active_turn, guard):
+    with _bridge_lock:
+        return _send(settings, rpc, thread, operation, text, active_turn=active_turn, guard=guard)
+
+
+def _send(settings, rpc, thread, operation, text, *, active_turn, guard):
+    binary, project = outbox_location(settings)
 
     process = subprocess.Popen(
         [str(binary), "conversation", "send", "--native-stdio", "--json", "--project-dir", str(project),
@@ -71,3 +85,25 @@ def send_from_outbox(settings, rpc, thread, operation, text, *, active_turn, gua
     if result["status"] != "confirmed":
         raise OSError("原生发送结果未确认。")
     return {"turn": {"id": frame.get("native_turn_id")}}
+
+
+def run_mirror(stop, read_settings):
+    """Retry coordinator sync without access to the native writer."""
+    while not stop.is_set():
+        if _bridge_lock.acquire(blocking=False):
+            try:
+                settings = read_settings()
+                if settings:
+                    binary, project = outbox_location(settings)
+                    subprocess.run(
+                        [str(binary), "conversation", "sync", "--json", "--project-dir", str(project)],
+                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        timeout=5, check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                        env={key: value for key, value in os.environ.items()
+                             if key not in ("LANXI_NATIVE_BRIDGE", "LANXI_NATIVE_BRIDGE_SCRIPT")},
+                    )
+            except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
+                pass
+            finally:
+                _bridge_lock.release()
+        stop.wait(15)

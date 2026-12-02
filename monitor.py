@@ -17,7 +17,7 @@ from task_control import TaskControl
 from history_labels import load_labels
 from coordination_client import ControlDenied, ProjectWrites, device_client
 from handoff_approvals import decide_source_request
-from conversation_pipe import send_from_outbox
+from conversation_pipe import run_mirror, send_from_outbox
 from personal_relay import RemoteRecords
 from rpc_errors import RPCError
 from code_sync import github_id
@@ -616,6 +616,9 @@ def start_background_service(stop=None, embed_web=None):
   transfer=settings.get('handoffSync')
  except (ValueError,OSError,AttributeError):
   settings={};transfer=None
+ if settings.get('conversationSync'):
+  workers.append(threading.Thread(target=run_mirror,args=(stop,lambda:config().get('conversationSync')),
+                                  daemon=True,name='conversation-mirror'))
  if transfer is not None:
   from handoff_sync import run as run_handoff_sync
   def report_handoff(status):update(handoffSyncStatus=status)

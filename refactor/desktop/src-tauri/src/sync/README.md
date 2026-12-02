@@ -157,6 +157,8 @@ lanxi-sync rollback apply --project-dir <项目目录> --bundle <导出目录> \
 父进程可用 `conversation send --native-stdio` 通过匿名管道接入自己的原生连接。首帧从标准输入传入 `{"content":"..."}`。CLI 持久化后向标准输出写出 `native_request`，父进程返回原生状态，最后一帧为 CLI 的发送结果。每帧以换行分隔，使用 UTF-8 JSON，单帧上限为 64 KiB。
 
 R51 桌面试点由 `local-config.json` 的 `conversationSync` 启用。配置包括已初始化 Rust 同步状态的绝对 `projectDir` 和需试点的 Codex 线程 ID 数组 `threads`。源码运行设置绝对 `executable`，Windows 包可以使用内置引擎。现有任务控制在写入原生连接时仍核对暂停和控制权。
+
+试点开启时，后台定期重试协调服务同步。原生连接已确认的消息沿用原事件 ID 补传，后台同步进程不持有原生连接。它与发送管道串行访问发件箱，避免把正在发送的记录恢复成未知状态。
 `GET /__fixture/state` 同时返回 `conversation_heads`、`conversation_events`、
 `conversation_tombstones` 与 `conversation_deletions`。
 

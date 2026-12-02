@@ -1332,7 +1332,7 @@ impl ConversationEngine {
                     outcome.deleted = true;
                     return Ok(outcome);
                 }
-                Err(error) if protocol::error_code(&error) == Some("conversation_not_found") => {
+                Err(error) if matches!(protocol::error_code(&error), Some("conversation_not_found" | "thread_not_found")) => {
                     // 服务端没有该线程；这是“事件不存在”的完整证据。
                     outcome.complete = true;
                     return Ok(outcome);
