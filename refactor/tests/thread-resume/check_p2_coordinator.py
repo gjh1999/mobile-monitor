@@ -360,14 +360,21 @@ def check_handoff(sync, root, url, codex=None, model_port=None):
         print(f"P3 {action} accepted", flush=True)
         return result
 
+    source_lease = json.loads(command(sync, "lease", "status", "--project-dir", source, "--json"))["lease"]
     handoff(source, "begin", "--target-device-id", "device_B")
     handoff(source, "inventory", "--inventory", inventory)
     handoff(source, "checkpoint")
     handoff(source, "release")
     handoff(target, "pull")
     handoff(target, "acquire")
+    record = backup_get(url, "/api/v1/workspaces/workspace_W/handoff/p3-wire")
+    assert record["state"] == "TARGET_ACQUIRED" and not record["execution_allowed"], record
+    assert record["fencing_token"] > source_lease["fencing_token"], (source_lease, record)
+    assert_handoff_write_denied(url, "A", source_lease, 403, "lease_fenced")
+    assert_handoff_write_denied(url, "B", record, 409, "target_unverified")
     handoff(target, "recover", "--target-dir", recovered)
     handoff(target, "reconcile")
+    assert_handoff_write_denied(url, "B", record, 409, "target_unverified")
     target_inventory = inventory
     installed = []
     if checkpoints:
@@ -397,6 +404,7 @@ def check_handoff(sync, root, url, codex=None, model_port=None):
         write_inventory(target_inventory, rows, "device_B")
     verified = handoff(target, "verify", "--target-dir", recovered, "--target-inventory", target_inventory)
     assert verified["verified"] and verified["receipt"]["execution_allowed"], verified
+    assert_handoff_write_denied(url, "A", source_lease, 403, "lease_fenced")
     assert (recovered / "r51-entry.txt").read_bytes() == b"R51 project synchronization\n"
     assert (recovered / "unchanged.txt").read_bytes() == b"confirmed checkpoint bytes\n"
     for row in installed:
@@ -455,6 +463,26 @@ def check_handoff_file_rollback(sync, root, source):
     assert (restored / "unchanged.txt").read_bytes() == b"confirmed checkpoint bytes\n"
     print("P3 rollback restored confirmed and local bytes while preserving the deletion", flush=True)
     return restored, manifest
+
+
+def assert_handoff_write_denied(url, device, lease, status, code):
+    body = {
+        "operation_id": f"forbidden-write-{device}",
+        "branch": "main",
+        "lease": {key: lease[key] for key in ("lease_id", "fencing_token")},
+        "operation": {"type": "file.deleted", "path": "r51-entry.txt", "base_version": 1},
+    }
+    request = Request(url + "/api/v1/workspaces/workspace_W/files/operations",
+                      data=json.dumps(body).encode(), headers={
+                          "Authorization": f"Bearer token-{device}", "Content-Type": "application/json",
+                      })
+    try:
+        with urlopen(request, timeout=10) as response:
+            raise AssertionError(f"handoff permitted an invalid write: HTTP {response.status}")
+    except HTTPError as error:
+        with error:
+            failure = json.load(error)
+            assert error.code == status and failure["error"]["code"] == code, failure
 
 
 def drop_handoff_receipt(url, project, action, argv):
