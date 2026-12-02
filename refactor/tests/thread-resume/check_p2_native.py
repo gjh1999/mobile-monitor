@@ -1,0 +1,96 @@
+"""Exercise P2 against a real Codex App Server and a loopback model fixture."""
+
+from http.server import ThreadingHTTPServer
+import os
+from pathlib import Path
+from queue import Empty
+import sys
+import tempfile
+from threading import Thread
+import time
+
+from run_c0_thread_resume import FixtureHandler, PROMPT_A, write_codex_config
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from codex_mirror import (
+    apply_native_tombstone, check_native_retirement, dispatch_message,
+    project_thread, reconcile_message,
+)
+from session_retirement import local_version
+from universal_rpc import UniversalRPC
+
+
+class DropSendReply:
+    def __init__(self, rpc):
+        self.rpc = rpc
+
+    def call(self, method, params):
+        assert method == "turn/start"
+        self.rpc.call(method, params)
+        raise Empty
+
+
+def read_thread(rpc, thread_id):
+    return rpc.call("thread/read", {"threadId": thread_id, "includeTurns": True})["thread"]
+
+
+def run(root, port):
+    home = root / "codex-home"
+    write_codex_config(home, port)
+    env = dict(os.environ, CODEX_HOME=str(home), NO_PROXY="localhost,127.0.0.1")
+
+    def open_rpc():
+        return UniversalRPC("codex", custom_process=UniversalRPC._find_process("codex", env=env))
+
+    item_id = "p2-native-lost-reply"
+    rpc = open_rpc()
+    try:
+        thread_id = rpc.call("thread/start", {
+            "cwd": str(root), "approvalPolicy": "never", "sandbox": "workspace-write",
+        })["thread"]["id"]
+        assert dispatch_message(DropSendReply(rpc), thread_id, item_id, PROMPT_A) == {
+            "state": "unknown",
+        }
+        deadline = time.monotonic() + 25
+        while time.monotonic() < deadline:
+            thread = read_thread(rpc, thread_id)
+            if thread["status"]["type"] == "idle" and any(
+                turn["status"] == "completed" for turn in thread["turns"]
+            ):
+                break
+            time.sleep(0.25)
+        else:
+            raise AssertionError("native turn did not complete")
+        check_native_retirement(rpc, thread_id)
+        before = project_thread(thread, "p2-fixture")
+    finally:
+        rpc.close()
+        rpc.p.wait(timeout=5)
+
+    rpc = open_rpc()
+    try:
+        receipt = reconcile_message(rpc, thread_id, item_id=item_id)
+        assert receipt["state"] == "confirmed", receipt
+        after = project_thread(read_thread(rpc, thread_id), "p2-fixture")
+        assert after == before
+        assert sum(event["item_id"] == item_id for event in after) == 1
+        assert sum(event["kind"] == "turn_status" for event in after) == 1
+    finally:
+        rpc.close()
+        rpc.p.wait(timeout=5)
+
+    assert local_version(home, thread_id) is not None
+    for _ in range(2):
+        apply_native_tombstone(root, home, thread_id)
+        assert local_version(home, thread_id) is None
+    print("P2 native lost reply, restart reconciliation, deterministic replay, and local deletion passed")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="lanxi-p2-native-", ignore_cleanup_errors=True) as temp:
+        with ThreadingHTTPServer(("127.0.0.1", 0), FixtureHandler) as server:
+            Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                run(Path(temp), server.server_port)
+            finally:
+                server.shutdown()
