@@ -40,7 +40,7 @@ type storedConversationEvent struct {
 // AppendConversationEvent allocates the next per-thread sequence, stores the
 // mirror event and advances the thread projection in one transaction. The
 // thread row lock serializes concurrent writers and deletion.
-func (s *Store) AppendConversationEvent(ctx context.Context, device *Device, req *protocol.ConversationEventRequest, digest string, now time.Time) (*AppendConversationResult, *Error) {
+func (s *Store) AppendConversationEvent(ctx context.Context, device *Device, req *protocol.ConversationEventRequest, digest string, now time.Time, sample bool) (*AppendConversationResult, *Error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, internalError("begin conversation event transaction", err)
@@ -129,6 +129,15 @@ func (s *Store) AppendConversationEvent(ctx context.Context, device *Device, req
 		event.WorkspaceID, event.ThreadID, event.Seq, unix(now),
 	); err != nil {
 		return nil, internalError("advance conversation thread", err)
+	}
+	if sample {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO diagnostic_samples (workspace_id, thread_id, seq, kind, expires_at)
+			 VALUES ($1, $2, $3, $4, $5)`,
+			event.WorkspaceID, event.ThreadID, event.Seq, event.Kind, unix(now.Add(24*time.Hour)),
+		); err != nil {
+			return nil, internalError("record diagnostic sample", err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, internalError("commit conversation event", err)

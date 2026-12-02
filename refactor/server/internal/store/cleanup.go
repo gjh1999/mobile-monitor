@@ -69,6 +69,12 @@ func (s *Store) Cleanup(ctx context.Context, workspaceID string, policy CleanupP
 
 	result := &CleanupResult{PurgedObjects: []string{}}
 	nowUnix := unix(policy.Now)
+	if _, err := tx.ExecContext(ctx,
+		`DELETE FROM diagnostic_samples WHERE workspace_id = $1 AND expires_at <= $2`,
+		workspaceID, nowUnix,
+	); err != nil {
+		return nil, internalError("expire diagnostic samples", err)
+	}
 	minCreated := nowUnix
 	if policy.MinObjectAge > 0 {
 		minCreated = nowUnix - int64(policy.MinObjectAge/time.Second)

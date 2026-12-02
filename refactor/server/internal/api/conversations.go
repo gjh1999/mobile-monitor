@@ -23,7 +23,9 @@ func (s *Server) handleConversationEvent(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	digest := protocol.ConversationEventDigest(request)
-	result, err := s.store.AppendConversationEvent(r.Context(), device, &request, digest, s.now())
+	now := s.now()
+	sample := request.WorkspaceID == s.opts.DiagnosticWorkspace && now.Before(s.opts.DiagnosticUntil)
+	result, err := s.store.AppendConversationEvent(r.Context(), device, &request, digest, now, sample)
 	if err != nil {
 		s.writeStoreError(w, request.WorkspaceID, err)
 		return

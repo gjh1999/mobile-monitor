@@ -80,6 +80,8 @@ func runServe(ctx context.Context, args []string) error {
 	snapshotRetention := fs.Duration("snapshot-retention", 24*time.Hour, "fixed snapshot retention")
 	manifestPageSize := fs.Int("manifest-page-size", 1000, "manifest entries per page")
 	maxObjectBytes := fs.Int64("max-object-bytes", 512<<20, "maximum object size in bytes")
+	diagnosticWorkspace := fs.String("diagnostic-workspace", "", "workspace for structural diagnostic samples")
+	diagnosticEnd := fs.String("diagnostic-until", "", "RFC3339 deadline for diagnostic sampling")
 	testFault := fs.String("test-fault", os.Getenv("LANXI_TEST_FAULT"), "test-only fault: after_object_before_tx or after_commit_before_response")
 	holdBeforeObjectTx := fs.String("test-hold-object-before-tx", os.Getenv("LANXI_TEST_HOLD_OBJECT_BEFORE_TX"), "test-only: hold object upload before metadata commit until <path>.release exists")
 	logLevel := fs.String("log-level", "info", "debug, info, warn or error")
@@ -88,6 +90,14 @@ func runServe(ctx context.Context, args []string) error {
 	}
 	if *dsn == "" || *objectsDir == "" {
 		return fmt.Errorf("serve requires -database-url and -objects-dir")
+	}
+	var diagnosticUntil time.Time
+	if *diagnosticWorkspace != "" || *diagnosticEnd != "" {
+		var err error
+		diagnosticUntil, err = time.Parse(time.RFC3339, *diagnosticEnd)
+		if err != nil || *diagnosticWorkspace == "" {
+			return fmt.Errorf("diagnostic sampling requires -diagnostic-workspace and an RFC3339 -diagnostic-until")
+		}
 	}
 	level := slog.LevelInfo
 	switch *logLevel {
@@ -132,6 +142,8 @@ func runServe(ctx context.Context, args []string) error {
 		SnapshotRetention:              *snapshotRetention,
 		ManifestPageSize:               *manifestPageSize,
 		MaxObjectBytes:                 *maxObjectBytes,
+		DiagnosticWorkspace:            *diagnosticWorkspace,
+		DiagnosticUntil:                diagnosticUntil,
 		Logger:                         logger,
 		FaultAfterObjectBeforeTx:       faultAfterObject,
 		FaultAfterCommitBeforeResponse: faultAfterCommit,

@@ -23,6 +23,8 @@ type Options struct {
 	SnapshotRetention              time.Duration
 	ManifestPageSize               int
 	MaxObjectBytes                 int64
+	DiagnosticWorkspace            string
+	DiagnosticUntil                time.Time
 	Logger                         *slog.Logger
 	FaultAfterObjectBeforeTx       bool
 	FaultAfterCommitBeforeResponse bool
