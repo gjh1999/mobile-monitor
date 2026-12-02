@@ -16,6 +16,7 @@
 
 use lanxi_sync::engine::Config;
 use lanxi_sync::json::Value;
+use lanxi_sync::native_conversation::NativeConversationAdapter;
 use lanxi_sync::schedule::parse_policy;
 use lanxi_sync::sha256::sha256_hex;
 use lanxi_sync::{
@@ -23,8 +24,9 @@ use lanxi_sync::{
     ConversationFaults, ConversationKind, DeletionRequest, NativeDelete, NoopAdapter, Result,
     SyncEngine, SyncError,
 };
+use std::io::Write;
 use std::path::PathBuf;
-use std::process::ExitCode;
+use std::process::{Command, ExitCode, Stdio};
 use std::time::Duration;
 
 struct Args {
@@ -322,6 +324,30 @@ impl ConversationAdapter for SimulatedAdapter {
     }
 }
 
+fn native_adapter() -> Option<Box<dyn ConversationAdapter>> {
+    let executable = std::env::var_os("LANXI_NATIVE_BRIDGE")?;
+    let script = std::env::var_os("LANXI_NATIVE_BRIDGE_SCRIPT");
+    Some(Box::new(NativeConversationAdapter::new(
+        move |request: Value| {
+            let mut command = Command::new(&executable);
+            if let Some(script) = &script {
+                command.arg(script);
+            }
+            let mut child = command
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .spawn()
+                .ok()?;
+            let input = child.stdin.take()?.write_all(request.serialize().as_bytes());
+            let output = child.wait_with_output().ok()?;
+            if input.is_err() || !output.status.success() {
+                return None;
+            }
+            Value::parse(std::str::from_utf8(&output.stdout).ok()?).ok()
+        },
+    )))
+}
+
 fn run_conversation(args: &Args) -> Result<u8> {
     let config = resolve_config(args)?;
     let action = args.subcommand.as_deref().ok_or_else(|| {
@@ -401,8 +427,11 @@ fn run_conversation(args: &Args) -> Result<u8> {
             } else {
                 ConversationEngine::new(config)?
             };
-            let mut adapter = SimulatedAdapter::new(adapter_text)?;
-            let report = engine.send(event, &mut adapter)?;
+            let mut adapter = match native_adapter() {
+                Some(adapter) if args.adapter_result.is_none() => adapter,
+                _ => Box::new(SimulatedAdapter::new(adapter_text)?),
+            };
+            let report = engine.send(event, adapter.as_mut())?;
             let value = Value::object(vec![
                 ("send", report.to_json()),
                 ("status", engine.status()?.to_json()),
@@ -412,7 +441,8 @@ fn run_conversation(args: &Args) -> Result<u8> {
         }
         "sync" => {
             let mut engine = ConversationEngine::new(config)?;
-            let report = engine.sync(&mut NoopAdapter)?;
+            let mut adapter = native_adapter().unwrap_or_else(|| Box::new(NoopAdapter));
+            let report = engine.sync(adapter.as_mut())?;
             let value = Value::object(vec![
                 ("report", report.to_json()),
                 ("status", engine.status()?.to_json()),
@@ -430,9 +460,13 @@ fn run_conversation(args: &Args) -> Result<u8> {
                 )
             })?;
             let mut engine = ConversationEngine::new(config)?;
-            let mut adapter =
-                SimulatedAdapter::new(args.adapter_result.as_deref().unwrap_or("unknown"))?;
-            let report = engine.reconcile_send(thread_id, source_event_id, &mut adapter)?;
+            let mut adapter = match native_adapter() {
+                Some(adapter) if args.adapter_result.is_none() => adapter,
+                _ => Box::new(SimulatedAdapter::new(
+                    args.adapter_result.as_deref().unwrap_or("unknown"),
+                )?),
+            };
+            let report = engine.reconcile_send(thread_id, source_event_id, adapter.as_mut())?;
             let value = Value::object(vec![
                 ("reconcile", report.to_json()),
                 ("status", engine.status()?.to_json()),
@@ -470,10 +504,11 @@ fn run_conversation(args: &Args) -> Result<u8> {
                 target_item_id,
             };
             let mut engine = ConversationEngine::new(config)?;
+            let mut adapter = native_adapter().unwrap_or_else(|| Box::new(NoopAdapter));
             if args.sync {
-                engine.sync(&mut NoopAdapter)?;
+                engine.sync(adapter.as_mut())?;
             }
-            let report = engine.request_deletion(request, summary_file, &mut NoopAdapter)?;
+            let report = engine.request_deletion(request, summary_file, adapter.as_mut())?;
             let value = Value::object(vec![
                 ("deletion", report.to_json()),
                 ("status", engine.status()?.to_json()),
