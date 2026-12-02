@@ -18,6 +18,9 @@ def apply_decision(path, approvals, rpc, token, decision, *, verify_authority):
     with closing(sqlite3.connect(path)) as db:
         db.execute("""CREATE TABLE IF NOT EXISTS handoff_approval_receipts (
             decision_id TEXT PRIMARY KEY, payload TEXT NOT NULL, state TEXT NOT NULL)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS handoff_approval_native (
+            decision_id TEXT PRIMARY KEY, thread_id TEXT NOT NULL, turn_id TEXT NOT NULL,
+            item_id TEXT NOT NULL, choice TEXT NOT NULL)""")
         previous = db.execute(
             "SELECT payload, state FROM handoff_approval_receipts WHERE decision_id=?", (decision_id,)
         ).fetchone()
@@ -35,11 +38,17 @@ def apply_decision(path, approvals, rpc, token, decision, *, verify_authority):
                 return "rejected"
             if item["decision"] is not None:
                 return "unknown"
+            request = item["request"]
+            params = request.get("params", {})
         with db:
             claim = db.execute(
                 "INSERT OR IGNORE INTO handoff_approval_receipts VALUES (?, ?, 'unknown')",
                 (decision_id, payload),
             )
+            if (claim.rowcount and request["method"] == "item/commandExecution/requestApproval"
+                    and params.get("turnId") and params.get("itemId")):
+                db.execute("INSERT INTO handoff_approval_native VALUES (?, ?, ?, ?, ?)",
+                           (decision_id, decision["thread_id"], params["turnId"], params["itemId"], choice))
         if not claim.rowcount:
             previous = db.execute(
                 "SELECT payload, state FROM handoff_approval_receipts WHERE decision_id=?", (decision_id,)
@@ -54,12 +63,43 @@ def apply_decision(path, approvals, rpc, token, decision, *, verify_authority):
         else:
             state = "unknown"
         with db:
-            db.execute("UPDATE handoff_approval_receipts SET state=? WHERE decision_id=?",
+            db.execute("UPDATE handoff_approval_receipts SET state=? WHERE decision_id=? AND state='unknown'",
                        (state, decision_id))
-        return state
+        return db.execute("SELECT state FROM handoff_approval_receipts WHERE decision_id=?",
+                          (decision_id,)).fetchone()[0]
 
 
 def _replay(previous, payload):
     if previous[0] != payload:
         raise ValueError("handoff approval decision conflicts with its original payload")
     return previous[1]
+
+
+def reconcile_native_decision(path, rpc, decision_id):
+    """Read the original command item to settle an ambiguous approval receipt."""
+    with closing(sqlite3.connect(path)) as db:
+        row = db.execute(
+            """SELECT r.state, n.thread_id, n.turn_id, n.item_id, n.choice
+               FROM handoff_approval_receipts r LEFT JOIN handoff_approval_native n USING (decision_id)
+               WHERE r.decision_id=?""", (decision_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        state, thread_id, turn_id, item_id, choice = row
+        if state != "unknown" or thread_id is None:
+            return state
+        result = rpc.call("thread/read", {"threadId": thread_id, "includeTurns": True})
+        thread = result["thread"]
+        if thread["id"] != thread_id:
+            return state
+        expected = "completed" if choice == "accept_once" else "declined"
+        if not any(turn["id"] == turn_id and any(
+            item.get("id") == item_id and item.get("type") == "commandExecution"
+            and item.get("status") == expected for item in turn.get("items", [])
+        ) for turn in thread.get("turns", [])):
+            return state
+        with db:
+            db.execute("""UPDATE handoff_approval_receipts SET state='executed'
+                          WHERE decision_id=? AND state='unknown'""", (decision_id,))
+        return db.execute("SELECT state FROM handoff_approval_receipts WHERE decision_id=?",
+                          (decision_id,)).fetchone()[0]

@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from check_p2_native import UniversalRPC, dispatch_message
 from automation import Approvals
-from handoff_approvals import apply_decision
+from handoff_approvals import apply_decision, reconcile_native_decision
 from p2_native_bridge import wait_for_idle
 from run_c0_thread_resume import FixtureHandler, PROMPT_A, write_codex_config
 
@@ -69,6 +69,9 @@ def run(root, port):
                 assert marker.read_text().splitlines() == ["A-marker"]
             else:
                 assert not marker.exists()
+            if label == "lost":
+                assert reconcile_native_decision(ledger, rpc, label) == "executed"
+                assert marker.read_text().splitlines() == ["A-marker"]
     finally:
         rpc.close()
         rpc.p.wait(timeout=5)
