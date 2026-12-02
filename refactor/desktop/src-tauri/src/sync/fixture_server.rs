@@ -1,0 +1,1508 @@
+//! 协议样例服务：按 `refactor/docs/protocol-draft/` 的固定夹具实现 P1 文件接口。
+//!
+//! 该服务只用于本机自测与桌面黑盒驱动，不是生产服务。它覆盖：
+//! 对象上传/下载、文件操作与回执、幂等重放、租约、事件拉取、ACK 与 410 快照入口。
+//! 时间按夹具固定为 t0，租约不做实际过期判断；真实租约由 B1 服务验证。
+
+use crate::json::Value;
+use crate::protocol::{OpType, Operation};
+use crate::sha256::sha256_hex;
+use std::collections::BTreeMap;
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
+
+pub mod fixture {
+    pub const WORKSPACE: &str = "workspace_W";
+    pub const BRANCH: &str = "main";
+    pub const DEVICE_A: &str = "device_A";
+    pub const DEVICE_B: &str = "device_B";
+    pub const HEAD_SEQ: i64 = 40;
+    pub const T0: i64 = 1_795_350_000;
+    pub const V7: &str = "B0 fixture: path p version 7\n";
+    pub const V8: &str = "B0 fixture: path p version 8 from op-1\n";
+    pub const ALT: &str = "B0 fixture: path p alt bytes under op-1\n";
+    pub const V9: &str = "B0 fixture: path p version 9 from op-2\n";
+    pub const V10: &str = "B0 fixture: path p version 10 from op-3\n";
+    pub const STALE: &str = "B0 fixture: path p stale edit from A\n";
+    pub const Q3: &str = "B0 fixture: path q version 3 recreated\n";
+}
+
+#[derive(Clone, Debug)]
+pub struct FixtureOptions {
+    pub host: String,
+    pub port: u16,
+    pub initial_lease_device: Option<String>,
+    pub b_initial_ack: i64,
+}
+
+impl Default for FixtureOptions {
+    fn default() -> Self {
+        FixtureOptions {
+            host: "127.0.0.1".to_string(),
+            port: 0,
+            initial_lease_device: Some(fixture::DEVICE_A.to_string()),
+            b_initial_ack: fixture::HEAD_SEQ,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct FixturePath {
+    pub version: i64,
+    pub sha256: Option<String>,
+    pub size: i64,
+    pub deleted: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct FixtureLease {
+    pub lease_id: String,
+    pub device_id: String,
+    pub fencing_token: i64,
+    pub expires_at: i64,
+}
+
+#[derive(Clone, Debug)]
+pub struct FixtureReceipt {
+    pub request_digest: String,
+    pub value: Value,
+}
+
+#[derive(Clone, Debug)]
+pub struct FixtureSnapshotEntry {
+    pub path: String,
+    pub version: i64,
+    pub sha256: Option<String>,
+    pub size: i64,
+    pub deleted: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct FixtureSnapshot {
+    pub snapshot_id: String,
+    pub snapshot_seq: i64,
+    pub entries: Vec<FixtureSnapshotEntry>,
+}
+
+#[derive(Debug)]
+pub struct FixtureState {
+    pub workspace_id: String,
+    pub branch: String,
+    pub head_seq: i64,
+    pub paths: BTreeMap<String, FixturePath>,
+    pub objects: BTreeMap<String, Vec<u8>>,
+    pub events: Vec<Value>,
+    pub receipts: BTreeMap<String, FixtureReceipt>,
+    pub acks: BTreeMap<String, i64>,
+    pub lease: Option<FixtureLease>,
+    pub next_fencing: i64,
+    pub expire_history_after: Option<i64>,
+    pub drop_response_after_commit: bool,
+    pub snapshots: BTreeMap<String, FixtureSnapshot>,
+    pub request_log: Vec<String>,
+    pub now: i64,
+}
+
+impl FixtureState {
+    fn new(options: &FixtureOptions) -> FixtureState {
+        let mut paths = BTreeMap::new();
+        paths.insert(
+            "p".to_string(),
+            FixturePath {
+                version: 7,
+                sha256: Some(sha256_hex(fixture::V7.as_bytes())),
+                size: fixture::V7.len() as i64,
+                deleted: false,
+            },
+        );
+        paths.insert(
+            "q".to_string(),
+            FixturePath {
+                version: 2,
+                sha256: None,
+                size: 0,
+                deleted: true,
+            },
+        );
+        let mut objects = BTreeMap::new();
+        objects.insert(
+            sha256_hex(fixture::V7.as_bytes()),
+            fixture::V7.as_bytes().to_vec(),
+        );
+        let mut acks = BTreeMap::new();
+        acks.insert(fixture::DEVICE_B.to_string(), options.b_initial_ack);
+
+        let mut next_fencing = 17;
+        let lease = options.initial_lease_device.as_ref().map(|device| {
+            let token = next_fencing;
+            next_fencing += 1;
+            FixtureLease {
+                lease_id: lease_id_for(device, token),
+                device_id: device.clone(),
+                fencing_token: token,
+                expires_at: fixture::T0 + 30,
+            }
+        });
+        FixtureState {
+            workspace_id: fixture::WORKSPACE.to_string(),
+            branch: fixture::BRANCH.to_string(),
+            head_seq: fixture::HEAD_SEQ,
+            paths,
+            objects,
+            events: Vec::new(),
+            receipts: BTreeMap::new(),
+            acks,
+            lease,
+            next_fencing,
+            expire_history_after: None,
+            drop_response_after_commit: false,
+            snapshots: BTreeMap::new(),
+            request_log: Vec::new(),
+            now: fixture::T0,
+        }
+    }
+
+    fn snapshot_current(&mut self, snapshot_id: String) -> FixtureSnapshot {
+        let entries = self
+            .paths
+            .iter()
+            .map(|(path, state)| FixtureSnapshotEntry {
+                path: path.clone(),
+                version: state.version,
+                sha256: state.sha256.clone(),
+                size: state.size,
+                deleted: state.deleted,
+            })
+            .collect();
+        let snapshot = FixtureSnapshot {
+            snapshot_id: snapshot_id.clone(),
+            snapshot_seq: self.head_seq,
+            entries,
+        };
+        self.snapshots.insert(snapshot_id, snapshot.clone());
+        snapshot
+    }
+}
+
+fn lease_id_for(device: &str, token: i64) -> String {
+    let short = device
+        .strip_prefix("device_")
+        .unwrap_or(device)
+        .chars()
+        .next()
+        .unwrap_or('X')
+        .to_ascii_uppercase();
+    format!("lease-{short}-{token}")
+}
+
+pub struct FixtureServer {
+    pub base_url: String,
+    state: Arc<Mutex<FixtureState>>,
+    stop: Arc<AtomicBool>,
+    handle: Option<thread::JoinHandle<()>>,
+}
+
+impl FixtureServer {
+    pub fn start(options: FixtureOptions) -> std::io::Result<FixtureServer> {
+        let listener = TcpListener::bind((options.host.as_str(), options.port))?;
+        listener.set_nonblocking(true)?;
+        let address = listener.local_addr()?;
+        let state = Arc::new(Mutex::new(FixtureState::new(&options)));
+        let stop = Arc::new(AtomicBool::new(false));
+        let thread_state = Arc::clone(&state);
+        let thread_stop = Arc::clone(&stop);
+        let handle = thread::spawn(move || {
+            while !thread_stop.load(Ordering::SeqCst) {
+                match listener.accept() {
+                    Ok((stream, _)) => {
+                        if let Err(error) = handle_connection(stream, &thread_state) {
+                            let mut state = thread_state.lock().unwrap();
+                            state.request_log.push(format!("connection_error: {error}"));
+                        }
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                        thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(error) => {
+                        let mut state = thread_state.lock().unwrap();
+                        state.request_log.push(format!("accept_error: {error}"));
+                        thread::sleep(Duration::from_millis(20));
+                    }
+                }
+            }
+        });
+        Ok(FixtureServer {
+            base_url: format!("http://{}:{}", address.ip(), address.port()),
+            state,
+            stop,
+            handle: Some(handle),
+        })
+    }
+
+    pub fn state(&self) -> &Arc<Mutex<FixtureState>> {
+        &self.state
+    }
+
+    pub fn stop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        let address = self
+            .base_url
+            .strip_prefix("http://")
+            .unwrap_or(&self.base_url);
+        if let Ok(mut stream) = TcpStream::connect(address) {
+            let _ = stream.write_all(b"GET /__fixture/state HTTP/1.1\r\n\r\n");
+        }
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.join();
+        }
+    }
+
+    pub fn seed_commit(
+        &self,
+        operation_id: &str,
+        device_id: &str,
+        op_type: OpType,
+        path: &str,
+        base_version: i64,
+        bytes: Option<&[u8]>,
+        from_path: Option<&str>,
+        from_base_version: Option<i64>,
+    ) -> std::result::Result<i64, String> {
+        let mut state = self.state.lock().unwrap();
+        let sha256 = bytes.map(sha256_hex);
+        if let (Some(sha), Some(bytes)) = (&sha256, bytes) {
+            state.objects.insert(sha.clone(), bytes.to_vec());
+        }
+        let operation = Operation {
+            operation_id: operation_id.to_string(),
+            device_id: device_id.to_string(),
+            branch: state.branch.clone(),
+            op_type,
+            path: path.to_string(),
+            from_path: from_path.map(|s| s.to_string()),
+            from_base_version,
+            base_version,
+            sha256,
+            size: bytes.map(|b| b.len() as i64).unwrap_or(0),
+        };
+        let receipt = commit_operation(&mut state, &operation)
+            .map_err(|error| format!("{}: {}", error.code, error.message))?;
+        Ok(receipt
+            .get("seq")
+            .and_then(|value| value.as_i64())
+            .unwrap_or(0))
+    }
+
+    pub fn create_snapshot_now(&self, snapshot_id: &str) -> i64 {
+        let mut state = self.state.lock().unwrap();
+        let snapshot = state.snapshot_current(snapshot_id.to_string());
+        snapshot.snapshot_seq
+    }
+
+    pub fn set_history_expired_after(&self, value: Option<i64>) {
+        let mut state = self.state.lock().unwrap();
+        state.expire_history_after = value;
+    }
+
+    pub fn set_drop_response_after_commit(&self, value: bool) {
+        let mut state = self.state.lock().unwrap();
+        state.drop_response_after_commit = value;
+    }
+
+    pub fn set_lease(&self, device_id: &str, token: i64) {
+        let mut state = self.state.lock().unwrap();
+        state.lease = Some(FixtureLease {
+            lease_id: lease_id_for(device_id, token),
+            device_id: device_id.to_string(),
+            fencing_token: token,
+            expires_at: state.now + 30,
+        });
+        state.next_fencing = token + 1;
+    }
+}
+
+impl Drop for FixtureServer {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+struct ApiError {
+    status: u16,
+    code: &'static str,
+    message: String,
+    retryable: bool,
+    details: Value,
+}
+
+impl ApiError {
+    fn new(status: u16, code: &'static str, message: impl Into<String>) -> ApiError {
+        ApiError {
+            status,
+            code,
+            message: message.into(),
+            retryable: false,
+            details: Value::Null,
+        }
+    }
+
+    fn with_details(mut self, details: Value) -> ApiError {
+        self.details = details;
+        self
+    }
+}
+
+struct Response {
+    status: u16,
+    content_type: &'static str,
+    body: Vec<u8>,
+}
+
+fn json_response(status: u16, value: &Value) -> Response {
+    Response {
+        status,
+        content_type: "application/json",
+        body: value.serialize().into_bytes(),
+    }
+}
+
+fn error_response(workspace: &str, error: ApiError) -> Response {
+    json_response(
+        error.status,
+        &Value::object(vec![(
+            "error",
+            Value::object(vec![
+                ("code", Value::str(error.code)),
+                ("message", Value::str(error.message)),
+                ("retryable", Value::Bool(error.retryable)),
+                ("workspace_id", Value::str(workspace)),
+                ("details", error.details),
+            ]),
+        )]),
+    )
+}
+
+struct HttpRequest {
+    method: String,
+    target: String,
+    headers: BTreeMap<String, String>,
+    body: Vec<u8>,
+}
+
+fn handle_connection(
+    mut stream: TcpStream,
+    state: &Arc<Mutex<FixtureState>>,
+) -> std::io::Result<()> {
+    stream.set_read_timeout(Some(Duration::from_secs(10)))?;
+    let mut buffer = Vec::new();
+    let mut chunk = [0u8; 8192];
+    let header_end;
+    loop {
+        let read = stream.read(&mut chunk)?;
+        if read == 0 {
+            return Ok(());
+        }
+        buffer.extend_from_slice(&chunk[..read]);
+        if buffer.len() > 8 * 1024 * 1024 {
+            return Ok(());
+        }
+        if let Some(position) = find_subslice(&buffer, b"\r\n\r\n") {
+            header_end = position;
+            break;
+        }
+    }
+    let header_text = String::from_utf8_lossy(&buffer[..header_end]).to_string();
+    let mut lines = header_text.split("\r\n");
+    let request_line = lines.next().unwrap_or("").to_string();
+    let mut parts = request_line.split_whitespace();
+    let method = parts.next().unwrap_or("").to_string();
+    let target = parts.next().unwrap_or("/").to_string();
+    let mut headers = BTreeMap::new();
+    for line in lines {
+        if let Some((name, value)) = line.split_once(':') {
+            headers.insert(name.trim().to_ascii_lowercase(), value.trim().to_string());
+        }
+    }
+    let content_length = headers
+        .get("content-length")
+        .and_then(|value| value.parse::<usize>().ok())
+        .unwrap_or(0);
+    let mut body = buffer[header_end + 4..].to_vec();
+    while body.len() < content_length {
+        let read = stream.read(&mut chunk)?;
+        if read == 0 {
+            break;
+        }
+        body.extend_from_slice(&chunk[..read]);
+    }
+    body.truncate(content_length);
+    let request = HttpRequest {
+        method,
+        target,
+        headers,
+        body,
+    };
+
+    let (response, log_line) = {
+        let mut guard = state.lock().unwrap();
+        let result = route(&mut guard, &request);
+        match result {
+            RouteResult::Response(response) => {
+                let log = format!(
+                    "{} {} -> {}",
+                    request.method, request.target, response.status
+                );
+                (Some(response), log)
+            }
+            RouteResult::DropConnection => (
+                None,
+                format!("{} {} -> dropped", request.method, request.target),
+            ),
+        }
+    };
+    {
+        let mut guard = state.lock().unwrap();
+        guard.request_log.push(log_line);
+    }
+    if let Some(response) = response {
+        write_response(&mut stream, &response)?;
+    }
+    Ok(())
+}
+
+enum RouteResult {
+    Response(Response),
+    DropConnection,
+}
+
+fn route(state: &mut FixtureState, request: &HttpRequest) -> RouteResult {
+    let (path, query) = split_target(&request.target);
+    let segments = path.trim_start_matches('/').split('/').collect::<Vec<_>>();
+    let workspace = state.workspace_id.clone();
+    if request.method == "GET" && segments == ["__fixture", "state"] {
+        return RouteResult::Response(json_response(200, &fixture_state_json(state)));
+    }
+    if segments.len() >= 4
+        && segments[0] == "api"
+        && segments[1] == "v1"
+        && segments[2] == "workspaces"
+    {
+        let requested_workspace = percent_decode(segments[3]);
+        if requested_workspace != state.workspace_id {
+            return RouteResult::Response(error_response(
+                &workspace,
+                ApiError::new(404, "workspace_not_found", "未知工作区"),
+            ));
+        }
+        match (request.method.as_str(), &segments[4..]) {
+            ("GET", ["manifest"]) => match manifest_response(state, &query) {
+                Ok(value) => RouteResult::Response(json_response(200, &value)),
+                Err(error) => RouteResult::Response(error_response(&workspace, error)),
+            },
+            ("PUT", ["objects", sha]) => {
+                let sha = percent_decode(sha);
+                if sha256_hex(&request.body) != sha {
+                    return RouteResult::Response(error_response(
+                        &workspace,
+                        ApiError::new(400, "object_hash_mismatch", "上传正文哈希与路径不符"),
+                    ));
+                }
+                let existed = state.objects.contains_key(&sha);
+                state.objects.insert(sha.clone(), request.body.clone());
+                RouteResult::Response(json_response(
+                    if existed { 200 } else { 201 },
+                    &Value::object(vec![
+                        ("sha256", Value::str(sha.clone())),
+                        ("size", Value::Int(request.body.len() as i64)),
+                        (
+                            "status",
+                            Value::str(if existed { "existing" } else { "created" }),
+                        ),
+                        ("durable", Value::Bool(true)),
+                    ]),
+                ))
+            }
+            ("GET", ["objects", sha]) => {
+                let sha = percent_decode(sha);
+                match state.objects.get(&sha) {
+                    Some(bytes) => RouteResult::Response(Response {
+                        status: 200,
+                        content_type: "application/octet-stream",
+                        body: bytes.clone(),
+                    }),
+                    None => RouteResult::Response(error_response(
+                        &workspace,
+                        ApiError::new(404, "object_not_found", "对象不存在"),
+                    )),
+                }
+            }
+            ("POST", ["files", "operations"]) => {
+                let device = match authenticate(request) {
+                    Some(device) => device,
+                    None => {
+                        return RouteResult::Response(error_response(
+                            &workspace,
+                            ApiError::new(401, "unauthorized", "缺少设备令牌"),
+                        ))
+                    }
+                };
+                match submit_operation(state, request, &device) {
+                    Ok((replayed, receipt)) => {
+                        if state.drop_response_after_commit && !replayed {
+                            state.drop_response_after_commit = false;
+                            return RouteResult::DropConnection;
+                        }
+                        let operation_id = receipt.string_field("operation_id").unwrap_or_default();
+                        RouteResult::Response(json_response(
+                            200,
+                            &Value::object(vec![
+                                ("operation_id", Value::str(operation_id)),
+                                ("replayed", Value::Bool(replayed)),
+                                ("receipt", receipt),
+                            ]),
+                        ))
+                    }
+                    Err(error) => RouteResult::Response(error_response(&workspace, error)),
+                }
+            }
+            ("GET", ["operations", operation_id]) => {
+                let operation_id = percent_decode(operation_id);
+                match state.receipts.get(&operation_id) {
+                    Some(receipt) => RouteResult::Response(json_response(200, &receipt.value)),
+                    None => RouteResult::Response(error_response(
+                        &workspace,
+                        ApiError::new(404, "receipt_not_found", "回执不存在"),
+                    )),
+                }
+            }
+            ("GET", ["events"]) => match events_response(state, &query) {
+                Ok(value) => RouteResult::Response(json_response(200, &value)),
+                Err(error) => RouteResult::Response(error_response(&workspace, error)),
+            },
+            ("POST", ["ack"]) => {
+                let device = match authenticate(request) {
+                    Some(device) => device,
+                    None => {
+                        return RouteResult::Response(error_response(
+                            &workspace,
+                            ApiError::new(401, "unauthorized", "缺少设备令牌"),
+                        ))
+                    }
+                };
+                match ack_response(state, request, &device) {
+                    Ok(value) => RouteResult::Response(json_response(200, &value)),
+                    Err(error) => RouteResult::Response(error_response(&workspace, error)),
+                }
+            }
+            ("POST", ["lease", "acquire"]) => match lease_acquire(state, request) {
+                Ok(value) => RouteResult::Response(json_response(200, &value)),
+                Err(error) => RouteResult::Response(error_response(&workspace, error)),
+            },
+            ("POST", ["lease", "renew"]) => match lease_renew(state, request) {
+                Ok(value) => RouteResult::Response(json_response(200, &value)),
+                Err(error) => RouteResult::Response(error_response(&workspace, error)),
+            },
+            ("POST", ["lease", "release"]) => match lease_release(state, request) {
+                Ok(value) => RouteResult::Response(json_response(200, &value)),
+                Err(error) => RouteResult::Response(error_response(&workspace, error)),
+            },
+            _ => RouteResult::Response(error_response(
+                &workspace,
+                ApiError::new(404, "not_found", "未知接口"),
+            )),
+        }
+    } else {
+        RouteResult::Response(error_response(
+            &workspace,
+            ApiError::new(404, "not_found", "未知路径"),
+        ))
+    }
+}
+
+fn authenticate(request: &HttpRequest) -> Option<String> {
+    request
+        .headers
+        .get("authorization")
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+}
+
+fn submit_operation(
+    state: &mut FixtureState,
+    request: &HttpRequest,
+    device: &str,
+) -> std::result::Result<(bool, Value), ApiError> {
+    let value = Value::parse(&String::from_utf8_lossy(&request.body))
+        .map_err(|error| ApiError::new(400, "bad_request", error))?;
+    let operation = parse_operation(&value, device, &state.branch)?;
+    let digest = operation.request_digest(&state.workspace_id);
+    if let Some(existing) = state.receipts.get(&operation.operation_id) {
+        if existing.request_digest == digest {
+            return Ok((true, existing.value.clone()));
+        }
+        return Err(
+            ApiError::new(409, "operation_id_conflict", "同一操作 ID 绑定了不同请求").with_details(
+                Value::object(vec![
+                    ("operation_id", Value::str(operation.operation_id.clone())),
+                    (
+                        "existing_request_digest",
+                        Value::str(existing.request_digest.clone()),
+                    ),
+                    ("submitted_request_digest", Value::str(digest)),
+                    ("receipt", existing.value.clone()),
+                ]),
+            ),
+        );
+    }
+    if operation.branch != state.branch {
+        return Err(ApiError::new(
+            409,
+            "branch_mismatch",
+            "请求分支与登记分支不符",
+        ));
+    }
+    match &state.lease {
+        None => return Err(ApiError::new(403, "lease_required", "新写入需要有效租约")),
+        Some(lease) => {
+            let submitted_id = value
+                .get("lease")
+                .and_then(|lease| lease.string_field("lease_id"))
+                .unwrap_or_default();
+            let submitted_token = value
+                .get("lease")
+                .and_then(|lease| lease.int_field("fencing_token"))
+                .unwrap_or(-1);
+            if submitted_id != lease.lease_id
+                || submitted_token != lease.fencing_token
+                || lease.device_id != device
+            {
+                return Err(
+                    ApiError::new(403, "lease_fenced", "租约代次已失效").with_details(
+                        Value::object(vec![
+                            (
+                                "submitted",
+                                Value::object(vec![
+                                    ("lease_id", Value::str(submitted_id)),
+                                    ("fencing_token", Value::Int(submitted_token)),
+                                ]),
+                            ),
+                            ("current", lease_json(lease)),
+                        ]),
+                    ),
+                );
+            }
+        }
+    }
+    let receipt = commit_operation(state, &operation)?;
+    Ok((false, receipt))
+}
+
+fn parse_operation(
+    value: &Value,
+    device: &str,
+    branch: &str,
+) -> std::result::Result<Operation, ApiError> {
+    let operation_id = value
+        .string_field("operation_id")
+        .ok_or_else(|| ApiError::new(400, "bad_request", "缺少 operation_id"))?;
+    let body_branch = value
+        .string_field("branch")
+        .unwrap_or_else(|| branch.to_string());
+    let operation = value
+        .get("operation")
+        .ok_or_else(|| ApiError::new(400, "bad_request", "缺少 operation"))?;
+    let op_type_text = operation
+        .string_field("type")
+        .ok_or_else(|| ApiError::new(400, "bad_request", "缺少操作类型"))?;
+    let op_type = OpType::parse(&op_type_text)
+        .ok_or_else(|| ApiError::new(400, "bad_request", "未知操作类型"))?;
+    let path = operation
+        .string_field("path")
+        .ok_or_else(|| ApiError::new(400, "bad_request", "缺少 path"))?;
+    let base_version = operation
+        .int_field("base_version")
+        .ok_or_else(|| ApiError::new(400, "bad_request", "缺少 base_version"))?;
+    let sha256 = operation.string_field("sha256");
+    let size = operation.int_field("size").unwrap_or(0);
+    Ok(Operation {
+        operation_id,
+        device_id: device.to_string(),
+        branch: body_branch,
+        op_type,
+        path,
+        from_path: operation.string_field("from_path"),
+        from_base_version: operation.int_field("from_base_version"),
+        base_version,
+        sha256,
+        size,
+    })
+}
+
+fn commit_operation(
+    state: &mut FixtureState,
+    operation: &Operation,
+) -> std::result::Result<Value, ApiError> {
+    let current = state.paths.get(&operation.path).cloned();
+    match operation.op_type {
+        OpType::Created => {
+            if let Some(current) = &current {
+                if !current.deleted || operation.base_version != current.version {
+                    return Err(base_mismatch(operation, current));
+                }
+            } else if operation.base_version != 0 {
+                return Err(base_mismatch(
+                    operation,
+                    &FixturePath {
+                        version: 0,
+                        sha256: None,
+                        size: 0,
+                        deleted: true,
+                    },
+                ));
+            }
+            require_object(state, operation)?;
+        }
+        OpType::Updated | OpType::Deleted => {
+            let current = match &current {
+                Some(current) if !current.deleted => current,
+                Some(current) => return Err(base_mismatch(operation, current)),
+                None => {
+                    return Err(base_mismatch(
+                        operation,
+                        &FixturePath {
+                            version: 0,
+                            sha256: None,
+                            size: 0,
+                            deleted: true,
+                        },
+                    ))
+                }
+            };
+            if current.version != operation.base_version {
+                return Err(base_mismatch(operation, current));
+            }
+            if operation.op_type == OpType::Updated {
+                require_object(state, operation)?;
+            }
+        }
+        OpType::Renamed => {
+            let from_path = operation
+                .from_path
+                .as_deref()
+                .ok_or_else(|| ApiError::new(400, "bad_request", "重命名缺少 from_path"))?;
+            let from = state
+                .paths
+                .get(from_path)
+                .filter(|state| !state.deleted)
+                .ok_or_else(|| ApiError::new(409, "base_version_mismatch", "源路径不存在"))?;
+            if Some(from.version) != operation.from_base_version {
+                return Err(ApiError::new(
+                    409,
+                    "base_version_mismatch",
+                    "源路径基线不符",
+                ));
+            }
+            if let Some(current) = &current {
+                if !current.deleted || operation.base_version != current.version {
+                    return Err(base_mismatch(operation, current));
+                }
+            } else if operation.base_version != 0 {
+                return Err(base_mismatch(
+                    operation,
+                    &FixturePath {
+                        version: 0,
+                        sha256: None,
+                        size: 0,
+                        deleted: true,
+                    },
+                ));
+            }
+            require_object(state, operation)?;
+        }
+    }
+
+    let new_version = operation.base_version + 1;
+    let deleted = operation.op_type == OpType::Deleted;
+    let sha256 = if deleted {
+        None
+    } else {
+        operation.sha256.clone()
+    };
+    let size = if deleted { 0 } else { operation.size };
+    let mut from_new_version = None;
+    if operation.op_type == OpType::Renamed {
+        if let Some(from_path) = &operation.from_path {
+            let from_current = state.paths.get(from_path).cloned();
+            if let Some(from_current) = from_current {
+                let tombstone_version = from_current.version + 1;
+                state.paths.insert(
+                    from_path.clone(),
+                    FixturePath {
+                        version: tombstone_version,
+                        sha256: None,
+                        size: 0,
+                        deleted: true,
+                    },
+                );
+                from_new_version = Some(tombstone_version);
+            }
+        }
+    }
+    state.paths.insert(
+        operation.path.clone(),
+        FixturePath {
+            version: new_version,
+            sha256: sha256.clone(),
+            size,
+            deleted,
+        },
+    );
+    state.head_seq += 1;
+    let seq = state.head_seq;
+    let event_id = format!("evt_W_files_{seq}");
+    let mut event_fields = vec![
+        ("event_id".to_string(), Value::str(event_id.clone())),
+        (
+            "workspace_id".to_string(),
+            Value::str(state.workspace_id.clone()),
+        ),
+        ("stream".to_string(), Value::str("files")),
+        ("seq".to_string(), Value::Int(seq)),
+        (
+            "device_id".to_string(),
+            Value::str(operation.device_id.clone()),
+        ),
+        (
+            "event_type".to_string(),
+            Value::str(operation.op_type.as_str()),
+        ),
+        ("path".to_string(), Value::str(operation.path.clone())),
+        (
+            "base_version".to_string(),
+            Value::Int(operation.base_version),
+        ),
+        ("new_version".to_string(), Value::Int(new_version)),
+        (
+            "sha256".to_string(),
+            match &sha256 {
+                Some(sha) => Value::str(sha.clone()),
+                None => Value::Null,
+            },
+        ),
+        ("size".to_string(), Value::Int(size)),
+        ("deleted".to_string(), Value::Bool(deleted)),
+        ("timestamp".to_string(), Value::Int(state.now)),
+    ];
+    if operation.op_type == OpType::Renamed {
+        if let Some(from_path) = &operation.from_path {
+            event_fields.push(("from_path".to_string(), Value::str(from_path.clone())));
+        }
+        if let Some(from_base) = operation.from_base_version {
+            event_fields.push(("from_base_version".to_string(), Value::Int(from_base)));
+        }
+        if let Some(from_new) = from_new_version {
+            event_fields.push(("from_new_version".to_string(), Value::Int(from_new)));
+        }
+    }
+    let event = Value::Object(event_fields.into_iter().collect());
+    state.events.push(event);
+    let mut result_fields = vec![
+        ("path".to_string(), Value::str(operation.path.clone())),
+        (
+            "base_version".to_string(),
+            Value::Int(operation.base_version),
+        ),
+        ("new_version".to_string(), Value::Int(new_version)),
+        (
+            "sha256".to_string(),
+            match &sha256 {
+                Some(sha) => Value::str(sha.clone()),
+                None => Value::Null,
+            },
+        ),
+        ("size".to_string(), Value::Int(size)),
+        ("deleted".to_string(), Value::Bool(deleted)),
+    ];
+    if operation.op_type == OpType::Renamed {
+        if let Some(from_path) = &operation.from_path {
+            result_fields.push(("from_path".to_string(), Value::str(from_path.clone())));
+        }
+        if let Some(from_new) = from_new_version {
+            result_fields.push(("from_new_version".to_string(), Value::Int(from_new)));
+        }
+    }
+    let receipt = Value::object(vec![
+        ("workspace_id", Value::str(state.workspace_id.clone())),
+        ("operation_id", Value::str(operation.operation_id.clone())),
+        ("device_id", Value::str(operation.device_id.clone())),
+        ("branch", Value::str(state.branch.clone())),
+        (
+            "request_digest",
+            Value::str(operation.request_digest(&state.workspace_id)),
+        ),
+        ("status", Value::str("committed")),
+        ("result", Value::Object(result_fields.into_iter().collect())),
+        ("event_id", Value::str(event_id)),
+        ("stream", Value::str("files")),
+        ("seq", Value::Int(seq)),
+        ("committed_at", Value::Int(state.now)),
+    ]);
+    state.receipts.insert(
+        operation.operation_id.clone(),
+        FixtureReceipt {
+            request_digest: operation.request_digest(&state.workspace_id),
+            value: receipt.clone(),
+        },
+    );
+    Ok(receipt)
+}
+
+fn require_object(
+    state: &FixtureState,
+    operation: &Operation,
+) -> std::result::Result<(), ApiError> {
+    let sha = operation
+        .sha256
+        .as_deref()
+        .ok_or_else(|| ApiError::new(400, "bad_request", "缺少 sha256"))?;
+    match state.objects.get(sha) {
+        Some(bytes) if bytes.len() as i64 == operation.size => Ok(()),
+        Some(_) => Err(ApiError::new(
+            400,
+            "object_hash_mismatch",
+            "对象长度与声明不符",
+        )),
+        None => Err(ApiError::new(409, "object_missing", "对象尚未就绪")),
+    }
+}
+
+fn base_mismatch(operation: &Operation, current: &FixturePath) -> ApiError {
+    ApiError::new(
+        409,
+        "base_version_mismatch",
+        format!(
+            "路径 {} 当前版本 {}，请求基点 {}",
+            operation.path, current.version, operation.base_version
+        ),
+    )
+    .with_details(Value::object(vec![
+        ("operation_id", Value::str(operation.operation_id.clone())),
+        ("path", Value::str(operation.path.clone())),
+        ("submitted_base_version", Value::Int(operation.base_version)),
+        (
+            "current",
+            Value::object(vec![
+                ("version", Value::Int(current.version)),
+                (
+                    "sha256",
+                    match &current.sha256 {
+                        Some(sha) => Value::str(sha.clone()),
+                        None => Value::Null,
+                    },
+                ),
+                ("size", Value::Int(current.size)),
+                ("deleted", Value::Bool(current.deleted)),
+            ]),
+        ),
+    ]))
+}
+
+fn manifest_response(
+    state: &mut FixtureState,
+    query: &BTreeMap<String, String>,
+) -> std::result::Result<Value, ApiError> {
+    let snapshot = if let Some(snapshot_id) = query.get("snapshot_id") {
+        match state.snapshots.get(snapshot_id).cloned() {
+            Some(snapshot) => snapshot,
+            None => {
+                return Err(ApiError::new(410, "snapshot_expired", "快照不存在或已过期")
+                    .with_details(Value::object(vec![
+                        ("head_seq", Value::Int(state.head_seq)),
+                        (
+                            "manifest_url",
+                            Value::str(format!(
+                                "/api/v1/workspaces/{}/manifest",
+                                state.workspace_id
+                            )),
+                        ),
+                    ])))
+            }
+        }
+    } else {
+        let id = format!("snap_W_{}", state.head_seq);
+        state.snapshot_current(id)
+    };
+    Ok(Value::object(vec![
+        ("workspace_id", Value::str(state.workspace_id.clone())),
+        ("branch", Value::str(state.branch.clone())),
+        ("snapshot_id", Value::str(snapshot.snapshot_id.clone())),
+        ("snapshot_seq", Value::Int(snapshot.snapshot_seq)),
+        ("head_seq", Value::Int(state.head_seq)),
+        ("retention_until", Value::Int(state.now + 3600)),
+        (
+            "entries",
+            Value::Array(
+                snapshot
+                    .entries
+                    .iter()
+                    .map(|entry| {
+                        Value::object(vec![
+                            ("path", Value::str(entry.path.clone())),
+                            ("version", Value::Int(entry.version)),
+                            (
+                                "sha256",
+                                match &entry.sha256 {
+                                    Some(sha) => Value::str(sha.clone()),
+                                    None => Value::Null,
+                                },
+                            ),
+                            ("size", Value::Int(entry.size)),
+                            ("deleted", Value::Bool(entry.deleted)),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
+        ("next_cursor", Value::Null),
+    ]))
+}
+
+fn events_response(
+    state: &FixtureState,
+    query: &BTreeMap<String, String>,
+) -> std::result::Result<Value, ApiError> {
+    let after_seq = query
+        .get("after_seq")
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(0);
+    let limit = query
+        .get("limit")
+        .and_then(|value| value.parse::<usize>().ok())
+        .unwrap_or(100)
+        .min(1000);
+    if let Some(expire_after) = state.expire_history_after {
+        if after_seq <= expire_after {
+            if let Some(snapshot) = state
+                .snapshots
+                .values()
+                .filter(|snapshot| snapshot.snapshot_seq >= after_seq)
+                .max_by_key(|snapshot| snapshot.snapshot_seq)
+            {
+                let details = Value::object(vec![
+                    ("stream", Value::str("files")),
+                    ("after_seq", Value::Int(after_seq)),
+                    ("head_seq", Value::Int(state.head_seq)),
+                    (
+                        "snapshot",
+                        Value::object(vec![
+                            ("snapshot_id", Value::str(snapshot.snapshot_id.clone())),
+                            ("snapshot_seq", Value::Int(snapshot.snapshot_seq)),
+                            ("retention_until", Value::Int(state.now + 3600)),
+                            (
+                                "manifest_url",
+                                Value::str(format!(
+                                    "/api/v1/workspaces/{}/manifest?snapshot_id={}",
+                                    state.workspace_id, snapshot.snapshot_id
+                                )),
+                            ),
+                        ]),
+                    ),
+                ]);
+                return Err(ApiError::new(
+                    410,
+                    "history_expired",
+                    "事件历史已清理，请使用固定快照对账",
+                )
+                .with_details(details));
+            }
+        }
+    }
+    let mut events = Vec::new();
+    let mut has_more = false;
+    for event in &state.events {
+        let seq = event.int_field("seq").unwrap_or(0);
+        if seq <= after_seq {
+            continue;
+        }
+        if events.len() >= limit {
+            has_more = true;
+            break;
+        }
+        events.push(event.clone());
+    }
+    Ok(Value::object(vec![
+        ("workspace_id", Value::str(state.workspace_id.clone())),
+        ("stream", Value::str("files")),
+        ("after_seq", Value::Int(after_seq)),
+        ("head_seq", Value::Int(state.head_seq)),
+        ("events", Value::Array(events)),
+        ("has_more", Value::Bool(has_more)),
+    ]))
+}
+
+fn ack_response(
+    state: &mut FixtureState,
+    request: &HttpRequest,
+    device: &str,
+) -> std::result::Result<Value, ApiError> {
+    let value = Value::parse(&String::from_utf8_lossy(&request.body))
+        .map_err(|error| ApiError::new(400, "bad_request", error))?;
+    let stream = value
+        .string_field("stream")
+        .unwrap_or_else(|| "files".to_string());
+    if stream != "files" {
+        return Err(ApiError::new(400, "bad_request", "样例只支持 files 流"));
+    }
+    let ack = value
+        .int_field("last_ack_seq")
+        .ok_or_else(|| ApiError::new(400, "bad_request", "缺少 last_ack_seq"))?;
+    let previous = state.acks.get(device).copied().unwrap_or(0);
+    if ack < previous {
+        return Err(ApiError::new(409, "ack_regression", "ACK 回退"));
+    }
+    if ack > state.head_seq {
+        return Err(ApiError::new(409, "ack_ahead", "ACK 超过流头部"));
+    }
+    let advanced = ack > previous;
+    if advanced {
+        state.acks.insert(device.to_string(), ack);
+    }
+    Ok(Value::object(vec![
+        ("stream", Value::str(stream)),
+        ("previous_ack_seq", Value::Int(previous)),
+        ("last_ack_seq", Value::Int(ack)),
+        ("advanced", Value::Bool(advanced)),
+        ("head_seq", Value::Int(state.head_seq)),
+    ]))
+}
+
+fn lease_acquire(
+    state: &mut FixtureState,
+    request: &HttpRequest,
+) -> std::result::Result<Value, ApiError> {
+    let device =
+        authenticate(request).ok_or_else(|| ApiError::new(401, "unauthorized", "缺少设备令牌"))?;
+    if let Some(lease) = &state.lease {
+        if lease.device_id == device {
+            return Ok(lease_json(lease));
+        }
+        return Err(ApiError::new(409, "lease_held", "工作区已有活动写入者")
+            .with_details(Value::object(vec![("holder", lease_json(lease))])));
+    }
+    let token = state.next_fencing;
+    state.next_fencing += 1;
+    let lease = FixtureLease {
+        lease_id: lease_id_for(&device, token),
+        device_id: device,
+        fencing_token: token,
+        expires_at: state.now + 30,
+    };
+    let value = lease_json(&lease);
+    state.lease = Some(lease);
+    Ok(value)
+}
+
+fn lease_renew(
+    state: &mut FixtureState,
+    request: &HttpRequest,
+) -> std::result::Result<Value, ApiError> {
+    let value = Value::parse(&String::from_utf8_lossy(&request.body))
+        .map_err(|error| ApiError::new(400, "bad_request", error))?;
+    let lease_id = value.string_field("lease_id").unwrap_or_default();
+    let token = value.int_field("fencing_token").unwrap_or(-1);
+    match &mut state.lease {
+        Some(lease) if lease.lease_id == lease_id && lease.fencing_token == token => {
+            lease.expires_at = state.now + 30;
+            Ok(lease_json(lease))
+        }
+        _ => Err(ApiError::new(403, "lease_fenced", "租约代次已失效")),
+    }
+}
+
+fn lease_release(
+    state: &mut FixtureState,
+    request: &HttpRequest,
+) -> std::result::Result<Value, ApiError> {
+    let value = Value::parse(&String::from_utf8_lossy(&request.body))
+        .map_err(|error| ApiError::new(400, "bad_request", error))?;
+    let lease_id = value.string_field("lease_id").unwrap_or_default();
+    let token = value.int_field("fencing_token").unwrap_or(-1);
+    match state.lease.take() {
+        Some(lease) if lease.lease_id == lease_id && lease.fencing_token == token => {
+            Ok(Value::object(vec![
+                ("workspace_id", Value::str(state.workspace_id.clone())),
+                ("released", Value::Bool(true)),
+                ("lease_id", Value::str(lease.lease_id)),
+                ("fencing_token", Value::Int(lease.fencing_token)),
+                ("released_at", Value::Int(state.now)),
+            ]))
+        }
+        Some(lease) => {
+            state.lease = Some(lease);
+            Err(ApiError::new(403, "lease_fenced", "租约代次已失效"))
+        }
+        None => Err(ApiError::new(403, "lease_expired", "没有活动租约")),
+    }
+}
+
+fn lease_json(lease: &FixtureLease) -> Value {
+    Value::object(vec![
+        ("workspace_id", Value::str(fixture::WORKSPACE)),
+        ("lease_id", Value::str(lease.lease_id.clone())),
+        ("device_id", Value::str(lease.device_id.clone())),
+        ("fencing_token", Value::Int(lease.fencing_token)),
+        ("expires_at", Value::Int(lease.expires_at)),
+        ("renew_after_seconds", Value::Int(5)),
+        (
+            "stream_heads",
+            Value::object(vec![("files", Value::Int(fixture::HEAD_SEQ))]),
+        ),
+    ])
+}
+
+fn fixture_state_json(state: &FixtureState) -> Value {
+    Value::object(vec![
+        ("workspace_id", Value::str(state.workspace_id.clone())),
+        ("branch", Value::str(state.branch.clone())),
+        ("head_seq", Value::Int(state.head_seq)),
+        (
+            "paths",
+            Value::Array(
+                state
+                    .paths
+                    .iter()
+                    .map(|(path, value)| {
+                        Value::object(vec![
+                            ("path", Value::str(path.clone())),
+                            ("version", Value::Int(value.version)),
+                            (
+                                "sha256",
+                                match &value.sha256 {
+                                    Some(sha) => Value::str(sha.clone()),
+                                    None => Value::Null,
+                                },
+                            ),
+                            ("size", Value::Int(value.size)),
+                            ("deleted", Value::Bool(value.deleted)),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
+        (
+            "acks",
+            Value::Object(
+                state
+                    .acks
+                    .iter()
+                    .map(|(device, ack)| (device.clone(), Value::Int(*ack)))
+                    .collect(),
+            ),
+        ),
+        (
+            "receipts",
+            Value::Object(
+                state
+                    .receipts
+                    .iter()
+                    .map(|(operation_id, receipt)| {
+                        (
+                            operation_id.clone(),
+                            Value::object(vec![
+                                ("request_digest", Value::str(receipt.request_digest.clone())),
+                                (
+                                    "seq",
+                                    Value::Int(receipt.value.int_field("seq").unwrap_or(0)),
+                                ),
+                            ]),
+                        )
+                    })
+                    .collect(),
+            ),
+        ),
+        (
+            "event_seqs",
+            Value::Array(
+                state
+                    .events
+                    .iter()
+                    .map(|event| Value::Int(event.int_field("seq").unwrap_or(0)))
+                    .collect(),
+            ),
+        ),
+        (
+            "object_hashes",
+            Value::Array(state.objects.keys().cloned().map(Value::str).collect()),
+        ),
+        (
+            "lease",
+            match &state.lease {
+                Some(lease) => lease_json(lease),
+                None => Value::Null,
+            },
+        ),
+        (
+            "expire_history_after",
+            match state.expire_history_after {
+                Some(value) => Value::Int(value),
+                None => Value::Null,
+            },
+        ),
+        (
+            "snapshots",
+            Value::Array(
+                state
+                    .snapshots
+                    .values()
+                    .map(|snapshot| {
+                        Value::object(vec![
+                            ("snapshot_id", Value::str(snapshot.snapshot_id.clone())),
+                            ("snapshot_seq", Value::Int(snapshot.snapshot_seq)),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ),
+        (
+            "request_log",
+            Value::Array(state.request_log.iter().cloned().map(Value::str).collect()),
+        ),
+    ])
+}
+
+fn split_target(target: &str) -> (String, BTreeMap<String, String>) {
+    match target.split_once('?') {
+        Some((path, query)) => {
+            let mut map = BTreeMap::new();
+            for pair in query.split('&') {
+                if pair.is_empty() {
+                    continue;
+                }
+                let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+                map.insert(percent_decode(key), percent_decode(value));
+            }
+            (path.to_string(), map)
+        }
+        None => (target.to_string(), BTreeMap::new()),
+    }
+}
+
+fn percent_decode(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut output = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' && index + 2 < bytes.len() {
+            let hex = &value[index + 1..index + 3];
+            if let Ok(byte) = u8::from_str_radix(hex, 16) {
+                output.push(byte);
+                index += 3;
+                continue;
+            }
+        }
+        output.push(bytes[index]);
+        index += 1;
+    }
+    String::from_utf8_lossy(&output).into_owned()
+}
+
+fn write_response(stream: &mut TcpStream, response: &Response) -> std::io::Result<()> {
+    let head = format!(
+        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        response.status,
+        status_text(response.status),
+        response.content_type,
+        response.body.len()
+    );
+    stream.write_all(head.as_bytes())?;
+    stream.write_all(&response.body)?;
+    stream.flush()
+}
+
+fn status_text(status: u16) -> &'static str {
+    match status {
+        200 => "OK",
+        201 => "Created",
+        400 => "Bad Request",
+        401 => "Unauthorized",
+        403 => "Forbidden",
+        404 => "Not Found",
+        409 => "Conflict",
+        410 => "Gone",
+        500 => "Internal Server Error",
+        507 => "Insufficient Storage",
+        _ => "Status",
+    }
+}
+
+fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    if needle.is_empty() {
+        return Some(0);
+    }
+    haystack
+        .windows(needle.len())
+        .position(|window| window == needle)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::protocol;
+
+    #[test]
+    fn fixture_hashes_match_protocol() {
+        assert_eq!(
+            sha256_hex(fixture::V7.as_bytes()),
+            "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a"
+        );
+        assert_eq!(
+            sha256_hex(fixture::V8.as_bytes()),
+            "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263"
+        );
+        assert_eq!(
+            sha256_hex(fixture::V9.as_bytes()),
+            "f797a7d603f4faff75e71520cf00e209050216ee3eda929ddffa51021d1e5fdb"
+        );
+        assert_eq!(
+            sha256_hex(fixture::V10.as_bytes()),
+            "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b"
+        );
+    }
+
+    #[test]
+    fn returns_410_snapshot_details() {
+        let server = FixtureServer::start(FixtureOptions::default()).unwrap();
+        server
+            .seed_commit(
+                "op-1",
+                fixture::DEVICE_A,
+                OpType::Updated,
+                "p",
+                7,
+                Some(fixture::V8.as_bytes()),
+                None,
+                None,
+            )
+            .unwrap();
+        server.create_snapshot_now("snap_W_41");
+        server.set_history_expired_after(Some(40));
+        let client = crate::http::HttpClient::new(&server.base_url, fixture::DEVICE_B).unwrap();
+        let error = client
+            .get_json(&format!(
+                "/api/v1/workspaces/{}/events?after_seq=40",
+                fixture::WORKSPACE
+            ))
+            .unwrap_err();
+        assert_eq!(protocol::error_code(&error), Some("history_expired"));
+        let snapshot = protocol::error_details(&error)
+            .unwrap()
+            .get("snapshot")
+            .unwrap();
+        assert_eq!(snapshot.int_field("snapshot_seq").unwrap(), 41);
+    }
+}

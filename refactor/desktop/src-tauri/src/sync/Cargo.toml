@@ -1,0 +1,23 @@
+[package]
+name = "lanxi-sync"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+publish = false
+description = "澜汐 P1 本机文件同步核心（隔离候选，零第三方依赖）"
+license = "UNLICENSED"
+
+[lib]
+name = "lanxi_sync"
+path = "lib.rs"
+
+[[bin]]
+name = "lanxi-sync"
+path = "bin/lanxi-sync.rs"
+
+[[bin]]
+name = "lanxi-fixture-server"
+path = "bin/lanxi-fixture-server.rs"
+
+[profile.release]
+overflow-checks = true

@@ -1,0 +1,65 @@
+   Compiling lanxi-sync v0.1.0 (C:\Users\gjh\vscodePronject\codexDesk\.local\lanxi-refactor-20261202\A0\refactor\desktop\src-tauri\src\sync)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 16.92s
+     Running unittests lib.rs (target\debug\build\lanxi-sync/0d7d43a6fddfc952\out\lanxi_sync-0d7d43a6fddfc952.exe)
+
+running 21 tests
+test branch::tests::branch_checks ... ok
+test branch::tests::non_git_project_is_allowed ... ok
+test engine::tests::generated_operation_ids_are_stable ... ok
+test engine::tests::validates_object_hashes ... ok
+test fixture_server::tests::fixture_hashes_match_protocol ... ok
+test fixture_server::tests::returns_410_snapshot_details ... ok
+test http::tests::decodes_chunked_body ... ok
+test http::tests::encodes_segments ... ok
+test http::tests::parses_endpoint ... ok
+test json::tests::parses_unicode_escape ... ok
+test json::tests::roundtrip_and_sorted_keys ... ok
+test protocol::tests::deleted_digest_matches_protocol_fixture ... ok
+test protocol::tests::op1_digest_matches_protocol_fixture ... ok
+test scan::tests::outbox_copy_is_content_addressed ... ok
+test scan::tests::rejects_unsafe_paths ... ok
+test scan::tests::scans_and_filters ... ok
+test sha256::tests::known_vectors ... ok
+test sha256::tests::streaming_matches_one_shot ... ok
+test sqlite::tests::dynamic_sqlite_crud_and_rollback ... ok
+test store::tests::cursor_must_be_continuous ... ok
+test store::tests::queue_rules_preserve_inflight_operation ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
+
+     Running unittests bin\lanxi-fixture-server.rs (target\debug\build\lanxi-sync/acd29e6524367091\out\lanxi_fixture_server-acd29e6524367091.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests bin\lanxi-sync.rs (target\debug\build\lanxi-sync/8d339c40037e56ad\out\lanxi_sync-8d339c40037e56ad.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\end_to_end.rs (target\debug\build\lanxi-sync/c4ec7b633e9957b7\out\end_to_end-c4ec7b633e9957b7.exe)
+
+running 12 tests
+test blackbox_cli_status_and_sync_demo_writes_evidence ... ok
+test branch_switch_and_unresolved_merge_pause_before_any_ack ... ok
+test conflict_copy_write_failure_blocks_ack_until_retry ... ok
+test interruption_after_file_write_before_cursor_commit_recovers_then_acks ... ok
+test lost_response_retries_same_operation_id_without_duplicate_event ... ok
+test protocol_fixtures_json_hashes_and_digests_match ... ok
+test reconnect_fork_retains_both_sides_and_still_acks ... ok
+test rename_event_moves_target_and_records_source_tombstone ... ok
+test snapshot_recovery_acknowledges_snapshot_before_later_events ... ok
+test stale_writer_conflict_retains_local_and_remote_bytes ... ok
+test two_device_sync_records_file_hashes_and_acks ... ok
+test write_failure_does_not_advance_cursor_or_ack ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.04s
+
+   Doc-tests lanxi_sync
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

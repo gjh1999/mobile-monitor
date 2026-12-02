@@ -1,0 +1,321 @@
+//! 零依赖 HTTP/1.1 客户端，供隔离夹具服务与桌面黑盒命令自测使用。
+//!
+//! 只接受 `http://`。正式桌面集成应把这一层替换为 Tauri/reqwest 的 HTTPS
+//! 客户端；P1 自测使用本机夹具服务，不需要 TLS。
+
+use crate::error::{Result, SyncError};
+use crate::json::Value;
+use crate::protocol;
+use std::collections::BTreeMap;
+use std::io::{Read, Write};
+use std::net::TcpStream;
+use std::time::Duration;
+
+#[derive(Clone, Debug)]
+pub struct Endpoint {
+    pub host: String,
+    pub port: u16,
+    pub prefix: String,
+}
+
+impl Endpoint {
+    pub fn parse(server_url: &str) -> Result<Endpoint> {
+        let trimmed = server_url.trim().trim_end_matches('/');
+        let rest = if let Some(rest) = trimmed.strip_prefix("http://") {
+            rest
+        } else if trimmed.starts_with("https://") {
+            return Err(SyncError::NotSupported(
+                "本自测客户端只支持 http://；正式桌面使用 HTTPS 客户端".to_string(),
+            ));
+        } else {
+            return Err(SyncError::Config(format!(
+                "服务地址必须以 http:// 开头: {server_url}"
+            )));
+        };
+        let (authority, prefix) = match rest.find('/') {
+            Some(index) => (&rest[..index], rest[index..].to_string()),
+            None => (rest, String::new()),
+        };
+        if authority.is_empty() {
+            return Err(SyncError::Config("服务地址缺少主机".to_string()));
+        }
+        let (host, port) = if authority.starts_with('[') {
+            let close = authority
+                .find(']')
+                .ok_or_else(|| SyncError::Config("IPv6 地址缺少 ]".to_string()))?;
+            let host = authority[1..close].to_string();
+            let port = if authority.len() > close + 1 {
+                authority[close + 1..]
+                    .strip_prefix(':')
+                    .ok_or_else(|| SyncError::Config("IPv6 端口格式错误".to_string()))?
+                    .parse::<u16>()
+                    .map_err(|_| SyncError::Config("端口不是整数".to_string()))?
+            } else {
+                80
+            };
+            (host, port)
+        } else if let Some((host, port)) = authority.rsplit_once(':') {
+            if port.chars().all(|c| c.is_ascii_digit()) {
+                (
+                    host.to_string(),
+                    port.parse::<u16>()
+                        .map_err(|_| SyncError::Config("端口越界".to_string()))?,
+                )
+            } else {
+                (authority.to_string(), 80)
+            }
+        } else {
+            (authority.to_string(), 80)
+        };
+        if host.is_empty() {
+            return Err(SyncError::Config("服务地址缺少主机".to_string()));
+        }
+        Ok(Endpoint { host, port, prefix })
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct HttpResponse {
+    pub status: u16,
+    pub headers: BTreeMap<String, String>,
+    pub body: Vec<u8>,
+}
+
+impl HttpResponse {
+    pub fn is_success(&self) -> bool {
+        (200..300).contains(&self.status)
+    }
+
+    pub fn json(&self) -> Result<Value> {
+        let text = String::from_utf8(self.body.clone())
+            .map_err(|e| SyncError::Http(format!("响应不是 UTF-8: {e}")))?;
+        Value::parse(&text).map_err(SyncError::Json)
+    }
+
+    pub fn text(&self) -> String {
+        String::from_utf8_lossy(&self.body).into_owned()
+    }
+}
+
+pub struct HttpClient {
+    endpoint: Endpoint,
+    token: String,
+}
+
+impl HttpClient {
+    pub fn new(server_url: &str, token: &str) -> Result<HttpClient> {
+        Ok(HttpClient {
+            endpoint: Endpoint::parse(server_url)?,
+            token: token.to_string(),
+        })
+    }
+
+    pub fn endpoint(&self) -> &Endpoint {
+        &self.endpoint
+    }
+
+    pub fn get_json(&self, path: &str) -> Result<Value> {
+        let response = self.request("GET", path, None, &[])?;
+        if response.is_success() {
+            response.json()
+        } else {
+            Err(non_success(&response))
+        }
+    }
+
+    pub fn get_bytes(&self, path: &str) -> Result<Vec<u8>> {
+        let response = self.request("GET", path, None, &[])?;
+        if response.is_success() {
+            Ok(response.body)
+        } else {
+            Err(non_success(&response))
+        }
+    }
+
+    pub fn put_bytes(&self, path: &str, bytes: &[u8]) -> Result<Value> {
+        let response = self.request("PUT", path, Some("application/octet-stream"), bytes)?;
+        if response.is_success() {
+            response.json()
+        } else {
+            Err(non_success(&response))
+        }
+    }
+
+    pub fn post_json(&self, path: &str, body: &Value) -> Result<Value> {
+        let text = body.serialize();
+        let response = self.request("POST", path, Some("application/json"), text.as_bytes())?;
+        if response.is_success() {
+            response.json()
+        } else {
+            Err(non_success(&response))
+        }
+    }
+
+    fn request(
+        &self,
+        method: &str,
+        path: &str,
+        content_type: Option<&str>,
+        body: &[u8],
+    ) -> Result<HttpResponse> {
+        let mut stream = TcpStream::connect((self.endpoint.host.as_str(), self.endpoint.port))
+            .map_err(|error| {
+                SyncError::Http(format!(
+                    "连接 {}:{} 失败: {error}",
+                    self.endpoint.host, self.endpoint.port
+                ))
+            })?;
+        stream.set_read_timeout(Some(Duration::from_secs(30)))?;
+        stream.set_write_timeout(Some(Duration::from_secs(30)))?;
+        let full_path = format!("{}{}", self.endpoint.prefix, path);
+        let mut head = format!(
+            "{method} {full_path} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {}\r\nAccept: application/json\r\nConnection: close\r\n",
+            self.endpoint.host, self.token
+        );
+        if let Some(content_type) = content_type {
+            head.push_str(&format!("Content-Type: {content_type}\r\n"));
+        }
+        head.push_str(&format!("Content-Length: {}\r\n\r\n", body.len()));
+        stream.write_all(head.as_bytes())?;
+        if !body.is_empty() {
+            stream.write_all(body)?;
+        }
+        stream.flush()?;
+
+        let mut raw = Vec::new();
+        stream.read_to_end(&mut raw)?;
+        parse_response(&raw)
+    }
+}
+
+fn non_success(response: &HttpResponse) -> SyncError {
+    match response.json() {
+        Ok(value) => protocol::server_error(response.status, &value),
+        Err(_) => SyncError::Http(format!(
+            "HTTP {}: {}",
+            response.status,
+            response.text().chars().take(400).collect::<String>()
+        )),
+    }
+}
+
+fn parse_response(raw: &[u8]) -> Result<HttpResponse> {
+    let header_end = find_subslice(raw, b"\r\n\r\n")
+        .ok_or_else(|| SyncError::Http("响应缺少 HTTP 头结束标记".to_string()))?;
+    let header_text = String::from_utf8_lossy(&raw[..header_end]);
+    let mut lines = header_text.split("\r\n");
+    let status_line = lines
+        .next()
+        .ok_or_else(|| SyncError::Http("响应缺少状态行".to_string()))?;
+    let mut status_parts = status_line.split_whitespace();
+    let _version = status_parts.next();
+    let status = status_parts
+        .next()
+        .ok_or_else(|| SyncError::Http("响应缺少状态码".to_string()))?
+        .parse::<u16>()
+        .map_err(|_| SyncError::Http(format!("无效状态行: {status_line}")))?;
+    let mut headers = BTreeMap::new();
+    for line in lines {
+        if let Some((name, value)) = line.split_once(':') {
+            headers.insert(name.trim().to_ascii_lowercase(), value.trim().to_string());
+        }
+    }
+    let mut body = raw[header_end + 4..].to_vec();
+    let chunked = headers
+        .get("transfer-encoding")
+        .map(|value| value.to_ascii_lowercase().contains("chunked"))
+        .unwrap_or(false);
+    if chunked {
+        body = decode_chunked(&body)?;
+    } else if let Some(length) = headers.get("content-length") {
+        if let Ok(length) = length.parse::<usize>() {
+            if body.len() > length {
+                body.truncate(length);
+            }
+        }
+    }
+    Ok(HttpResponse {
+        status,
+        headers,
+        body,
+    })
+}
+
+fn decode_chunked(input: &[u8]) -> Result<Vec<u8>> {
+    let mut output = Vec::new();
+    let mut position = 0;
+    loop {
+        let line_end = find_subslice(&input[position..], b"\r\n")
+            .ok_or_else(|| SyncError::Http("chunk 长度行不完整".to_string()))?
+            + position;
+        let line = String::from_utf8_lossy(&input[position..line_end]);
+        let size_text = line.split(';').next().unwrap_or("").trim();
+        let size = usize::from_str_radix(size_text, 16)
+            .map_err(|_| SyncError::Http(format!("无效 chunk 长度: {size_text}")))?;
+        position = line_end + 2;
+        if size == 0 {
+            return Ok(output);
+        }
+        if position + size + 2 > input.len() {
+            return Err(SyncError::Http("chunk 数据不完整".to_string()));
+        }
+        output.extend_from_slice(&input[position..position + size]);
+        position += size;
+        if &input[position..position + 2] != b"\r\n" {
+            return Err(SyncError::Http("chunk 结尾缺少 CRLF".to_string()));
+        }
+        position += 2;
+    }
+}
+
+fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    if needle.is_empty() {
+        return Some(0);
+    }
+    haystack
+        .windows(needle.len())
+        .position(|window| window == needle)
+}
+
+pub fn encode_segment(value: &str) -> String {
+    let mut output = String::new();
+    for byte in value.as_bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                output.push(*byte as char)
+            }
+            other => output.push_str(&format!("%{other:02X}")),
+        }
+    }
+    output
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_endpoint() {
+        let endpoint = Endpoint::parse("http://127.0.0.1:8080/api").unwrap();
+        assert_eq!(endpoint.host, "127.0.0.1");
+        assert_eq!(endpoint.port, 8080);
+        assert_eq!(endpoint.prefix, "/api");
+        assert!(Endpoint::parse("https://x").is_err());
+        let endpoint = Endpoint::parse("http://localhost").unwrap();
+        assert_eq!(endpoint.port, 80);
+    }
+
+    #[test]
+    fn decodes_chunked_body() {
+        let raw = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\n{\"a\"\r\n3\r\n:1}\r\n0\r\n\r\n";
+        let response = parse_response(raw).unwrap();
+        assert_eq!(response.status, 200);
+        assert_eq!(response.text(), "{\"a\":1}");
+    }
+
+    #[test]
+    fn encodes_segments() {
+        assert_eq!(encode_segment("workspace_W"), "workspace_W");
+        assert_eq!(encode_segment("a b/c"), "a%20b%2Fc");
+    }
+}
