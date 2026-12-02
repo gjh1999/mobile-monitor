@@ -8,7 +8,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from rpc_errors import RPCError, RPCNotSent
-from session_retirement import delete_local_session, ensure_leaf
+from session_retirement import checked_summary, delete_local_session, ensure_leaf
 from universal_rpc import UniversalRPC
 
 
@@ -71,6 +71,17 @@ def check_native_retirement(rpc, thread_id):
     if thread.get("id") != thread_id or status.get("type") != "idle" or status.get("activeFlags"):
         raise ValueError("source Codex thread must be idle before retirement")
     ensure_leaf(rpc, thread_id)
+
+
+def prepare_retirement_summary(state_dir, thread_id, target_thread_id, markdown):
+    """Persist the exact Markdown that must be confirmed in the target thread."""
+    from personal_sync import save_retirement_summary
+
+    if not target_thread_id or target_thread_id == thread_id:
+        raise ValueError("retirement summary requires a different target thread")
+    content, sha256 = checked_summary(markdown)
+    document = save_retirement_summary(Path(state_dir), thread_id, content, sha256)
+    return {"content": content, "summary_sha256": sha256, "path": str(document)}
 
 
 def apply_native_tombstone(state_dir, codex_home, thread_id):

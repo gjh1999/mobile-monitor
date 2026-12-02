@@ -1,6 +1,7 @@
 """Exercise P2 against a real Codex App Server and a loopback model fixture."""
 
 from http.server import ThreadingHTTPServer
+from hashlib import sha256
 import os
 from pathlib import Path
 from queue import Empty
@@ -14,7 +15,7 @@ from run_c0_thread_resume import FixtureHandler, PROMPT_A, write_codex_config
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from codex_mirror import (
     apply_native_tombstone, check_native_retirement, dispatch_message,
-    project_thread, reconcile_message,
+    prepare_retirement_summary, project_thread, reconcile_message,
 )
 from session_retirement import local_version
 from universal_rpc import UniversalRPC
@@ -80,9 +81,15 @@ def run(root, port):
         rpc.p.wait(timeout=5)
 
     assert local_version(home, thread_id) is not None
+    summary = prepare_retirement_summary(root, thread_id, "fixture-target", "\n# Summary\n")
+    saved = Path(summary["path"]).read_bytes()
+    assert saved == summary["content"].encode("utf-8")
+    assert sha256(saved).hexdigest() == summary["summary_sha256"]
+    assert prepare_retirement_summary(root, thread_id, "fixture-target", "# Summary") == summary
     for _ in range(2):
         apply_native_tombstone(root, home, thread_id)
         assert local_version(home, thread_id) is None
+        assert Path(summary["path"]).read_bytes() == saved
     print("P2 native lost reply, restart reconciliation, deterministic replay, and local deletion passed")
 
 
