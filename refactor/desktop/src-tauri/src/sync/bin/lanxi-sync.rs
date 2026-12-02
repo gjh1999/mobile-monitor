@@ -15,6 +15,7 @@
 //! 退出码：0 完成/跳过；2 因分支或租约暂停；3 完成但有错误；1 致命错误。
 
 use lanxi_sync::engine::Config;
+use lanxi_sync::conversation_store::OutboxKey;
 use lanxi_sync::json::Value;
 use lanxi_sync::native_conversation::NativeConversationAdapter;
 use lanxi_sync::schedule::parse_policy;
@@ -400,7 +401,7 @@ fn run_conversation(args: &Args) -> Result<u8> {
                     "未知 --kind {kind_text}；可选 message|tool_call|tool_result|approval|turn_status"
                 ))
             })?;
-            let event = ConversationEvent {
+            let mut event = ConversationEvent {
                 workspace_id: config.workspace_id.clone(),
                 thread_id,
                 source_event_id,
@@ -427,6 +428,16 @@ fn run_conversation(args: &Args) -> Result<u8> {
             } else {
                 ConversationEngine::new(config)?
             };
+            if args.timestamp.is_none() {
+                let key = OutboxKey {
+                    device_id: engine.config().device_id.clone(),
+                    thread_id: event.thread_id.clone(),
+                    source_event_id: event.source_event_id.clone(),
+                };
+                if let Some(existing) = engine.store().conversation_outbox_get(&key)? {
+                    event.timestamp = existing.timestamp;
+                }
+            }
             let mut adapter = match native_adapter() {
                 Some(adapter) if args.adapter_result.is_none() => adapter,
                 _ => Box::new(SimulatedAdapter::new(adapter_text)?),

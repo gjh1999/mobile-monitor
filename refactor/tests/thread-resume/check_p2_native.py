@@ -139,10 +139,10 @@ def check_rust_queue(cli, root, env, thread_id):
         url = f"http://127.0.0.1:{offline.getsockname()[1]}"
         invoke("init", "--device-id", "device_A", "--server-url", url, "--json")
         args = ("conversation", "send", "--thread-id", thread_id,
-                "--item-id", "p2-native-lost-reply", "--content", PROMPT_A,
-                "--timestamp", "1796212800", "--json")
+                "--item-id", "p2-native-lost-reply", "--content", PROMPT_A, "--json")
         first = invoke(*args)["send"]
         assert first["persisted"] and first["adapter_called"] and first["status"] == "confirmed", first
+        time.sleep(1.1)
         second = invoke(*args)["send"]
         assert second["status"] == "confirmed" and not second["adapter_called"], second
     print("P2 Rust CLI persisted and reused the native receipt with the coordinator offline")
