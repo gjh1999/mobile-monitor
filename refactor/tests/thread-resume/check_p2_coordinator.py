@@ -112,7 +112,7 @@ def run(args):
                         }}, "token-A")
                         approval_root = root / "p3-approvals"
                         approval_root.mkdir()
-                        check_approvals(approval_root, model.server_port, client, lease)
+                        check_approvals(approval_root, model.server_port, client, lease, qt=args.qt)
                 finally:
                     model.shutdown()
 
