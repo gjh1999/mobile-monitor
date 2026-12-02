@@ -69,18 +69,19 @@ class ControlClient:
                     raise ValueError('线程在项目配置中重复')
                 self.threads[thread] = project
 
-    def request(self, project, endpoint, body=None):
+    def request(self, project, endpoint, body=None, *, workspace=False):
         with self.open(project, endpoint, data=None if body is None else json.dumps(body).encode(),
-                       headers={'Content-Type': 'application/json'}) as response:
+                       headers={'Content-Type': 'application/json'}, workspace=workspace) as response:
             return json.load(response)
 
     @contextmanager
-    def open(self, project, endpoint, *, data=None, method=None, headers=None, timeout=2):
+    def open(self, project, endpoint, *, data=None, method=None, headers=None, timeout=2, workspace=False):
         if project not in self.paths.values():
             raise ControlDenied(detail='此设备尚未配置该项目')
         if not self.token:
             raise ControlDenied(detail='设备尚未配置 LANXI_DEVICE_TOKEN')
-        url = f'{self.url}/api/v1/projects/{project}/{endpoint}'
+        namespace = 'workspaces' if workspace else 'projects'
+        url = f'{self.url}/api/v1/{namespace}/{project}/{endpoint}'
         request = Request(url, data=data, method=method, headers={
             **(headers or {}), 'Authorization': f'Bearer {self.token}', 'X-Lanxi-Device': self.device,
         })
@@ -102,6 +103,17 @@ class ControlClient:
 
     def event(self, project, session, source, sequence, event):
         return self.request(project, 'activity', dict(session=session, source=source, sequence=sequence, event=event))
+
+    def advance_handoff(self, project, handoff_id, operation_id, action, expected_state, fencing_token, payload):
+        return self.request(project, 'handoff', {
+            'handoff_id': handoff_id, 'operation_id': operation_id, 'action': action,
+            'expected_state': expected_state, 'fencing_token': fencing_token, 'payload': payload,
+        }, workspace=True)
+
+    def read_handoff(self, project, handoff_id):
+        if not re.fullmatch(r'[A-Za-z0-9_-]{1,128}', handoff_id):
+            raise ValueError('交接标识无效')
+        return self.request(project, 'handoff/' + handoff_id, workspace=True)
 
     def restored_directory(self, project, thread):
         root = next(path for path, name in self.paths.items() if name == project)
