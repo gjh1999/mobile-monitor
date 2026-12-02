@@ -8,7 +8,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from rpc_errors import RPCError, RPCNotSent
-from session_retirement import checked_summary, delete_local_session, ensure_leaf
+from session_retirement import checked_summary, delete_local_session, ensure_leaf, summary_context_item
 from universal_rpc import UniversalRPC
 
 
@@ -81,7 +81,10 @@ def prepare_retirement_summary(state_dir, thread_id, target_thread_id, markdown)
         raise ValueError("retirement summary requires a different target thread")
     content, sha256 = checked_summary(markdown)
     document = save_retirement_summary(Path(state_dir), thread_id, content, sha256)
-    return {"content": content, "summary_sha256": sha256, "path": str(document)}
+    return {
+        "content": content, "summary_sha256": sha256, "path": str(document),
+        "native_item": summary_context_item(thread_id, content, sha256),
+    }
 
 
 def apply_native_tombstone(state_dir, codex_home, thread_id):

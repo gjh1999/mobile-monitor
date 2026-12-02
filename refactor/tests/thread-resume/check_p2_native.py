@@ -17,7 +17,7 @@ from codex_mirror import (
     apply_native_tombstone, check_native_retirement, dispatch_message,
     prepare_retirement_summary, project_thread, reconcile_message,
 )
-from session_retirement import local_version
+from session_retirement import _has_context, local_version
 from universal_rpc import UniversalRPC
 
 
@@ -76,16 +76,22 @@ def run(root, port):
         assert after == before
         assert sum(event["item_id"] == item_id for event in after) == 1
         assert sum(event["kind"] == "turn_status" for event in after) == 1
+        target_id = rpc.call("thread/start", {
+            "cwd": str(root), "approvalPolicy": "never", "sandbox": "workspace-write",
+        })["thread"]["id"]
+        summary = prepare_retirement_summary(root, thread_id, target_id, "\n# Summary\n")
+        rpc.call("thread/inject_items", {"threadId": target_id, "items": [summary["native_item"]]})
+        target_path, _, _ = local_version(home, target_id)
+        assert _has_context(home, target_path.relative_to(home).as_posix(), 0, summary["native_item"])
     finally:
         rpc.close()
         rpc.p.wait(timeout=5)
 
     assert local_version(home, thread_id) is not None
-    summary = prepare_retirement_summary(root, thread_id, "fixture-target", "\n# Summary\n")
     saved = Path(summary["path"]).read_bytes()
     assert saved == summary["content"].encode("utf-8")
     assert sha256(saved).hexdigest() == summary["summary_sha256"]
-    assert prepare_retirement_summary(root, thread_id, "fixture-target", "# Summary") == summary
+    assert prepare_retirement_summary(root, thread_id, target_id, "# Summary") == summary
     for _ in range(2):
         apply_native_tombstone(root, home, thread_id)
         assert local_version(home, thread_id) is None

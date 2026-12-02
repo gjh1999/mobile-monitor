@@ -187,6 +187,12 @@ def _has_context(home, path, offset, item):
     return False
 
 
+def summary_context_item(source, markdown, checksum):
+    context = (f'[澜汐会话交接 {source} {checksum}]\n'
+               '以下是用户确认的旧会话摘要，供后续会话参考。\n\n' + markdown)
+    return {'type': 'message', 'role': 'user', 'content': [{'type': 'input_text', 'text': context}]}
+
+
 def transfer_and_retire(flow, controller, source, target, markdown, version):
     """Append verified user-reviewed context before publishing a retirement."""
     from personal_sync import save_retirement_summary
@@ -194,9 +200,7 @@ def transfer_and_retire(flow, controller, source, target, markdown, version):
     if source == target or any(str(uuid.UUID(tid)) != tid for tid in (source, target)):
         raise ValueError('请选择两条不同的 Codex 会话。')
     markdown, checksum = checked_summary(markdown)
-    context = (f'[澜汐会话交接 {source} {checksum}]\n'
-               '以下是用户确认的旧会话摘要，供后续会话参考。\n\n' + markdown)
-    item = {'type': 'message', 'role': 'user', 'content': [{'type': 'input_text', 'text': context}]}
+    item = summary_context_item(source, markdown, checksum)
     with TRANSFER_LOCK, closing(sqlite3.connect(safe_path(flow.root, 'session-transfers.sqlite3'))) as ledger:
         ledger.execute('CREATE TABLE IF NOT EXISTS transfers (source TEXT PRIMARY KEY, target TEXT NOT NULL, '
                        'checksum TEXT NOT NULL, path TEXT NOT NULL, offset INTEGER NOT NULL, verified INTEGER NOT NULL)')
