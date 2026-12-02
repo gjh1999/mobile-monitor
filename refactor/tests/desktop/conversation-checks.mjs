@@ -3,13 +3,14 @@
  * C2 会话同步固定样例检查。
  *
  * 由 run_checks.mjs 注册到同一份 `npm test` 证据中。所有用例只使用
- * conversationFixture.ts 的内存替身，不连接真实 A2/B2 组件。
+ * conversationFixture.ts 的内存替身或注入的 HTTP 响应，不连接真实 A2/B2 组件。
  */
 
 import {
   ConversationClient,
   ConversationFixtureAdapter,
   ConversationProtocolError,
+  HttpTransport,
   MemoryConversationStore,
   createConversationSampleEnvironment,
   sha256Hex,
@@ -62,6 +63,29 @@ async function expectProtocolError(action, code, label) {
 }
 
 export async function registerConversationChecks(runCheck) {
+  await runCheck('conversation', 'HTTP workspace, cursor and tombstone error', async () => {
+    const calls = []
+    const transport = new HttpTransport({
+      baseUrl: 'http://127.0.0.1/',
+      token: 'fixture-token',
+      fetchImpl: async (url, init) => {
+        calls.push({ url: new URL(url), init })
+        return url.includes('/gone/')
+          ? Response.json({ error: { code: 'gone' } }, { status: 410 })
+          : Response.json({})
+      },
+    }).conversations()
+    await transport.pullEvents('workspace', 'thread/one', 3, 25)
+    await transport.ackDeletion('workspace', 'thread/one', 'deletion/one')
+    const [pull, ack] = calls
+    eq(pull.url.pathname, '/api/v1/conversations/thread%2Fone/events', 'event route')
+    eq([...pull.url.searchParams], [['workspace_id', 'workspace'], ['after_seq', '3'], ['limit', '25']], 'event query')
+    eq(ack.url.pathname, '/api/v1/conversations/thread%2Fone/deletions/deletion%2Fone/ack', 'ack route')
+    eq(ack.init.headers.Authorization, 'Bearer fixture-token', 'device authentication')
+    eq(JSON.parse(ack.init.body), { workspace_id: 'workspace' }, 'ack body')
+    await expectProtocolError(() => transport.pullEvents('workspace', 'gone', 0), 'gone', 'deleted thread')
+    return 'encoded route, workspace and cursor, device bearer, HTTP 410'
+  })
   /* ------------------------------------------------------------------ */
   /* 镜像、序号与去重                                                    */
   /* ------------------------------------------------------------------ */
