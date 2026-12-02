@@ -1,0 +1,56 @@
+B0 隔离工作副本状态（退修内容提交）
+生成时间: 2026-12-02 (Asia/Shanghai)
+工作目录: /c/Users/gjh/vscodePronject/codexDesk/.local/lanxi-refactor-20261202/B0
+分支: candidate/b0
+架构基线: fb2bb250ab01bc00d7f9fb0c6768063a9d6cc052
+派单提交（源 HEAD）: 03e90d9fadc525b78214e916aa8db34ee9133364
+隔离副本基线（镜像派单工作树）: ee2b04b6088ba9acdab71ef954e05c56dff3997f
+候选内容提交（初始）: 2915aa9922373eaec1f2941ce084192e26d23018
+退修改动: 本提交；SHA 将在随后的记录提交中登记
+说明: 候选交付以 candidate/b0 分支最终 HEAD 的完整差异为准。
+
+--- git remote -v (预期为空，未配置远程)
+
+--- 提交历史
+9cb68657 B0 owner review record: rework decision (external edit, verbatim)
+e37effb6 B0 record: result notice and audit state for candidate 2915aa99
+2915aa99 B0 candidate: cross-end protocol draft and six fault cases
+ee2b04b6 B0 dispatch baseline: mirror source working-tree dispatch state (03e90d9 + dispatch edits)
+
+--- 记录提交前的未提交修订
+ M refactor/docs/protocol-draft/README.md
+ M refactor/docs/protocol-draft/evidence/fixture-check.txt
+ M refactor/docs/protocol-draft/evidence/repo-state.txt
+ M refactor/docs/protocol-draft/fault-cases.md
+ M refactor/docs/protocol-draft/fixtures.json
+ M refactor/docs/protocol-draft/protocol-v0.md
+ M refactor/docs/protocol-draft/verify-fixtures.cjs
+
+--- 候选文件工作树 SHA-256（LF 字节；不含本记录自身）
+41c2ecdf429bd8d90fa811a3b0ea2dbb86d7ed31c9f9e059d6d4b38a871b0e3c *refactor/docs/protocol-draft/evidence/dispatch-mirror.txt
+10ecf77f8be56523c6d64d6930516329bf4c4d0570332cd9fce778aa08be2318 *refactor/docs/protocol-draft/evidence/fixture-check.txt
+f465b840727e9a8d06c9ceb8189fbf98f240ac582b45c86577cd0493ef57aff8 *refactor/docs/protocol-draft/fault-cases.md
+6fd65b154ae5980100c4efc3a6f95fcd975ef6bb08125377f194a7c517a5d63f *refactor/docs/protocol-draft/fixtures.json
+2635ec22ff1486c06b88c040bea9a3f21bf08cf1e9e00d6060f185bbc0d10472 *refactor/docs/protocol-draft/handoff-p3.md
+c9618da302c736b4794318a8a95ba32cf6383005906136b989db5df1024ba7bb *refactor/docs/protocol-draft/protocol-v0.md
+a0a87e04e036d48c28ef0d766433921b02ad530b8b3762c22567b5aac6384d06 *refactor/docs/protocol-draft/README.md
+f7edd6aaa728962a2dcc0b5e4045514c7d9cd025e90ecbb9ea5e824b895b3c87 *refactor/docs/protocol-draft/verify-fixtures.cjs
+f8b135617b825dbf86fbacda866be1a584b11842d24610d98e7e46136d8f7536 *refactor/docs/工单/B0.md
+
+--- 退修内容提交将写入的 Git blob（SHA-1）
+3717ba347f383f787ffe5691f803b2fff6a98902  refactor/docs/protocol-draft/evidence/dispatch-mirror.txt
+63583bae9ff0ac8451a5033f7422069cfb11f230  refactor/docs/protocol-draft/evidence/fixture-check.txt
+eabb980342ec672c8c8a7bc8a03012f4b3c0fa72  refactor/docs/protocol-draft/fault-cases.md
+4489abe7c4cf96ed991d9d3601eb017bbfac895c  refactor/docs/protocol-draft/fixtures.json
+ed47ce6c6dbba13e7e4a878fd4b03a80fdb24aa5  refactor/docs/protocol-draft/handoff-p3.md
+444a3f3c65a1c25eb0d75eda17350f0acbbf38f3  refactor/docs/protocol-draft/protocol-v0.md
+972fda459f3bd1b8172abccbe29559bce040d954  refactor/docs/protocol-draft/README.md
+abe4edf19ad4c5f2363236f41b659e833a5ea08f  refactor/docs/protocol-draft/verify-fixtures.cjs
+
+--- 行尾说明
+本副本 core.autocrlf=true。仓库内 blob 为 LF；若另一检出把工作树换成 CRLF，
+请用 git show <提交>:<路径> | sha256sum 复核内容，而不是直接对工作树文件计算。
+
+--- 夹具复核摘要
+160 checks passed, 0 failed.
+ALL CHECKS PASSED

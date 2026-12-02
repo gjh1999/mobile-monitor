@@ -1,0 +1,163 @@
+PASS  content v7: size 29
+PASS  content v7: sha256
+PASS  content v8: size 39
+PASS  content v8: sha256
+PASS  content alt: size 40
+PASS  content alt: sha256
+PASS  content v9: size 39
+PASS  content v9: sha256
+PASS  content v10: size 40
+PASS  content v10: sha256
+PASS  content stale: size 37
+PASS  content stale: sha256
+PASS  content q3: size 39
+PASS  content q3: sha256
+PASS  initial path p points at v7 bytes
+PASS  initial fixture records the q tombstone
+PASS  op-1: content key v8 exists
+PASS  op-1: sha256 matches content
+PASS  op-1: size matches content
+PASS  op-1: canonical request_digest
+PASS  op-1: committed result version
+PASS  op-1: committed event exists
+PASS  op-1: event content matches operation
+PASS  op-1: event new_version matches result
+PASS  op-2: content key v9 exists
+PASS  op-2: sha256 matches content
+PASS  op-2: size matches content
+PASS  op-2: canonical request_digest
+PASS  op-2: committed result version
+PASS  op-2: committed event exists
+PASS  op-2: event content matches operation
+PASS  op-2: event new_version matches result
+PASS  op-3: content key v10 exists
+PASS  op-3: sha256 matches content
+PASS  op-3: size matches content
+PASS  op-3: canonical request_digest
+PASS  op-3: committed result version
+PASS  op-3: committed event exists
+PASS  op-3: event content matches operation
+PASS  op-3: event new_version matches result
+PASS  op-4: content key stale exists
+PASS  op-4: sha256 matches content
+PASS  op-4: size matches content
+PASS  op-4: canonical request_digest
+PASS  op-1-alt-bytes: content key alt exists
+PASS  op-1-alt-bytes: sha256 matches content
+PASS  op-1-alt-bytes: size matches content
+PASS  op-1-alt-bytes: canonical request_digest
+PASS  op-1-alt-base: content key v8 exists
+PASS  op-1-alt-base: sha256 matches content
+PASS  op-1-alt-base: size matches content
+PASS  op-1-alt-base: canonical request_digest
+PASS  op-5: content key q3 exists
+PASS  op-5: sha256 matches content
+PASS  op-5: size matches content
+PASS  op-5: canonical request_digest
+PASS  op-6: content key q3 exists
+PASS  op-6: sha256 matches content
+PASS  op-6: size matches content
+PASS  op-6: canonical request_digest
+PASS  op-7: content key v8 exists
+PASS  op-7: sha256 matches content
+PASS  op-7: size matches content
+PASS  op-7: canonical request_digest
+PASS  op-8: content key stale exists
+PASS  op-8: sha256 matches content
+PASS  op-8: size matches content
+PASS  op-8: canonical request_digest
+PASS  op-9: delete operation carries no content object
+PASS  op-9: canonical request_digest
+PASS  event 41: seq matches key
+PASS  event 41: event_id
+PASS  event 41: content exists
+PASS  event 41: sha256 matches content
+PASS  event 41: size matches content
+PASS  event 41: new_version = base_version + 1
+PASS  event 42: seq matches key
+PASS  event 42: event_id
+PASS  event 42: content exists
+PASS  event 42: sha256 matches content
+PASS  event 42: size matches content
+PASS  event 42: new_version = base_version + 1
+PASS  event 43: seq matches key
+PASS  event 43: event_id
+PASS  event 43: content exists
+PASS  event 43: sha256 matches content
+PASS  event 43: size matches content
+PASS  event 43: new_version = base_version + 1
+PASS  event 41 is the op-1 commit
+PASS  event 42 is the op-2 commit
+PASS  event 43 is the op-3 commit
+PASS  snapshot seq is 42
+PASS  snapshot has path p
+PASS  snapshot has path q tombstone at version 2
+PASS  snapshot p version 9
+PASS  snapshot p sha256 matches v9
+PASS  G1 before retry keeps p at version 7
+PASS  G1 before retry keeps files head at 40
+PASS  G1 retry commits exactly one version and one event
+PASS  G1 retry reuses op-1
+PASS  G1 ACK 41 forbidden before apply, allowed after apply
+PASS  G2 replay is flagged as replayed
+PASS  G2 replay does not duplicate the event
+PASS  G2 ACK 41 only after apply; duplicate event ignored
+PASS  G3 rejects with 409
+PASS  G3 error is operation_id_conflict
+PASS  G3 existing digest is op-1
+PASS  G3 submitted digests match the two variants
+PASS  G3 server state unchanged
+PASS  G4 rejects with 403
+PASS  G4 error is lease_fenced
+PASS  G4 current fence is newer than submitted fence
+PASS  G4 version and head unchanged
+PASS  G4 ACK 40 is a no-op
+PASS  G5 cursor stays at 40 before recovery
+PASS  G5 path stays at version 7 before recovery
+PASS  G5 ACK 41 forbidden before disk write, allowed after
+PASS  G5 recovery advances cursor to 41 with v8 bytes
+PASS  G6 returns 410
+PASS  G6 error is history_expired
+PASS  G6 snapshot_seq is not older than after_seq
+PASS  G6 snapshot seq matches the pinned snapshot
+PASS  G6 snapshot p is version 9 / v9
+PASS  G6 snapshot q is a tombstone
+PASS  G6 ACKs snapshot 42 and then event 43
+PASS  G6 final cursor and bytes
+PASS  S1 starts from the q tombstone at version 2
+PASS  S1 stale base 0 is rejected against the tombstone
+PASS  S1 stale base produces no event
+PASS  S1 recreation continues from the tombstone version
+PASS  S1 recreated content is q3
+PASS  S1 delete needs no content object and advances the tombstone
+PASS  S1 delete request carries no sha256/size
+PASS  S2 reacquisition keeps the same device but issues a new lease and token
+PASS  S2 old lease is rejected and produces no event
+PASS  S2 new lease submits exactly once
+PASS  S2 restart keeps old lease rejected and new lease valid
+PASS  docs contain content hash a47bd93f1a8d…
+PASS  docs contain content hash 0be5ed7221be…
+PASS  docs contain content hash 6e680392b82f…
+PASS  docs contain content hash f797a7d603f4…
+PASS  docs contain content hash be033d69fa67…
+PASS  docs contain content hash f06b09c2091d…
+PASS  docs contain content hash 92e73c1572e7…
+PASS  docs contain op-1 request_digest
+PASS  docs contain op-2 request_digest
+PASS  docs contain op-3 request_digest
+PASS  docs contain op-4 request_digest
+PASS  docs contain op-1-alt-bytes request_digest
+PASS  docs contain op-1-alt-base request_digest
+PASS  docs contain op-5 request_digest
+PASS  docs contain op-6 request_digest
+PASS  docs contain op-7 request_digest
+PASS  docs contain op-8 request_digest
+PASS  docs contain op-9 request_digest
+PASS  docs contain protocol version
+PASS  README.md: 0 fenced JSON blocks parse
+PASS  protocol-v0.md: 31 fenced JSON blocks parse
+PASS  fault-cases.md: 41 fenced JSON blocks parse
+PASS  handoff-p3.md: 1 fenced JSON blocks parse
+
+160 checks passed, 0 failed.
+ALL CHECKS PASSED

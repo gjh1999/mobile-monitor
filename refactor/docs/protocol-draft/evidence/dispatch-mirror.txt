@@ -1,0 +1,15 @@
+B0 派单状态镜像记录
+生成时间: 2026-12-02 (Asia/Shanghai)
+源仓库: C:/Users/gjh/vscodePronject/codexDesk/mobile-monitor
+源 HEAD: 03e90d9fadc525b78214e916aa8db34ee9133364
+说明: 源工作树有 6 个未提交的派单修订文件（DeepSeek 官网 Flash 入口）。
+      这些文件按字节复制进隔离副本，并提交为镜像基线 ee2b04b6。
+      镜像提交只复刻派单状态，不含本单候选内容。
+
+SHA-256  路径（源文件与隔离副本文件逐一相同）
+479b3f2ec45de7a5f2d0b78ef967de9ef85654583e2f1fd25c2183878edbdde8  docs/DELIVERY_STATUS.md
+ab89ed131a14a011179e9ba02dfa6e2743a7f9532743a1d359ab761caff1a8ad  refactor/docs/工单/B0.md
+b34ba7a609817311f63b7c61e6aa3eaa06b01a66f2485bc2b7ccef39ac6ff421  refactor/docs/工单/C0.md
+b966058a8542fc1c659a8e7f2a615aab11c1649bcec67853e26f9bf36b6bf4df  refactor/docs/并行开发与任务书.md
+121bf9cef8a416e1650db3549e3940c66fc75c1ff22f4f65d3c8878a5386be05  refactor/docs/澜汐开发架构文档.md
+2d2c2f72f4ba97ac47e5f5f0b63231efd11d0bb85acf5d6472b5694bfebadb8d  refactor/scripts/run-ticket.py

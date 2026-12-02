@@ -1,0 +1,494 @@
+{
+  "protocol_version": "lanxi.v0-draft.1",
+  "fixture_id": "B0-F0-v1",
+  "description": "A1/B1/C1 shared fixture. Workspace W, branch main, files head 40, path p version 7, A holds lease 17, B cursor 40.",
+  "workspace": {
+    "workspace_id": "workspace_W",
+    "branch": "main"
+  },
+  "devices": {
+    "device_A": {
+      "role": "writer"
+    },
+    "device_B": {
+      "role": "reader"
+    }
+  },
+  "timeline": {
+    "t0": 1795350000,
+    "lease_a_expires_at": 1795350030,
+    "lease_b_acquired_at": 1795350035,
+    "lease_b_expires_at": 1795350065,
+    "snapshot_created_at": 1795350120,
+    "snapshot_retention_until": 1795354440,
+    "cleanup_at": 1795350130,
+    "reconcile_new_event_at": 1795350132
+  },
+  "initial": {
+    "stream": "files",
+    "head_seq": 40,
+    "path": {
+      "path": "p",
+      "version": 7,
+      "content_key": "v7",
+      "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a",
+      "size": 29
+    },
+    "b_last_ack_seq": 40,
+    "tombstones": [
+      {
+        "path": "q",
+        "version": 2,
+        "deleted": true
+      }
+    ],
+    "lease": {
+      "lease_id": "lease-A-17",
+      "device_id": "device_A",
+      "fencing_token": 17,
+      "expires_at": 1795350030
+    }
+  },
+  "contents": {
+    "v7": {
+      "text": "B0 fixture: path p version 7\n",
+      "size": 29,
+      "sha256": "a47bd93f1a8d1db41397fdc3afa6c48f90d79dc68de5e928232b3644c88bb10a"
+    },
+    "v8": {
+      "text": "B0 fixture: path p version 8 from op-1\n",
+      "size": 39,
+      "sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263"
+    },
+    "alt": {
+      "text": "B0 fixture: path p alt bytes under op-1\n",
+      "size": 40,
+      "sha256": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025"
+    },
+    "v9": {
+      "text": "B0 fixture: path p version 9 from op-2\n",
+      "size": 39,
+      "sha256": "f797a7d603f4faff75e71520cf00e209050216ee3eda929ddffa51021d1e5fdb"
+    },
+    "v10": {
+      "text": "B0 fixture: path p version 10 from op-3\n",
+      "size": 40,
+      "sha256": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b"
+    },
+    "stale": {
+      "text": "B0 fixture: path p stale edit from A\n",
+      "size": 37,
+      "sha256": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c"
+    },
+    "q3": {
+      "text": "B0 fixture: path q version 3 recreated\n",
+      "size": 39,
+      "sha256": "92e73c1572e76f85abfea06fa713b3449d115e204d3fcdd52c97bef9c0e24528"
+    }
+  },
+  "operations": {
+    "op-1": {
+      "operation_id": "op-1",
+      "device_id": "device_A",
+      "branch": "main",
+      "type": "file.updated",
+      "path": "p",
+      "base_version": 7,
+      "content_key": "v8",
+      "sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+      "size": 39,
+      "request_digest": "221e52ff77c6279f1050f1e26b0642f387370c244e3086eb664d4b278c7ebd59",
+      "committed": {
+        "result_version": 8,
+        "event_seq": 41
+      }
+    },
+    "op-2": {
+      "operation_id": "op-2",
+      "device_id": "device_A",
+      "branch": "main",
+      "type": "file.updated",
+      "path": "p",
+      "base_version": 8,
+      "content_key": "v9",
+      "sha256": "f797a7d603f4faff75e71520cf00e209050216ee3eda929ddffa51021d1e5fdb",
+      "size": 39,
+      "request_digest": "763702295840575c0e9439db3ad9f20e6b99d0ef574d372b272c7eaee3f3ca07",
+      "committed": {
+        "result_version": 9,
+        "event_seq": 42
+      }
+    },
+    "op-3": {
+      "operation_id": "op-3",
+      "device_id": "device_A",
+      "branch": "main",
+      "type": "file.updated",
+      "path": "p",
+      "base_version": 9,
+      "content_key": "v10",
+      "sha256": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+      "size": 40,
+      "request_digest": "042de4e729a9bb67902de8c50390d61d1e8de07816263cbbb9b7a92229446907",
+      "committed": {
+        "result_version": 10,
+        "event_seq": 43
+      }
+    },
+    "op-4": {
+      "operation_id": "op-4",
+      "device_id": "device_A",
+      "branch": "main",
+      "type": "file.updated",
+      "path": "p",
+      "base_version": 7,
+      "content_key": "stale",
+      "sha256": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c",
+      "size": 37,
+      "request_digest": "01437e936ebaa697fe66a2e17b0d5e446736489364cfdff9ecc45a12c147903d",
+      "committed": null
+    },
+    "op-1-alt-bytes": {
+      "operation_id": "op-1",
+      "device_id": "device_A",
+      "branch": "main",
+      "type": "file.updated",
+      "path": "p",
+      "base_version": 7,
+      "content_key": "alt",
+      "sha256": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+      "size": 40,
+      "request_digest": "ff533c3520a7dc2fb260e512b603ef115ed2d2eb31ec99d6c43123d0090002eb",
+      "committed": null
+    },
+    "op-1-alt-base": {
+      "operation_id": "op-1",
+      "device_id": "device_A",
+      "branch": "main",
+      "type": "file.updated",
+      "path": "p",
+      "base_version": 8,
+      "content_key": "v8",
+      "sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+      "size": 39,
+      "request_digest": "494acda2dc18c0937bb82fccc710a691c82a87ce6f9634587369adcf12d11659",
+      "committed": null
+    },
+    "op-5": {
+      "operation_id": "op-5",
+      "device_id": "device_A",
+      "branch": "main",
+      "type": "file.created",
+      "path": "q",
+      "base_version": 2,
+      "content_key": "q3",
+      "sha256": "92e73c1572e76f85abfea06fa713b3449d115e204d3fcdd52c97bef9c0e24528",
+      "size": 39,
+      "request_digest": "dd7fa64adca8541e816ef662d2c1590a11eb1aadfc6890e5603725f913c49abe",
+      "committed": null
+    },
+    "op-6": {
+      "operation_id": "op-6",
+      "device_id": "device_A",
+      "branch": "main",
+      "type": "file.created",
+      "path": "q",
+      "base_version": 0,
+      "content_key": "q3",
+      "sha256": "92e73c1572e76f85abfea06fa713b3449d115e204d3fcdd52c97bef9c0e24528",
+      "size": 39,
+      "request_digest": "d22e476e9d68ce050427267e81469a3b2c3f0d46f99ed1e194ba4e02571a75c2",
+      "committed": null
+    },
+    "op-7": {
+      "operation_id": "op-7",
+      "device_id": "device_A",
+      "branch": "main",
+      "type": "file.updated",
+      "path": "p",
+      "base_version": 7,
+      "content_key": "v8",
+      "sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+      "size": 39,
+      "request_digest": "bc15731870d212b4a8bb5109501f1fd2158e15d8f176e573f51127c2ca33259f",
+      "committed": null
+    },
+    "op-8": {
+      "operation_id": "op-8",
+      "device_id": "device_A",
+      "branch": "main",
+      "type": "file.updated",
+      "path": "p",
+      "base_version": 7,
+      "content_key": "stale",
+      "sha256": "f06b09c2091de4cfc4af2326feeaa2747714cf79eb88584f93a415b0ccb9030c",
+      "size": 37,
+      "request_digest": "61913f7d65320e459726fcac771953cc33c7028b653e2edd1a522d74e5c3e77b",
+      "committed": null
+    },
+    "op-9": {
+      "operation_id": "op-9",
+      "device_id": "device_A",
+      "branch": "main",
+      "type": "file.deleted",
+      "path": "q",
+      "base_version": 3,
+      "content_key": null,
+      "sha256": null,
+      "size": 0,
+      "request_digest": "eea598ae22c6576b9fc29291cbde59b0b757975e6067dd724b5481741ff0a447",
+      "committed": null
+    }
+  },
+  "events": {
+    "41": {
+      "event_id": "evt_W_files_41",
+      "stream": "files",
+      "seq": 41,
+      "device_id": "device_A",
+      "event_type": "file.updated",
+      "path": "p",
+      "base_version": 7,
+      "new_version": 8,
+      "content_key": "v8",
+      "sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+      "size": 39,
+      "timestamp": 1795350000
+    },
+    "42": {
+      "event_id": "evt_W_files_42",
+      "stream": "files",
+      "seq": 42,
+      "device_id": "device_A",
+      "event_type": "file.updated",
+      "path": "p",
+      "base_version": 8,
+      "new_version": 9,
+      "content_key": "v9",
+      "sha256": "f797a7d603f4faff75e71520cf00e209050216ee3eda929ddffa51021d1e5fdb",
+      "size": 39,
+      "timestamp": 1795350100
+    },
+    "43": {
+      "event_id": "evt_W_files_43",
+      "stream": "files",
+      "seq": 43,
+      "device_id": "device_A",
+      "event_type": "file.updated",
+      "path": "p",
+      "base_version": 9,
+      "new_version": 10,
+      "content_key": "v10",
+      "sha256": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+      "size": 40,
+      "timestamp": 1795350132
+    }
+  },
+  "snapshot": {
+    "snapshot_id": "snap_W_42",
+    "snapshot_seq": 42,
+    "head_seq": 42,
+    "retention_until": 1795354440,
+    "entries": [
+      {
+        "path": "p",
+        "version": 9,
+        "content_key": "v9",
+        "sha256": "f797a7d603f4faff75e71520cf00e209050216ee3eda929ddffa51021d1e5fdb",
+        "size": 39,
+        "deleted": false
+      },
+      {
+        "path": "q",
+        "version": 2,
+        "content_key": null,
+        "sha256": null,
+        "size": 0,
+        "deleted": true
+      }
+    ]
+  },
+  "leases": {
+    "A": {
+      "lease_id": "lease-A-17",
+      "device_id": "device_A",
+      "fencing_token": 17,
+      "expires_at": 1795350030
+    },
+    "B": {
+      "lease_id": "lease-B-18",
+      "device_id": "device_B",
+      "fencing_token": 18,
+      "expires_at": 1795350065
+    }
+  },
+  "fault_cases": {
+    "G1": {
+      "name": "crash after object durable, before version transaction; retry same ID/content",
+      "expected_before_retry": {
+        "path_version": 7,
+        "head_seq": 40,
+        "receipt": "not_found",
+        "object_present": true
+      },
+      "retry": {
+        "operation_id": "op-1",
+        "replayed": false,
+        "result_version": 8,
+        "event_seq": 41,
+        "event_count_delta": 1
+      },
+      "ack": {
+        "before_apply_forbidden": [41],
+        "before_apply_noop_allowed": [40],
+        "after_apply_allowed": [41]
+      }
+    },
+    "G2": {
+      "name": "transaction committed, response lost; retry original request",
+      "expected": {
+        "replayed": true,
+        "result_version": 8,
+        "event_seq": 41,
+        "event_count_delta": 1
+      },
+      "ack": {
+        "after_apply_allowed": [41],
+        "duplicate_events_ignored": [41]
+      }
+    },
+    "G3": {
+      "name": "same operation_id with different bytes or base version",
+      "expected_http": 409,
+      "expected_error_code": "operation_id_conflict",
+      "existing_request_digest": "221e52ff77c6279f1050f1e26b0642f387370c244e3086eb664d4b278c7ebd59",
+      "submitted_request_digests": {
+        "alt_bytes": "ff533c3520a7dc2fb260e512b603ef115ed2d2eb31ec99d6c43123d0090002eb",
+        "alt_base": "494acda2dc18c0937bb82fccc710a691c82a87ce6f9634587369adcf12d11659"
+      },
+      "server_unchanged": {
+        "path_version": 8,
+        "head_seq": 41
+      }
+    },
+    "G4": {
+      "name": "changeover: B holds fence 18, A submits new ID with fence 17",
+      "expected_http": 403,
+      "expected_error_code": "lease_fenced",
+      "submitted_fencing_token": 17,
+      "current_fencing_token": 18,
+      "server_unchanged": {
+        "path_version": 7,
+        "head_seq": 40
+      },
+      "ack": {
+        "noop_allowed": [40]
+      }
+    },
+    "G5": {
+      "name": "target replace or conflict-copy write fails",
+      "expected_before_recovery": {
+        "b_cursor": 40,
+        "path_version": 7,
+        "ack_41_forbidden": true
+      },
+      "after_recovery": {
+        "b_cursor": 41,
+        "path_version": 8,
+        "content_key": "v8"
+      },
+      "ack": {
+        "after_apply_allowed": [41],
+        "before_apply_forbidden": [41]
+      }
+    },
+    "G6": {
+      "name": "history cleaned; pull from old cursor",
+      "expected_http": 410,
+      "expected_error_code": "history_expired",
+      "after_seq": 40,
+      "snapshot_seq": 42,
+      "snapshot_entries": {
+        "p": {
+          "version": 9,
+          "content_key": "v9"
+        },
+        "q": {
+          "deleted": true
+        }
+      },
+      "reconciliation_ack": [42],
+      "new_event_seq_after_snapshot": 43,
+      "final_cursor": 43,
+      "final_content_key": "v10"
+    }
+  },
+  "supplementary_cases": {
+    "S1": {
+      "name": "tombstone path recreation and type-specific object readiness",
+      "start": {
+        "path": "q",
+        "version": 2,
+        "deleted": true,
+        "head_seq": 40
+      },
+      "stale_base": {
+        "operation_id": "op-6",
+        "base_version": 0,
+        "expected_http": 409,
+        "expected_error_code": "base_version_mismatch",
+        "current_version": 2,
+        "current_deleted": true,
+        "event_count_delta": 0
+      },
+      "success": {
+        "operation_id": "op-5",
+        "base_version": 2,
+        "new_version": 3,
+        "event_seq": 41,
+        "event_count_delta": 1,
+        "content_key": "q3"
+      },
+      "delete": {
+        "operation_id": "op-9",
+        "base_version": 3,
+        "new_version": 4,
+        "event_seq": 42,
+        "event_count_delta": 1,
+        "object_upload_required": false
+      }
+    },
+    "S2": {
+      "name": "same device reacquire after expiry",
+      "old_lease": {
+        "lease_id": "lease-A-17",
+        "device_id": "device_A",
+        "fencing_token": 17
+      },
+      "new_lease": {
+        "lease_id": "lease-A-19",
+        "device_id": "device_A",
+        "fencing_token": 19,
+        "expires_at": 1795350061
+      },
+      "old_lease_submit": {
+        "operation_id": "op-8",
+        "expected_http": 403,
+        "expected_error_code": "lease_fenced",
+        "event_count_delta": 0
+      },
+      "new_lease_submit": {
+        "operation_id": "op-7",
+        "expected_http": 200,
+        "result_version": 8,
+        "event_seq": 41,
+        "event_count_delta": 1
+      },
+      "after_restart": {
+        "old_lease_rejected": true,
+        "new_lease_valid": true,
+        "receipt_persisted": true
+      }
+    }
+  }
+}
