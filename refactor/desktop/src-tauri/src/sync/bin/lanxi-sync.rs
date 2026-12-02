@@ -25,7 +25,7 @@ use lanxi_sync::{
     ConversationFaults, ConversationKind, DeletionRequest, NativeDelete, NoopAdapter, Result,
     SyncEngine, SyncError,
 };
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, ExitCode, Stdio};
 use std::time::Duration;
@@ -638,6 +638,15 @@ fn parse_args() -> std::result::Result<Args, String> {
             "--kind" => kind = Some(next_value(&mut iterator, "--kind")?),
             "--role" => role = Some(next_value(&mut iterator, "--role")?),
             "--content" => content = Some(next_value(&mut iterator, "--content")?),
+            "--content-stdin" => {
+                let mut text = String::new();
+                std::io::stdin().take(8193).read_to_string(&mut text)
+                    .map_err(|error| format!("读取消息正文失败: {error}"))?;
+                if text.len() > 8192 {
+                    return Err("消息正文超过 8192 字节".to_string());
+                }
+                content = Some(text);
+            }
             "--timestamp" => {
                 timestamp = Some(
                     next_value(&mut iterator, "--timestamp")?
