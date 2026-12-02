@@ -16,6 +16,7 @@ import {
   type UploadObjectResult,
 } from './protocol.js'
 import type { SyncTransport } from './transport.js'
+import { ConversationProtocolError, type ConversationTransport } from './conversation.js'
 
 export interface HttpTransportOptions {
   baseUrl: string
@@ -59,6 +60,37 @@ export class HttpTransport implements SyncTransport {
     this.token = options.token
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis)
     this.timeoutMs = options.timeoutMs ?? 30000
+  }
+
+  conversations(): ConversationTransport {
+    const root = '/api/v1/conversations'
+    const thread = (id: string) => `${root}/${encodeURIComponent(id)}`
+    const query = (workspaceId: string, fields: Record<string, string> = {}) =>
+      new URLSearchParams({ workspace_id: workspaceId, ...fields }).toString()
+    const request = async <T>(method: string, path: string, payload?: object): Promise<T> => {
+      try {
+        return await this.request<T>(method, path, JSON.stringify(payload),
+          payload === undefined ? {} : { 'Content-Type': 'application/json' })
+      } catch (error) {
+        if (!(error instanceof ProtocolError)) throw error
+        throw new ConversationProtocolError(error.status, error.code, error.message, {
+          retryable: error.retryable, details: error.details,
+        })
+      }
+    }
+    return {
+      listConversations: workspace => request('GET', `${root}?${query(workspace)}`),
+      pullEvents: (workspace, id, after, limit = 100) => request('GET',
+        `${thread(id)}/events?${query(workspace, { after_seq: String(after), limit: String(limit) })}`),
+      postEvent: (workspace, event) => request('POST', `${root}/events`,
+        { ...event, workspace_id: workspace }),
+      requestDeletion: (workspace, id, deletion) => request('POST', `${thread(id)}/deletions`,
+        { ...deletion, workspace_id: workspace }),
+      ackDeletion: (workspace, id, deletion) => request('POST',
+        `${thread(id)}/deletions/${encodeURIComponent(deletion)}/ack`, { workspace_id: workspace }),
+      listDeletionProgress: (workspace, id) => request('GET',
+        `${thread(id)}/deletions?${query(workspace)}`),
+    }
   }
 
   private async request<T>(
