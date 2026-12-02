@@ -1,7 +1,4 @@
-//! 零依赖 HTTP/1.1 客户端，供隔离夹具服务与桌面黑盒命令自测使用。
-//!
-//! 只接受 `http://`。正式桌面集成应把这一层替换为 Tauri/reqwest 的 HTTPS
-//! 客户端；P1 自测使用本机夹具服务，不需要 TLS。
+//! HTTP/1.1 for fixture servers and Windows WinHTTP for production HTTPS.
 
 use crate::error::{Result, SyncError};
 use crate::json::Value;
@@ -11,33 +8,35 @@ use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::time::Duration;
 
+#[cfg(windows)]
+#[path = "winhttp.rs"]
+mod winhttp;
+
 #[derive(Clone, Debug)]
 pub struct Endpoint {
     pub host: String,
     pub port: u16,
     pub prefix: String,
+    pub secure: bool,
 }
 
 impl Endpoint {
     pub fn parse(server_url: &str) -> Result<Endpoint> {
         let trimmed = server_url.trim().trim_end_matches('/');
-        let rest = if let Some(rest) = trimmed.strip_prefix("http://") {
-            rest
-        } else if trimmed.starts_with("https://") {
-            return Err(SyncError::NotSupported(
-                "本自测客户端只支持 http://；正式桌面使用 HTTPS 客户端".to_string(),
-            ));
+        let (rest, secure, default_port) = if let Some(rest) = trimmed.strip_prefix("http://") {
+            (rest, false, 80)
+        } else if let Some(rest) = trimmed.strip_prefix("https://") {
+            (rest, true, 443)
         } else {
-            return Err(SyncError::Config(format!(
-                "服务地址必须以 http:// 开头: {server_url}"
-            )));
+            return Err(SyncError::Config("服务地址必须以 HTTP 或 HTTPS 开头".to_string()));
         };
         let (authority, prefix) = match rest.find('/') {
             Some(index) => (&rest[..index], rest[index..].to_string()),
             None => (rest, String::new()),
         };
-        if authority.is_empty() {
-            return Err(SyncError::Config("服务地址缺少主机".to_string()));
+        if authority.is_empty() || authority.contains('@') || rest.contains(['?', '#', '\\'])
+            || rest.chars().any(char::is_control) {
+            return Err(SyncError::Config("服务地址的主机或 URL 格式无效".to_string()));
         }
         let (host, port) = if authority.starts_with('[') {
             let close = authority
@@ -51,7 +50,7 @@ impl Endpoint {
                     .parse::<u16>()
                     .map_err(|_| SyncError::Config("端口不是整数".to_string()))?
             } else {
-                80
+                default_port
             };
             (host, port)
         } else if let Some((host, port)) = authority.rsplit_once(':') {
@@ -62,15 +61,15 @@ impl Endpoint {
                         .map_err(|_| SyncError::Config("端口越界".to_string()))?,
                 )
             } else {
-                (authority.to_string(), 80)
+                return Err(SyncError::Config("服务地址的端口无效".to_string()));
             }
         } else {
-            (authority.to_string(), 80)
+            (authority.to_string(), default_port)
         };
         if host.is_empty() {
             return Err(SyncError::Config("服务地址缺少主机".to_string()));
         }
-        Ok(Endpoint { host, port, prefix })
+        Ok(Endpoint { host, port, prefix, secure })
     }
 }
 
@@ -104,6 +103,9 @@ pub struct HttpClient {
 
 impl HttpClient {
     pub fn new(server_url: &str, token: &str) -> Result<HttpClient> {
+        if token.chars().any(char::is_control) {
+            return Err(SyncError::Config("设备令牌含控制字符".to_string()));
+        }
         Ok(HttpClient {
             endpoint: Endpoint::parse(server_url)?,
             token: token.to_string(),
@@ -180,6 +182,12 @@ impl HttpClient {
         content_type: Option<&str>,
         body: &[u8],
     ) -> Result<HttpResponse> {
+        if self.endpoint.secure {
+            #[cfg(windows)]
+            return winhttp::request(&self.endpoint, &self.token, method, path, content_type, body);
+            #[cfg(not(windows))]
+            return Err(SyncError::NotSupported("HTTPS 同步需要 Windows".to_string()));
+        }
         let mut stream = TcpStream::connect((self.endpoint.host.as_str(), self.endpoint.port))
             .map_err(|error| {
                 SyncError::Http(format!(
@@ -351,7 +359,10 @@ mod tests {
         assert_eq!(endpoint.host, "127.0.0.1");
         assert_eq!(endpoint.port, 8080);
         assert_eq!(endpoint.prefix, "/api");
-        assert!(Endpoint::parse("https://x").is_err());
+        let https = Endpoint::parse("https://x").unwrap();
+        assert!(https.secure);
+        assert_eq!(https.port, 443);
+        assert!(Endpoint::parse("https://user@example.invalid").is_err());
         let endpoint = Endpoint::parse("http://localhost").unwrap();
         assert_eq!(endpoint.port, 80);
     }

@@ -200,7 +200,8 @@ sync/
   handoff.rs            P3 清单、阻塞项、稳定检查点、目标恢复与交接客户端
   handoff_store.rs      P3 交接记录、逐步操作与审批回执表访问
   rollback.rs           P3 回滚导出、自校验与空目录恢复
-  http.rs               自测用的最小 HTTP/1.1 客户端
+  http.rs               HTTP 请求、协议响应与传输选择
+  winhttp.rs            Windows HTTPS 传输
   sha256.rs             纯 Rust SHA-256
   json.rs               最小 JSON（整数、字符串、对象、数组）
   fixture_server.rs     协议样例服务（P1 文件 + P2 会话 + P3 交接）
@@ -372,8 +373,7 @@ config.json     工作区、设备、服务地址、分支与令牌
 
 - **真实 B1 服务与 PostgreSQL 未联调**；本单使用同目录协议样例服务，
   `workspace_W` 固定夹具与固定时间 t0。阶段签收仍需 A/B/C 真实联调。
-- 自测 HTTP 客户端**只支持 `http://`**，未实现 TLS、代理、重定向与长连接复用；
-  正式桌面应由 Tauri/reqwest HTTPS 客户端替换这一层（`engine` 的调用边界已隔离）。
+- Windows 协调地址可使用 `https://`，由 WinHTTP 核验服务器证书，连接直接发往登记的服务地址且不跟随重定向。`http://` 用于隔离联验。
 - 租约：样例服务不做真实过期判断；独立 `lease acquire` 的租约持久化并跨命令
   复用，`sync` 使用已有租约且不自动释放。过期以服务端判定为准，`status` 中的
   `expired` 只是本机时钟近似。核心尚未内置 `renew_after_seconds` 定时线程；
