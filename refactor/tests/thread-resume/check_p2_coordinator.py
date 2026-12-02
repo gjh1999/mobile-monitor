@@ -13,6 +13,7 @@ import tempfile
 from threading import Thread
 import time
 import sys
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from check_p2_native import (
@@ -138,21 +139,47 @@ def check_clients(sync, root, url, model_port):
     assert cli("B", "sync")["report"]["events_applied"] == 0
 
     event = verified_summary_event(homes["A"], "workspace_W", source, target, "s1", summary)
-    request = Request(f"{url}/api/v1/conversations/events", json.dumps(event).encode(),
-                      {"Authorization": "Bearer token-A", "Content-Type": "application/json"})
-    with urlopen(request, timeout=10) as response:
-        assert json.load(response)["event"]["item_id"] == "s1"
+    def api(path, payload=None, expected=200):
+        body = None if payload is None else json.dumps(payload).encode("utf-8")
+        request = Request(f"{url}/api/v1/conversations{path}", body,
+                          {"Authorization": "Bearer token-A", "Content-Type": "application/json"})
+        try:
+            response = urlopen(request, timeout=10)
+        except HTTPError as error:
+            response = error
+        with response:
+            assert response.status == expected, (path, response.status, response.read())
+            return json.load(response)
+
+    assert api("/events", event)["event"]["item_id"] == "s1"
     removed = cli("A", "delete", "--thread-id", source, "--deletion-id", "d1",
                   "--summary-file", summary["path"], "--target-thread-id", target,
                   "--target-item-id", "s1", "--sync")["deletion"]
     assert removed["acked"], removed
     assert local_version(homes["A"], source) is None
     assert local_version(homes["B"], source) is not None
+    progress_path = f"/{source}/deletions/d1?workspace_id=workspace_W"
+    progress = api(progress_path)
+    assert progress["pending_device_ids"] == ["device_B"], progress
+    assert {ack["device_id"] for ack in progress["acks"]} == {"device_A"}, progress
     recovered = cli("B", "sync")["report"]
     assert recovered["tombstones_applied"] == recovered["tombstones_acked"] == 1, recovered
     assert cli("B", "messages", "--thread-id", source)["messages"] == []
     assert local_version(homes["B"], source) is None
     assert cli("B", "sync")["report"]["tombstones_acked"] == 0
+    complete = api(progress_path)
+    assert {ack["device_id"] for ack in complete["acks"]} == {"device_A", "device_B"}, complete
+    assert not complete["pending_device_ids"]
+    deletion = {
+        "workspace_id": "workspace_W", "deletion_id": "d1",
+        "summary_sha256": summary["summary_sha256"], "target_thread_id": target,
+        "target_item_id": "s1",
+    }
+    repeated = api(f"/{source}/deletions", deletion)
+    assert repeated["replayed"] and repeated["deletion"] == complete["deletion"]
+    api(f"/{source}/deletions", {**deletion, "summary_sha256": "0" * 64}, expected=409)
+    api("/events", {**event, "thread_id": source, "source_event_id": "late"}, expected=410)
+    assert api(progress_path) == complete
     print("P2 real PostgreSQL coordinator passed replay, offline deletion and cleanup receipts")
 
 
