@@ -121,13 +121,25 @@ def project_thread(thread, workspace_id):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--workspace", required=True)
+    parser.add_argument("--workspace")
     parser.add_argument("--thread", required=True)
+    parser.add_argument("--operation", choices=("project", "reconcile"),
+                        default="project")
+    parser.add_argument("--item")
+    parser.add_argument("--receipt-turn")
     args = parser.parse_args()
+    if args.operation == "project" and not args.workspace:
+        parser.error("--workspace is required for projection")
+    if args.operation == "reconcile" and not (args.item or args.receipt_turn):
+        parser.error("--item or --receipt-turn is required for reconciliation")
     rpc = UniversalRPC("codex")
     try:
-        result = rpc.call("thread/read", {"threadId": args.thread, "includeTurns": True})
-        print(json.dumps(project_thread(result["thread"], args.workspace)))
+        if args.operation == "reconcile":
+            result = reconcile_message(rpc, args.thread, args.receipt_turn, item_id=args.item)
+        else:
+            thread = rpc.call("thread/read", {"threadId": args.thread, "includeTurns": True})["thread"]
+            result = project_thread(thread, args.workspace)
+        print(json.dumps(result))
     finally:
         rpc.close()
 
