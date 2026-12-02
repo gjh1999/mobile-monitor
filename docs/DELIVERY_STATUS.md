@@ -12,9 +12,9 @@ R35 补审退回的两项修复已在 R36 发布。R35 已配对客户端可从�
 
 | 工单 | 接单工具 | 交付 | 状态 | 审核 / 合入 |
 |---|---|---|---|---|
-| [A0](../refactor/docs/工单/A0.md) | Claude Code · DeepSeek 官网 | Git 状态恢复证据 | 已发布，待接单 | 待审 / 尚未合入 |
-| [B0](../refactor/docs/工单/B0.md) | ZCode · 智谱 GLM-5.3-Flash | 协议草案与故障样例 | 已发布，待接单 | 待审 / 尚未合入 |
-| [C0](../refactor/docs/工单/C0.md) | Claude Code · 火山 DeepSeek V4.1 Flash | 原线程跨目录实测 | 已发布，待接单 | 待审 / 尚未合入 |
+| [A0](../refactor/docs/工单/A0.md) | Claude Code · DeepSeek 官网 | Git 状态恢复证据 | 已合入 refactor/r51-workspace-sync | 候选 bf97a756 → 0e5cb0fc5a21d21140a1c7ea61142fa40eb4a5c2，Git 恢复 49/49 |
+| [B0](../refactor/docs/工单/B0.md) | Claude Code · DeepSeek 官网 Flash | 协议草案与故障样例 | 已合入 refactor/r51-workspace-sync | 候选 f685fba8 → 0aeb322ecd480c386a187f042a36ab8211f17a57，协议夹具 160/160 |
+| [C0](../refactor/docs/工单/C0.md) | Claude Code · DeepSeek 官网 Flash | 原线程跨目录实测 | 已合入 refactor/r51-workspace-sync | 候选 99473710 → f5b7ea19a9f2df48c355d2807b88525189613da8，凭据清理 4/4、回环接续 13/13 |
 
 <a id="hook-approval-decisions"></a>
 
