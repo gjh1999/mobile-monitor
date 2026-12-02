@@ -13,7 +13,7 @@ from uuid import uuid4
 
 PROJECT = Path(__file__).resolve().parents[2]
 DESK = PROJECT.parent / ".local" / "lanxi-refactor-20261202"
-TICKETS = ("A0", "B0", "C0", "A2", "B2", "C2")
+TICKETS = ("A0", "B0", "C0", "A2", "B2", "C2", "A3", "B3", "C3")
 DEEPSEEK_BASE = "https://api.deepseek.com/anthropic"
 DEEPSEEK_HOST = urlsplit(DEEPSEEK_BASE).hostname
 HOSTS = {
@@ -23,6 +23,9 @@ HOSTS = {
     "A2": [DEEPSEEK_HOST],
     "B2": [DEEPSEEK_HOST],
     "C2": [DEEPSEEK_HOST],
+    "A3": [DEEPSEEK_HOST],
+    "B3": [DEEPSEEK_HOST],
+    "C3": [DEEPSEEK_HOST],
 }
 
 
