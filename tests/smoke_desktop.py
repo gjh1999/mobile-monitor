@@ -1562,6 +1562,13 @@ def main():
             window.grab().save(str(args.output / 'codex-desktop.png'))
             window.task_search.setFocus()
             header = window.conversation_header
+            assert header.animation.duration() == 160
+            assert header.animation.easingCurve().type() == QEasingCurve.Type.OutCubic
+            action = window.send_button
+            assert action.animation.duration() == 160
+            assert action.animation.easingCurve().type() == QEasingCurve.Type.OutCubic
+            assert action.effect.offset() == QPointF(0, 1)
+            assert action.effect.color() == QColor(43, 99, 198, 26)
             point = QPoint(10, 10)
             app.sendEvent(header, QEnterEvent(QPointF(point), QPointF(header.mapTo(window, point)),
                                               QPointF(header.mapToGlobal(point))))
