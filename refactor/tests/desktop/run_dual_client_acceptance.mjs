@@ -14,7 +14,7 @@
  * 代理契约见 refactor/desktop/src/sync/agentClient.ts 与 README。
  */
 
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -25,6 +25,12 @@ import {
 } from '../../desktop/dist-lib/sync/index.js'
 import { FixtureCoordinator } from './fixture-coordinator.mjs'
 import { createFakeAgentPair } from './fake-agent.mjs'
+import {
+  createLanxiSyncAgent,
+  ensureGitProject,
+  runProcess,
+  sha256Hex as sha256BytesHex,
+} from './lanxi_sync_agent.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '../../..')
@@ -40,6 +46,12 @@ function parseArgs(argv) {
     work: null,
     evidence: null,
     selftestAgents: false,
+    lanxiSync: null,
+    serverUrl: null,
+    deviceA: 'device_A',
+    deviceB: 'device_B',
+    tokenA: 'token-A',
+    tokenB: 'token-B',
   }
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index]
@@ -72,6 +84,30 @@ function parseArgs(argv) {
       case '--selftest-agents':
         args.selftestAgents = true
         break
+      case '--lanxi-sync':
+        args.lanxiSync = value
+        index += 1
+        break
+      case '--server-url':
+        args.serverUrl = value
+        index += 1
+        break
+      case '--device-a':
+        args.deviceA = value
+        index += 1
+        break
+      case '--device-b':
+        args.deviceB = value
+        index += 1
+        break
+      case '--token-a':
+        args.tokenA = value
+        index += 1
+        break
+      case '--token-b':
+        args.tokenB = value
+        index += 1
+        break
       case '--help':
         printHelp()
         process.exit(0)
@@ -88,6 +124,7 @@ function printHelp() {
   console.log(`C1 双客户端验收
   默认夹具模式: node run_dual_client_acceptance.mjs
   真实 A/B 模式: node run_dual_client_acceptance.mjs --agent-a URL --agent-b URL [--workspace W] [--branch main]
+  真实 CLI 模式: node run_dual_client_acceptance.mjs --lanxi-sync <exe> --server-url <Go 服务地址> [--device-a ID --device-b ID --token-a T --token-b T] [--workspace W] [--branch main]
   代理契约自测: node run_dual_client_acceptance.mjs --selftest-agents（本地假代理，不代表真实联调）
   可选: --work DIR（完整日志）, --evidence DIR（交付证据）`)
 }
@@ -509,6 +546,428 @@ async function runAgentScenarios(agentA, agentB, options, hooks = {}) {
 }
 
 /* ------------------------------------------------------------------ */
+/* 真实 lanxi-sync CLI 模式                                            */
+/* ------------------------------------------------------------------ */
+
+async function serverRequest(serverUrl, path, token) {
+  const response = await fetch(`${serverUrl}${path}`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+  })
+  const text = await response.text()
+  if (!response.ok) {
+    throw new Error(`服务请求 ${path} 返回 HTTP ${response.status}: ${text.slice(0, 300)}`)
+  }
+  return JSON.parse(text)
+}
+
+async function recordGitBranch(context, projectDir, branch, label) {
+  const result = await runProcess('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
+    cwd: projectDir,
+  })
+  context.record(`${label} git exit`, 0, result.code)
+  context.record(`${label} git branch`, branch, result.stdout.trim())
+}
+
+async function hashFile(path) {
+  return sha256BytesHex(await readFile(path))
+}
+
+async function runRealCliScenarios(args, workDir, evidenceDir) {
+  const workspaceId = args.workspace ?? fixtures.workspace.workspace_id
+  const branch = args.branch ?? 'main'
+  const serverUrl = args.serverUrl.replace(/\/+$/, '')
+  const scenarios = []
+  const timeline = []
+  const projectsRoot = join(workDir, 'projects')
+  const projectA = join(projectsRoot, 'device_A')
+  const projectB = join(projectsRoot, 'device_B')
+  await ensureGitProject(projectA, branch)
+  await ensureGitProject(projectB, branch)
+  const logDirA = join(workDir, 'agents', 'device_A')
+  const logDirB = join(workDir, 'agents', 'device_B')
+  await mkdir(logDirA, { recursive: true })
+  await mkdir(logDirB, { recursive: true })
+
+  const agentA = await createLanxiSyncAgent({
+    cliPath: args.lanxiSync,
+    projectDir: projectA,
+    deviceId: args.deviceA,
+    token: args.tokenA,
+    upstreamUrl: serverUrl,
+    workspaceId,
+    branch,
+    logDir: logDirA,
+  })
+  const agentB = await createLanxiSyncAgent({
+    cliPath: args.lanxiSync,
+    projectDir: projectB,
+    deviceId: args.deviceB,
+    token: args.tokenB,
+    upstreamUrl: serverUrl,
+    workspaceId,
+    branch,
+    logDir: logDirB,
+  })
+  const capabilities = agentA.capabilities()
+  const pendingUpstream = capabilities.unsupported.map((entry) => ({
+    ...entry,
+    status: 'pending_upstream_interface',
+  }))
+
+  let finalHashes = {}
+  let realCli = null
+  try {
+    scenarios.push(
+      await runScenario('real-cli-preflight', timeline, async (ctx) => {
+        const stateA = await agentA.getState()
+        const stateB = await agentB.getState()
+        ctx.record('A device', args.deviceA, stateA.device_id)
+        ctx.record('B device', args.deviceB, stateB.device_id)
+        ctx.record('A workspace', workspaceId, stateA.workspace_id)
+        ctx.record('B workspace', workspaceId, stateB.workspace_id)
+        ctx.record('A branch', branch, stateA.branch)
+        ctx.record('B branch', branch, stateB.branch)
+        ctx.recordTrue(
+          'A/B use different project dirs',
+          stateA.project_dir !== stateB.project_dir,
+        )
+        ctx.recordTrue(
+          'A SQLite state exists',
+          await stat(join(projectA, '.lanxi-sync', 'state.sqlite3')).then(
+            () => true,
+            () => false,
+          ),
+        )
+        ctx.recordTrue(
+          'B SQLite state exists',
+          await stat(join(projectB, '.lanxi-sync', 'state.sqlite3')).then(
+            () => true,
+            () => false,
+          ),
+        )
+        ctx.recordTrue('A status opened SQLite', Boolean(stateA.sqlite_version))
+        ctx.recordTrue('B status opened SQLite', Boolean(stateB.sqlite_version))
+        await recordGitBranch(ctx, projectA, branch, 'A')
+        await recordGitBranch(ctx, projectB, branch, 'B')
+        const health = await serverRequest(serverUrl, '/healthz', args.tokenA)
+        ctx.record('real service health', 'ready', health.status)
+        ctx.record('capabilities supported count', 7, capabilities.supported.length)
+        ctx.record('capabilities unsupported count', 4, capabilities.unsupported.length)
+        for (const operation of [
+          'POST /schedule',
+          'POST /enter',
+          'POST /lease/acquire',
+          'POST /resolve',
+        ]) {
+          ctx.recordTrue(
+            `capability gap ${operation}`,
+            capabilities.unsupported.some((entry) => entry.operation === operation),
+          )
+        }
+        const baselineA = await agentA.sync()
+        const baselineB = await agentB.sync()
+        ctx.record('A baseline sync exit', 0, baselineA.exit_code)
+        ctx.record('B baseline sync exit', 0, baselineB.exit_code)
+        ctx.record('A baseline cursor', 0, baselineA.cursor)
+        ctx.record('B baseline cursor', 0, baselineB.cursor)
+        ctx.metrics.device_a = stateA.device_id
+        ctx.metrics.device_b = stateB.device_id
+        ctx.metrics.project_a = stateA.project_dir
+        ctx.metrics.project_b = stateB.project_dir
+        ctx.metrics.cli_sha256 = capabilities.cli.sha256
+        ctx.metrics.proxy_a = agentA.proxyUrl
+        ctx.metrics.proxy_b = agentB.proxyUrl
+        ctx.note(
+          'preflight',
+          `${stateA.device_id}@${stateA.project_dir} / ${stateB.device_id}@${stateB.project_dir} → ${serverUrl}`,
+        )
+      }),
+    )
+
+    const v8 = fixtures.contents.v8
+    const v9 = fixtures.contents.v9
+    const v10 = fixtures.contents.v10
+    const stale = fixtures.contents.stale
+    const alt = fixtures.contents.alt
+
+    scenarios.push(
+      await runScenario('real-cli-save-a-to-b', timeline, async (ctx) => {
+        const started = performance.now()
+        ctx.note('A.write', 'p <- v8')
+        const written = await agentA.writeFile('p', v8.text)
+        ctx.record('A written sha256', v8.sha256, written.sha256)
+        const syncA = await agentA.sync()
+        ctx.record('A sync exit', 0, syncA.exit_code)
+        ctx.record('A uploads committed', 1, syncA.report.uploads_committed)
+        ctx.record('A cursor', 1, syncA.cursor)
+        ctx.note('B.sync', 'pull after A commit')
+        const syncB = await agentB.sync()
+        ctx.record('B sync exit', 0, syncB.exit_code)
+        ctx.record('B applied', 1, syncB.applied)
+        ctx.record('B cursor', 1, syncB.cursor)
+        const fileB = await agentB.readFile('p')
+        ctx.record('B p sha256', v8.sha256, fileB.sha256)
+        ctx.record('B p content', v8.text, fileB.text)
+        ctx.metrics.end_to_end_ms = round(performance.now() - started)
+        ctx.recordTrue('real CLI end-to-end measured', ctx.metrics.end_to_end_ms >= 0)
+        ctx.note('B.ack', 'seq=1')
+      }),
+    )
+
+    scenarios.push(
+      await runScenario('real-cli-disconnect-reconnect', timeline, async (ctx) => {
+        const offlineState = await agentB.disconnect()
+        ctx.record('B offline phase', 'offline', offlineState.phase)
+        ctx.record('B offline flag', true, offlineState.offline)
+        ctx.note('A.write', 'p <- v9 while B offline')
+        await agentA.writeFile('p', v9.text)
+        const syncA = await agentA.sync()
+        ctx.record('A v9 sync exit', 0, syncA.exit_code)
+        ctx.record('A cursor', 2, syncA.cursor)
+        const whileOffline = await agentB.readFile('p')
+        ctx.record('B p unchanged while offline', v8.sha256, whileOffline.sha256)
+        const offlineSync = await agentB.sync()
+        ctx.record('B offline sync exit', 3, offlineSync.exit_code)
+        ctx.recordTrue(
+          'B offline sync reported errors',
+          Array.isArray(offlineSync.report.errors) && offlineSync.report.errors.length > 0,
+        )
+        ctx.record('B cursor unchanged while offline', 1, offlineSync.cursor)
+        const reconnectStarted = performance.now()
+        ctx.note('B.reconnect', 'pull after_seq=1')
+        const reconnected = await agentB.reconnect()
+        ctx.record('B reconnect exit', 0, reconnected.exit_code)
+        ctx.record('B reconnect applied', 1, reconnected.applied)
+        ctx.record('B cursor after reconnect', 2, reconnected.cursor)
+        const afterReconnect = await agentB.readFile('p')
+        ctx.record('B p sha after reconnect', v9.sha256, afterReconnect.sha256)
+        ctx.metrics.reconnect_ms = round(performance.now() - reconnectStarted)
+        ctx.recordTrue('reconnect applied measured', ctx.metrics.reconnect_ms >= 0)
+      }),
+    )
+
+    scenarios.push(
+      await runScenario('real-cli-conflict-both-sides', timeline, async (ctx) => {
+        await agentB.disconnect()
+        ctx.note('B.write', 'p <- stale while offline')
+        await agentB.writeFile('p', stale.text)
+        ctx.note('A.write', 'p <- v10 while B offline')
+        await agentA.writeFile('p', v10.text)
+        const syncA = await agentA.sync()
+        ctx.record('A v10 sync exit', 0, syncA.exit_code)
+        ctx.record('A cursor', 3, syncA.cursor)
+        const offlineSync = await agentB.sync()
+        ctx.record('B offline sync exit', 3, offlineSync.exit_code)
+        ctx.recordTrue('B queued local edit while offline', offlineSync.report.scanned >= 1)
+        ctx.note('B.reconnect', 'detect conflict')
+        const reconnected = await agentB.reconnect()
+        ctx.record('B reconnect exit', 0, reconnected.exit_code)
+        ctx.recordTrue('B reports new conflicts', reconnected.conflicts >= 1)
+        const stateB = await agentB.getState()
+        ctx.record('B cursor after conflict', 3, stateB.cursor)
+        ctx.record('B last ack', 3, stateB.last_ack)
+        const conflict = stateB.conflicts.find((entry) => entry.path === 'p')
+        ctx.recordTrue('B has conflict for p', Boolean(conflict))
+        ctx.record('conflict local sha256', stale.sha256, conflict.local_sha256)
+        ctx.record('conflict remote sha256', v10.sha256, conflict.remote_sha256)
+        ctx.record('conflict status', 'open', conflict.status)
+        ctx.recordTrue(
+          'conflict sides differ',
+          conflict.local_sha256 !== conflict.remote_sha256,
+        )
+        const localCopy = await readFile(join(projectB, '.lanxi-sync', conflict.local_copy))
+        ctx.record('local conflict copy sha256', stale.sha256, sha256BytesHex(localCopy))
+        const remoteCopy = await readFile(join(projectB, '.lanxi-sync', conflict.remote_copy))
+        ctx.record('remote conflict copy sha256', v10.sha256, sha256BytesHex(remoteCopy))
+        const bFile = await agentB.readFile('p')
+        ctx.record('B main path not silently overwritten', stale.sha256, bFile.sha256)
+        const aFile = await agentA.readFile('p')
+        ctx.record('A p sha256', v10.sha256, aFile.sha256)
+        const pendingP = stateB.pending.find((entry) => entry.path === 'p')
+        ctx.record('B pending p status', 'conflict', pendingP?.status)
+        ctx.metrics.conflict_id = conflict.conflict_id
+        ctx.metrics.conflict_local_copy = conflict.local_copy
+        ctx.metrics.conflict_remote_copy = conflict.remote_copy
+      }),
+    )
+
+    scenarios.push(
+      await runScenario('real-cli-manual-merge-sync', timeline, async (ctx) => {
+        ctx.note('B.write', 'q <- alt, manual sync')
+        await agentB.writeFile('q', alt.text)
+        const manual = await agentB.manualMerge()
+        ctx.record('manual merge exit', 0, manual.exit_code)
+        ctx.record('manual merge uploads committed', 1, manual.submitted)
+        ctx.record('manual merge cursor', 4, manual.cursor)
+        ctx.record('manual merge scheduling gap', 'unsupported_by_cli', manual.scheduling)
+        const syncA = await agentA.sync()
+        ctx.record('A sync exit', 0, syncA.exit_code)
+        ctx.record('A applied q event', 1, syncA.applied)
+        ctx.record('A cursor', 4, syncA.cursor)
+        const fileA = await agentA.readFile('q')
+        ctx.record('A q sha256', alt.sha256, fileA.sha256)
+        ctx.metrics.manual_request_to_flush_ms = manual.elapsed_ms
+      }),
+    )
+
+    scenarios.push(
+      await runScenario('real-cli-upstream-interface-gaps', timeline, async (ctx) => {
+        const probes = [
+          ['/schedule', { policy: '24h' }],
+          ['/enter', {}],
+          ['/lease/acquire', {}],
+          ['/resolve', { conflict_id: '1', action: 'keep-local' }],
+        ]
+        for (const [path, body] of probes) {
+          const response = await fetch(`${agentA.url}${path}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          })
+          const payload = await response.json()
+          ctx.record(`${path} status`, 501, response.status)
+          ctx.record(`${path} error`, 'unsupported_by_cli', payload.error)
+          ctx.recordTrue(
+            `${path} has minimal upstream request`,
+            typeof payload.upstream_request === 'string' && payload.upstream_request.length > 0,
+          )
+          ctx.note('upstream-gap', `${path}: ${payload.upstream_request}`)
+        }
+      }),
+    )
+
+    scenarios.push(
+      await runScenario('real-cli-server-state', timeline, async (ctx) => {
+        const manifest = await serverRequest(
+          serverUrl,
+          `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/manifest`,
+          args.tokenA,
+        )
+        ctx.record('manifest workspace', workspaceId, manifest.workspace_id)
+        ctx.record('manifest branch', branch, manifest.branch)
+        const pEntry = manifest.entries.find((entry) => entry.path === 'p')
+        const qEntry = manifest.entries.find((entry) => entry.path === 'q')
+        ctx.record('server p version', 3, pEntry?.version)
+        ctx.record('server p sha256', v10.sha256, pEntry?.sha256)
+        ctx.record('server q version', 1, qEntry?.version)
+        ctx.record('server q sha256', alt.sha256, qEntry?.sha256)
+        const events = await serverRequest(
+          serverUrl,
+          `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/events?stream=files&after_seq=0&limit=100`,
+          args.tokenA,
+        )
+        ctx.record(
+          'server event seqs',
+          JSON.stringify([1, 2, 3, 4]),
+          JSON.stringify(events.events.map((event) => event.seq)),
+        )
+        ctx.recordTrue(
+          'event ids are opaque non-empty strings',
+          events.events.every(
+            (event) => typeof event.event_id === 'string' && event.event_id.length > 0,
+          ),
+        )
+        const stateA = await agentA.getState()
+        const stateB = await agentB.getState()
+        ctx.record('A cursor', 4, stateA.cursor)
+        ctx.record('B cursor', 4, stateB.cursor)
+        ctx.record('A last ack', 4, stateA.last_ack)
+        ctx.record('B last ack', 4, stateB.last_ack)
+        const baselineP = stateB.baselines.find((entry) => entry.path === 'p')
+        const baselineQ = stateB.baselines.find((entry) => entry.path === 'q')
+        ctx.record('B baseline p version', 3, baselineP?.version)
+        ctx.record('B baseline p sha256', v10.sha256, baselineP?.sha256)
+        ctx.record('B baseline q version', 1, baselineQ?.version)
+        ctx.record('B baseline q sha256', alt.sha256, baselineQ?.sha256)
+        const sqliteA = join(projectA, '.lanxi-sync', 'state.sqlite3')
+        const sqliteB = join(projectB, '.lanxi-sync', 'state.sqlite3')
+        finalHashes = {
+          a_p: (await agentA.readFile('p')).sha256,
+          a_q: (await agentA.readFile('q')).sha256,
+          b_p: (await agentB.readFile('p')).sha256,
+          b_q: (await agentB.readFile('q')).sha256,
+          a_cursor: stateA.cursor,
+          b_cursor: stateB.cursor,
+          a_last_ack: stateA.last_ack,
+          b_last_ack: stateB.last_ack,
+          server_head: events.events.at(-1)?.seq ?? 0,
+          server_p_version: pEntry?.version ?? null,
+          server_q_version: qEntry?.version ?? null,
+          sqlite_a_sha256: await hashFile(sqliteA),
+          sqlite_b_sha256: await hashFile(sqliteB),
+        }
+        realCli = {
+          cli: capabilities.cli,
+          server_url: serverUrl,
+          workspace_id: workspaceId,
+          branch,
+          device_a: args.deviceA,
+          device_b: args.deviceB,
+          project_a: projectA,
+          project_b: projectB,
+          proxy_a: agentA.proxyUrl,
+          proxy_b: agentB.proxyUrl,
+          capabilities: {
+            supported: capabilities.supported,
+            unsupported: capabilities.unsupported,
+            notes: capabilities.notes,
+          },
+          service_health: await serverRequest(serverUrl, '/healthz', args.tokenA),
+          server_manifest: manifest,
+          server_events: events,
+          sqlite_a: { path: sqliteA, sha256: finalHashes.sqlite_a_sha256 },
+          sqlite_b: { path: sqliteB, sha256: finalHashes.sqlite_b_sha256 },
+        }
+      }),
+    )
+  } finally {
+    await agentA.close()
+    await agentB.close()
+  }
+
+  for (const [device, logDir] of [
+    ['device_A', logDirA],
+    ['device_B', logDirB],
+  ]) {
+    for (const [name, target] of [
+      ['cli-calls.jsonl', `real-cli-${device}-cli-calls.jsonl`],
+      ['proxy-requests.jsonl', `real-cli-${device}-proxy-requests.jsonl`],
+    ]) {
+      try {
+        await copyFile(join(logDir, name), join(evidenceDir, target))
+      } catch {
+        // 某条日志可能因场景提前失败而不存在；结果里的断言会体现失败原因。
+      }
+    }
+  }
+  if (realCli) {
+    await writeFile(
+      join(evidenceDir, 'real-cli-server-snapshot.json'),
+      `${JSON.stringify(
+        { manifest: realCli.server_manifest, events: realCli.server_events },
+        null,
+        2,
+      )}\n`,
+    )
+    await writeFile(
+      join(evidenceDir, 'real-cli-capabilities.json'),
+      `${JSON.stringify(realCli.capabilities, null, 2)}\n`,
+    )
+  }
+
+  return {
+    mode: 'real-cli',
+    scenarios,
+    timeline,
+    finalHashes,
+    realIntegration:
+      'real lanxi-sync CLI (A0) ↔ real Go service (B0) ↔ PostgreSQL; scheduling, standalone lease and conflict-resolution commands pending upstream',
+    realCli,
+    pendingUpstream,
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* 主流程                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -519,6 +978,19 @@ if ((args.agentA && !args.agentB) || (!args.agentA && args.agentB)) {
 }
 if (args.selftestAgents && (args.agentA || args.agentB)) {
   console.error('--selftest-agents 不能与真实 --agent-a/--agent-b 同时使用')
+  process.exit(2)
+}
+if (args.lanxiSync) {
+  if (args.agentA || args.agentB || args.selftestAgents) {
+    console.error('--lanxi-sync 不能与 --agent-a/--agent-b 或 --selftest-agents 同时使用')
+    process.exit(2)
+  }
+  if (!args.serverUrl) {
+    console.error('--lanxi-sync 必须同时提供 --server-url')
+    process.exit(2)
+  }
+} else if (args.serverUrl) {
+  console.error('--server-url 只能与 --lanxi-sync 一起使用')
   process.exit(2)
 }
 
@@ -553,6 +1025,8 @@ try {
     )
     run.mode = 'agents-selftest'
     run.realIntegration = 'agent contract self-tested with fake agents; real A1/B1 pending'
+  } else if (args.lanxiSync) {
+    run = await runRealCliScenarios(args, workDir, evidenceDir)
   } else {
     run = await runFixtureScenarios()
   }
@@ -560,7 +1034,13 @@ try {
   console.error(error)
   const failure = {
     generated_at: new Date().toISOString(),
-    mode: args.selftestAgents ? 'agents-selftest' : args.agentA ? 'agents' : 'fixtures',
+    mode: args.lanxiSync
+      ? 'real-cli'
+      : args.selftestAgents
+        ? 'agents-selftest'
+        : args.agentA
+          ? 'agents'
+          : 'fixtures',
     error: String(error?.stack ?? error),
   }
   await writeFile(join(evidenceDir, 'result.json'), `${JSON.stringify(failure, null, 2)}\n`)
@@ -590,6 +1070,8 @@ const result = {
   scenarios: run.scenarios,
   final_hashes: run.finalHashes,
   real_integration: run.realIntegration,
+  real_cli: run.realCli ?? null,
+  pending_upstream_interfaces: run.pendingUpstream ?? [],
   evidence_dir: evidenceDir,
   work_dir: workDir,
   environment: {
@@ -611,6 +1093,14 @@ await writeFile(
         ]),
       ),
       final_hashes: run.finalHashes,
+      real_cli: run.realCli
+        ? {
+            cli: run.realCli.cli,
+            server_url: run.realCli.server_url,
+            sqlite_a: run.realCli.sqlite_a,
+            sqlite_b: run.realCli.sqlite_b,
+          }
+        : null,
     },
     null,
     2,
@@ -638,6 +1128,15 @@ const summary = [
   ),
   '',
   `real integration: ${run.realIntegration}`,
+  ...(run.pendingUpstream?.length
+    ? [
+        '',
+        'pending upstream interfaces:',
+        ...run.pendingUpstream.map(
+          (entry) => `- ${entry.operation}: ${entry.upstream_request}`,
+        ),
+      ]
+    : []),
 ]
 await writeFile(join(evidenceDir, 'summary.txt'), `${summary.join('\n')}\n`)
 console.log(`\n${summary.join('\n')}`)

@@ -1,0 +1,20 @@
+C1 dual-client acceptance — real-cli — ALL PASSED
+protocol lanxi.v0-draft.1 fixture B0-F0-v1
+scenarios 7, assertions 103, failed 0
+fixtures.json sha256 d14751e1e432dd6f784e4dbb7926d4ecaed2c7d40f592a6813721b1538b874e8
+
+PASS real-cli-preflight (536.37 ms, 26 assertions)
+PASS real-cli-save-a-to-b (538.15 ms, 10 assertions)
+PASS real-cli-disconnect-reconnect (579.04 ms, 13 assertions)
+PASS real-cli-conflict-both-sides (939.97 ms, 18 assertions)
+PASS real-cli-manual-merge-sync (559.29 ms, 8 assertions)
+PASS real-cli-upstream-interface-gaps (7.75 ms, 12 assertions)
+PASS real-cli-server-state (273.06 ms, 16 assertions)
+
+real integration: real lanxi-sync CLI (A0) ↔ real Go service (B0) ↔ PostgreSQL; scheduling, standalone lease and conflict-resolution commands pending upstream
+
+pending upstream interfaces:
+- POST /schedule: lanxi-sync config --project-dir <dir> --policy high|12h|24h|on-enter --json；或 status --json 增加 policy/next_due_at，并让 sync 按策略决定是否上传。
+- POST /enter: lanxi-sync enter --project-dir <dir> --json（记录进入时间并按策略触发同步），或由桌面进程在进入项目时直接调用 sync。
+- POST /lease/acquire: lanxi-sync lease acquire|renew|release --project-dir <dir> --json，返回 lease_id、fencing_token、expires_at；或 status --json 增加当前租约字段。
+- POST /resolve: lanxi-sync conflict list --project-dir <dir> --json；lanxi-sync conflict resolve --conflict-id <id> --action keep-local|keep-remote|merge|accept-delete [--file <merged>] --json，解决后以最新远端版本为基线重新提交。

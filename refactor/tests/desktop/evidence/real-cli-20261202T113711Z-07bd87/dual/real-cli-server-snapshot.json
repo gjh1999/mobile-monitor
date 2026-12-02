@@ -1,0 +1,92 @@
+{
+  "manifest": {
+    "workspace_id": "workspace_C1",
+    "branch": "main",
+    "snapshot_id": "snap_C1_4",
+    "snapshot_seq": 4,
+    "head_seq": 4,
+    "retention_until": 1796297849,
+    "entries": [
+      {
+        "path": "p",
+        "version": 3,
+        "sha256": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+        "size": 40,
+        "deleted": false
+      },
+      {
+        "path": "q",
+        "version": 1,
+        "sha256": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+        "size": 40,
+        "deleted": false
+      }
+    ],
+    "next_cursor": null
+  },
+  "events": {
+    "workspace_id": "workspace_C1",
+    "stream": "files",
+    "after_seq": 0,
+    "head_seq": 4,
+    "events": [
+      {
+        "event_id": "evt_workspace_C1_files_1",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 1,
+        "device_id": "device_C1A",
+        "event_type": "file.created",
+        "path": "p",
+        "base_version": 0,
+        "new_version": 1,
+        "sha256": "0be5ed7221bea6b3b8d6b39e51270dbadcc938da3011012a13c68ca736a80263",
+        "size": 39,
+        "timestamp": 1796211447
+      },
+      {
+        "event_id": "evt_workspace_C1_files_2",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 2,
+        "device_id": "device_C1A",
+        "event_type": "file.updated",
+        "path": "p",
+        "base_version": 1,
+        "new_version": 2,
+        "sha256": "f797a7d603f4faff75e71520cf00e209050216ee3eda929ddffa51021d1e5fdb",
+        "size": 39,
+        "timestamp": 1796211448
+      },
+      {
+        "event_id": "evt_workspace_C1_files_3",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 3,
+        "device_id": "device_C1A",
+        "event_type": "file.updated",
+        "path": "p",
+        "base_version": 2,
+        "new_version": 3,
+        "sha256": "be033d69fa67e65e6f11d9bebaaea4136574847e4355f22bb528edc81b238f7b",
+        "size": 40,
+        "timestamp": 1796211448
+      },
+      {
+        "event_id": "evt_workspace_C1_files_4",
+        "workspace_id": "workspace_C1",
+        "stream": "files",
+        "seq": 4,
+        "device_id": "device_C1B",
+        "event_type": "file.created",
+        "path": "q",
+        "base_version": 0,
+        "new_version": 1,
+        "sha256": "6e680392b82f13fb3d63b808e5ff5596665fdfb3f79fc7164279deb82da40025",
+        "size": 40,
+        "timestamp": 1796211449
+      }
+    ],
+    "has_more": false
+  }
+}
