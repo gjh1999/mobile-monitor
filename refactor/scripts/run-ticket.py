@@ -7,26 +7,40 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-import tempfile
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 
 PROJECT = Path(__file__).resolve().parents[2]
 DESK = PROJECT.parent / ".local" / "lanxi-refactor-20261202"
-TICKETS = ("A0", "B0", "C0")
+TICKETS = ("A0", "B0", "C0", "A2", "B2", "C2")
+DEEPSEEK_BASE = "https://api.deepseek.com/anthropic"
+DEEPSEEK_HOST = urlsplit(DEEPSEEK_BASE).hostname
 HOSTS = {
-    "A0": ["api.deepseek.com"],
-    "B0": ["bigmodel.cn", "**.bigmodel.cn", "zcode.z.ai", "api.z.ai"],
-    "C0": ["ark.cn-beijing.volces.com", "auth.openai.com", "chatgpt.com", "api.openai.com"],
+    "A0": [DEEPSEEK_HOST],
+    "B0": [DEEPSEEK_HOST],
+    "C0": [DEEPSEEK_HOST, "auth.openai.com", "chatgpt.com", "api.openai.com"],
+    "A2": [DEEPSEEK_HOST],
+    "B2": [DEEPSEEK_HOST],
+    "C2": [DEEPSEEK_HOST],
 }
 
 
 def verify_boundary(work, state):
     for directory in (work, state):
-        with tempfile.TemporaryFile(dir=directory) as probe:
-            probe.write(b"ticket")
-    protected = [PROJECT / "README.md", PROJECT / ".git" / "HEAD"]
-    protected.extend(DESK / other / "README.md" for other in TICKETS if other != work.name)
+        probe_path = directory / (".ticket-write-check-" + uuid4().hex)
+        try:
+            with probe_path.open("xb") as probe:
+                probe.write(b"ticket")
+        except OSError as error:
+            raise RuntimeError(f"Ticket sandbox cannot create a write probe in {directory}") from error
+        probe_path.unlink()
+    git_entry = PROJECT / ".git"
+    protected = [PROJECT / "README.md", git_entry if git_entry.is_file() else git_entry / "HEAD"]
+    protected.extend(
+        DESK / other / "README.md" for other in TICKETS
+        if other != work.name and (DESK / other / "README.md").is_file()
+    )
     for path in protected:
         try:
             handle = os.open(path, os.O_WRONLY)
@@ -38,52 +52,25 @@ def verify_boundary(work, state):
 
 def tool_command(ticket, state, check):
     home = Path(os.environ["USERPROFILE"])
-    if ticket == "B0":
-        for key in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ARK_API_KEY", "DEEPSEEK_API_KEY"):
-            os.environ.pop(key, None)
-        zcode = home / ".zcode" / "runtime" / "current" / "bin" / "zcode.mjs"
-        node = Path(os.environ["LOCALAPPDATA"]) / "ZCodeCLI/runtime/node-v24.14.0/node.exe"
-        cmd = [str(node), str(zcode)]
-        os.environ["ZCODE_DATA_BASE_DIR"] = str(state)
-        if check:
-            return cmd + ["--version"]
-        # Preserve the subscribed account in a private runtime outside every Git worktree.
-        target = state / ".zcode" / "v2"
-        target.mkdir(parents=True, exist_ok=True)
-        for name in ("provider_config.json", "credentials.json", "credential-source"):
-            src = home / ".zcode" / "v2" / name
-            if src.is_file() and not (target / name).exists():
-                shutil.copyfile(src, target / name)
-        config = target / "provider_config.json"
-        data = json.loads(config.read_text(encoding="utf-8-sig"))
-        data["config"]["defaultModelSelection"]["modelId"] = "GLM-5.3-Flash"
-        config.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-        return cmd + ["--mode", "yolo"]
-
     claude = home / ".local" / "bin" / "claude.exe"
     if check:
         return [str(claude), "--version"]
-    if ticket == "A0":
-        base, model = "https://api.deepseek.com/anthropic", "deepseek-flash"
-        token = os.getenv("DEEPSEEK_API_KEY")
-    else:
-        base, model = "https://ark.cn-beijing.volces.com/api/coding", "deepseek-v4.1-flash"
-        token = os.getenv("ARK_API_KEY")
-        if not token:
-            cfg = json.loads((home / ".claude/settings.json").read_text(encoding="utf-8-sig"))
-            provider = cfg.get("env", {})
-            if urlsplit(provider.get("ANTHROPIC_BASE_URL", "")).hostname == HOSTS[ticket][0]:
-                token = provider.get("ANTHROPIC_AUTH_TOKEN") or provider.get("ANTHROPIC_API_KEY")
+    token = os.getenv("DEEPSEEK_API_KEY")
+    settings = home / ".claude" / "settings.json"
+    if not token and settings.is_file():
+        provider = json.loads(settings.read_text(encoding="utf-8-sig")).get("env", {})
+        if provider.get("ANTHROPIC_BASE_URL", "").rstrip("/") == DEEPSEEK_BASE:
+            token = provider.get("ANTHROPIC_AUTH_TOKEN") or provider.get("ANTHROPIC_API_KEY")
     if not token:
         raise RuntimeError(f"Missing provider credential for {ticket}")
     for key in list(os.environ):
         if key.startswith("ANTHROPIC_") or key in ("ARK_API_KEY", "DEEPSEEK_API_KEY"):
             del os.environ[key]
-    os.environ.update(ANTHROPIC_BASE_URL=base, ANTHROPIC_AUTH_TOKEN=token,
+    os.environ.update(ANTHROPIC_BASE_URL=DEEPSEEK_BASE, ANTHROPIC_AUTH_TOKEN=token,
                       CLAUDE_CONFIG_DIR=str(state / "claude"),
                       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1")
     return [str(claude), "--setting-sources", "user", "--strict-mcp-config",
-            "--permission-mode", "bypassPermissions", "--model", model, ticket_prompt(ticket)]
+            "--permission-mode", "bypassPermissions", "--model", "deepseek-flash", ticket_prompt(ticket)]
 
 
 def ticket_prompt(ticket):
@@ -97,6 +84,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ticket", choices=TICKETS)
     parser.add_argument("--check", action="store_true", help="test filesystem access and CLI version")
+    parser.add_argument("--batch", action="store_true", help="execute the assigned ticket without a terminal")
     parser.add_argument("--terminal-check", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     work = DESK / args.ticket
@@ -111,18 +99,19 @@ def main():
         verify_boundary(work, state)
         for name in ("TEMP", "TMP", "TMPDIR"):
             os.environ[name] = str(state)
-        cmd = tool_command(args.ticket, state, False)
-        if args.check:
-            cmd = tool_command(args.ticket, state, True)
         if args.terminal_check:
             cmd = [sys.executable, "-I", "-c",
                    "assert input()=='input-check'; print('PTY-CHECK-OK',flush=True)"]
-        if not args.check:
+        else:
+            cmd = tool_command(args.ticket, state, args.check)
+        if args.batch and not args.check:
+            cmd[1:1] = ["-p", "--output-format", "json"]
+        elif not args.check:
             if not os.environ.get("LANXI_TICKET_CHANNEL"):
                 raise RuntimeError("Start ticket-terminal.cjs from the VS Code terminal")
             cmd = ["node.exe", str(Path(__file__).with_name("ticket-terminal.cjs")), "--child", *cmd]
         print(f"{args.ticket}: write boundary verified", flush=True)
-        return subprocess.call(cmd)
+        return subprocess.call(cmd, stdin=subprocess.DEVNULL if args.batch else None)
 
     def quoted(path):
         return json.dumps(str(path), ensure_ascii=False)
@@ -131,8 +120,18 @@ def main():
     # private runtime are writable; the launcher itself stays in the read-only project.
     writable = (work, state)
     fs = '{ ":root"="read", ' + ", ".join(quoted(p) + '="write"' for p in writable) + " }"
-    domains = ", ".join(quoted(host) + '="allow"' for host in HOSTS[args.ticket])
-    cmd = ["codex", "sandbox", "-C", str(PROJECT), "-P", "ticket",
+    hosts = HOSTS[args.ticket]
+    if args.batch:
+        registries = {"A": ["index.crates.io", "static.crates.io"],
+                      "B": ["proxy.golang.org", "sum.golang.org", "storage.googleapis.com"],
+                      "C": ["registry.npmjs.org"]}
+        hosts = [*hosts, *registries[args.ticket[0]]]
+    domains = ", ".join(quoted(host) + '="allow"' for host in hosts)
+    npm_codex = Path(os.environ.get("APPDATA", "")) / "npm/node_modules/@openai/codex"
+    codex = shutil.which("codex.exe") or next(npm_codex.glob("**/codex.exe"), None)
+    if not codex:
+        raise RuntimeError("Cannot find the Codex executable for the ticket sandbox")
+    cmd = [str(codex), "sandbox", "-C", str(PROJECT), "-P", "ticket",
            "-c", "permissions.ticket.filesystem=" + fs,
            "--enable", "network_proxy", "-c", "permissions.ticket.network.enabled=true",
            "-c", "permissions.ticket.network.domains={ " + domains + " }",
