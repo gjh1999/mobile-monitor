@@ -2,9 +2,11 @@
 
 from http.server import ThreadingHTTPServer
 from hashlib import sha256
+import json
 import os
 from pathlib import Path
 from queue import Empty
+import subprocess
 import sys
 import tempfile
 from threading import Thread
@@ -56,6 +58,9 @@ def run(root, port):
         }
         deadline = time.monotonic() + 25
         while time.monotonic() < deadline:
+            if local_version(home, thread_id) is None:
+                time.sleep(0.25)
+                continue
             thread = read_thread(rpc, thread_id)
             if thread["status"]["type"] == "idle" and any(
                 turn["status"] == "completed" for turn in thread["turns"]
@@ -94,6 +99,12 @@ def run(root, port):
         rpc.p.wait(timeout=5)
 
     assert local_version(home, thread_id) is not None
+    bridge = subprocess.run(
+        [sys.executable, str(Path(__file__).with_name("p2_native_bridge.py"))],
+        input=json.dumps(request), text=True, encoding="utf-8", capture_output=True,
+        env=dict(env, LANXI_P2_FIXTURE_ROOT=str(root)), check=True, timeout=45,
+    )
+    assert json.loads(bridge.stdout) == receipt
     saved = Path(summary["path"]).read_bytes()
     assert saved == summary["content"].encode("utf-8")
     assert sha256(saved).hexdigest() == summary["summary_sha256"]
