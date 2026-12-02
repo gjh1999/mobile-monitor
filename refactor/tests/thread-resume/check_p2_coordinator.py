@@ -140,6 +140,7 @@ def check_r51_file_entry(sync, root, url, qt=False):
             assert not worker.is_alive()
             if dialog is not None:
                 dialog.close()
+                window.shutdown()
                 window.close()
                 app.processEvents()
     assert (worktrees["B"] / "r51-entry.txt").read_bytes() == b"R51 project synchronization\n"
@@ -148,15 +149,29 @@ def check_r51_file_entry(sync, root, url, qt=False):
 
 def open_r51_sync_dialog(flow):
     from unittest.mock import patch
-    from PySide6.QtWidgets import QApplication, QMainWindow
+    from PySide6.QtWidgets import QApplication, QPushButton
     from desktop_qt import MainWindow
     import monitor
 
+    class Shared:
+        def detach(self):
+            pass
+
     app = QApplication.instance() or QApplication([])
-    window = QMainWindow()
-    window.manual_sync_dialog = None
-    with patch.object(monitor, "personal_sync", flow):
-        MainWindow.open_manual_sync(window)
+    with (
+        patch.object(monitor, "ROOT", flow.root),
+        patch.object(monitor, "personal_sync", flow),
+        patch.object(monitor, "start_background_service", side_effect=lambda stop: (stop, None)),
+        patch("desktop_glass.local_wallpapers", return_value=[]),
+    ):
+        window = MainWindow(Shared())
+        window.show()
+        window.timer.stop()
+        window.approval_timer.stop()
+        window.activity_timer.stop()
+        button = next(button for button in window.edge_menu.panel.findChildren(QPushButton)
+                      if button.text() == "合流")
+        button.click()
     dialog = window.manual_sync_dialog
     assert dialog.windowTitle() == "合流 · 手动同步"
     assert "等待后台开始" in dialog.body.toPlainText()
