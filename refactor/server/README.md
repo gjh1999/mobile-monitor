@@ -1,8 +1,8 @@
-# LANXI P1/P2 Go 协调服务
+# LANXI P1/P2/P3 Go 协调服务
 
-本目录是 B0 P1 续单与 B2 P2 续单的候选实现。P1 按已签收的 `lanxi.v0-draft.1` 文件协议（`refactor/docs/protocol-draft/`）提供对象、文件版本事务、幂等回执、租约代次、连续事件、ACK、固定快照和清理。P2 按 `refactor/docs/P2会话同步协议.md` 提供会话事件去重与连续序号、摘要目标校验、原子墓碑、迟到事件 410、幂等删除和设备回执查询。数据保存在 PostgreSQL，文件内容保存在本地不可变对象目录。
+本目录是 B0 P1、B2 P2 与 B3 P3 续单的候选实现。P1 按已签收的 `lanxi.v0-draft.1` 文件协议（`refactor/docs/protocol-draft/`）提供对象、文件版本事务、幂等回执、租约代次、连续事件、ACK、固定快照和清理。P2 按 `refactor/docs/P2会话同步协议.md` 提供会话事件去重与连续序号、摘要目标校验、原子墓碑、迟到事件 410、幂等删除和设备回执查询。P3 按 `refactor/docs/P3项目交接协议.md` 提供交接状态机、租约代次约束、执行门禁、来源端审批决定与执行回执。数据保存在 PostgreSQL，文件内容保存在本地不可变对象目录。
 
-状态：**候选，待负责人审核**。未合入、未发布；真实 Go/PostgreSQL 测试已在本机隔离实例运行，双端联调与 Codex 原生适配由负责人完成。
+状态：**候选，待负责人审核**。未合入、未发布；真实 Go/PostgreSQL 测试已在本机隔离实例运行，双端联调、来源端实际执行与 Codex 原生适配由负责人完成。
 
 ## 1. 目录
 
@@ -11,9 +11,10 @@
 | `cmd/lanxi-server/` | `serve`、`migrate`、`admin`、`cleanup` 命令 |
 | `migrations/0001_init.sql` | P1 PostgreSQL 迁移（幂等，记录在 `schema_migrations`） |
 | `migrations/0002_conversations.sql` | P2 会话线程、事件、墓碑与设备回执表 |
-| `internal/api/` | HTTP 路由、认证、错误包络；`conversations.go` 为 P2 处理入口 |
-| `internal/protocol/` | 请求/响应类型、规范化请求摘要、路径与 P2 字段校验 |
-| `internal/store/` | 事务、租约、事件、回执、快照、清理；`conversations.go` 为 P2 事务 |
+| `migrations/0003_handoff_approvals.sql` | P3 交接记录、幂等操作回执、审批请求与决定表 |
+| `internal/api/` | HTTP 路由、认证、错误包络；`conversations.go` 为 P2、`handoff.go`/`approvals.go` 为 P3 处理入口 |
+| `internal/protocol/` | 请求/响应类型、规范化请求摘要、路径与 P2/P3 字段校验；`handoff.go` 含 P3 规范化哈希 |
+| `internal/store/` | 事务、租约、事件、回执、快照、清理；`conversations.go` 为 P2、`handoff.go`/`approvals.go` 为 P3 事务 |
 | `internal/objectstore/` | 按 SHA-256 寻址的不可变文件存储；写入后 fsync 并原子改名 |
 | `internal/testdb/` | 真实 PostgreSQL 测试夹具；可自动启动便携实例 |
 | `internal/integration/` | G1–G6、S1/S2、ACK、分页、并发、停机恢复及 P2 会话测试 |
@@ -102,6 +103,14 @@ go test ./... -count=1 -v -timeout 300s
 | P2 设备回执 | 每设备幂等 ACK；GET 进度返回墓碑、已回执设备、成员数、待回执设备；清空全部 ACK 后墓碑仍可查询 |
 | P2 重启持久性 | 关闭并重开服务后墓碑、删除序号、目标摘要哈希和设备回执保持；已删除线程的迟到事件与旧事件重放仍为 410 |
 | P2 鉴权与校验 | 无 workspace_id、非法令牌、非成员、非法 kind、空来源 ID、负时间戳、越界游标、同源目标删除、非法摘要哈希、缺失目标线程分别返回 400/401/403/404 |
+| P3 交接主流程 | begin→inventory→commit_snapshot→release→acquire→reconcile→verify 全部成功；目标取得新代次 18，旧源租约写入 403 `lease_fenced`；verify 前目标写入 409 `target_unverified`，verify 后写入成功 |
+| P3 阻塞清单 | 任务执行中、待审批、IDE 打开同时产生 `active_task`/`approval_unknown`/`ide_occupied`；状态保持 QUIESCING；清空后进入 SYNCING；服务端从审批表推导未决项，客户端漏报不能绕过 |
+| P3 无效状态与身份 | 错误 expected_state、提前 commit、重复 begin 均 409 `handoff_state_conflict`；目标执行源端动作或源端执行目标动作 403；非源/目标成员查询 403 |
+| P3 快照核对 | `commit_snapshot` 对缺失/过期快照、游标不在文件头、manifest 哈希不符、inventory 哈希不符分别 409；状态保持 SYNCING |
+| P3 同时取得 | 8 个不同 operation_id 并发 acquire 只有 1 个成功、7 个 409，只产生 1 个租约代次；同 operation_id 8 并发全部 200，1 次提交 + 7 次重放 |
+| P3 到期异常 | 源租约或目标租约过期后继续推进返回 409 `handoff_lease_expired`；GET 返回可查询的 `LEASE_EXPIRED` 和原检查点，`execution_allowed=false`，不能按正常交还推进 |
+| P3 审批幂等与绑定 | 同 decision_id 同内容重放原记录；变更决定 409 `decision_conflict`；换 decision_id 409 `approval_already_decided`；非来源设备/错误线程/旧代次分别 403/409 |
+| P3 审批执行回执 | pending→executed/rejected/unknown；unknown→executed 无 native_verified 时 409，核对后可推进；终态变更 409；同回执重放；过期请求 410 且不落决定，已决回执过期后仍可查询 |
 
 ## 5. P2 会话 API 与实现约定
 
@@ -139,7 +148,101 @@ go test ./... -count=1 -v -timeout 300s
 10. **事件 ID 格式。** 服务端生成 `cev_<工作区与线程 SHA-256 的前 16 字节>_<seq>`，避免工作区/线程 ID 拼接歧义；客户端不得解析该 ID。
 11. **内容责任。** 服务端只按白名单持久化字段，不扫描 `content`；来源端必须剔除原始事件、环境值和完整命令输出后再写入。
 
-## 6. P1 协议实现说明与待负责人确认项
+## 6. P3 交接、审批与执行门禁
+
+### 6.1 接口
+
+| 方法与路径 | 说明 |
+|---|---|
+| `POST /api/v1/workspaces/{id}/handoff` | 推进一次交接；请求字段为 `handoff_id`、`operation_id`、`action`、`expected_state`、`fencing_token`、`payload`；发起设备取自 Bearer 身份 |
+| `GET /api/v1/workspaces/{id}/handoff/{handoff_id}` | 查询原检查点、清单、阻塞项和异常状态；仅源/目标设备可查 |
+| `POST /api/v1/workspaces/{id}/approvals` | **扩展**：来源端登记待审批请求 `request_id`、`thread_id`、`source_device_id`、`expires_at` |
+| `POST /api/v1/workspaces/{id}/approvals/{request_id}/decision` | 提交 `decision_id`、`source_device_id`、`thread_id`、`fencing_token`、`decision`（`accept_once`/`deny`） |
+| `POST /api/v1/workspaces/{id}/approvals/{request_id}/decision/{decision_id}/receipt` | **扩展**：来源端回报 `execution`（`executed`/`rejected`/`unknown`）与 `native_verified` |
+| `GET /api/v1/workspaces/{id}/approvals/{request_id}/decision/{decision_id}` | 查询决定与执行回执 |
+
+### 6.2 状态机与门禁
+
+| action | 发起方 | 状态变化 | 服务端核对 |
+|---|---|---|---|
+| `begin` | 源端 | ACTIVE → QUIESCING | 无其他进行中交接；目标为工作区成员；分支等于登记分支；基准提交为 40/64 位十六进制；源端持有 `fencing_token` 对应的有效租约 |
+| `inventory` | 源端 | QUIESCING → QUIESCING 或 SYNCING | 合并并推导全部阻塞项；仍有阻塞保持 QUIESCING，否则冻结清单并进入 SYNCING |
+| `commit_snapshot` | 源端 | SYNCING → SNAPSHOT_COMMITTED | 快照仍保留且位于当前文件流头；`file_cursor`、`manifest_sha256`、`inventory_sha256` 全部一致 |
+| `release` | 源端 | SNAPSHOT_COMMITTED → LEASE_RELEASED | 清单哈希一致；同一事务撤销源端写权并保留目标取得资格 |
+| `acquire` | 目标端 | LEASE_RELEASED → TARGET_ACQUIRED | 只允许登记目标；分配 `fencing_token+1` 的新租约；执行仍锁定 |
+| `reconcile` | 目标端 | TARGET_ACQUIRED → RECONCILING | 目标租约代次有效 |
+| `verify` | 目标端 | RECONCILING → ACTIVE | 快照、游标、manifest 哈希、inventory 哈希、路径映射、线程检查全部通过；快照仍保留 |
+| 到期 | 自动 | 任意进行中状态 → LEASE_EXPIRED | 源/目标租约缺失、已释放、已过期或被换主；保留原检查点，禁止正常推进 |
+
+- 每次推进在 `workspaces` 行锁内核对工作区、当前状态与 `fencing_token`。状态不符返回 409 `handoff_state_conflict`，代次不符返回 409 `stale_fencing_token`。
+- 进行中只允许一条交接记录（部分唯一索引）。`ACTIVE` 和 `LEASE_EXPIRED` 为终态；异常记录不阻止源端重新取得租约后发起新交接。
+- 每个成功推进在同一事务写入 `handoff_operations`。同 `operation_id` 同规范化摘要返回原回执并置 `replayed=true`；同 ID 换内容返回 409 `operation_conflict`。失败请求不绑定操作 ID，可在修正后重试。
+- 进行中交接期间普通租约接口受限：源端在源端阶段只能续租自己仍有效的租约；`lease/acquire` 与 `lease/release` 其他调用返回 409 `handoff_reserved`。
+- 文件写入门禁：`SNAPSHOT_COMMITTED` 拒绝源端写入（409 `handoff_snapshot_frozen`）；`LEASE_RELEASED` 由租约校验返回 403；`TARGET_ACQUIRED`/`RECONCILING` 拒绝目标写入（409 `target_unverified`）；只有 `ACTIVE` 才按新租约开放执行。
+- 租约过期采用惰性记录：下一次推进或 `GET` 时落库为 `LEASE_EXPIRED`，返回的检查点字段保持原值。恢复顺序为先 `GET` 原交接使其落库异常状态，再按普通流程重新取得租约并发起新交接；旧异常记录继续可查。
+
+### 6.3 阻塞项
+
+服务端合并客户端提交的 `blockers` 与推导项，按 `(kind, id)` 去重排序：
+
+| 来源 | 条件 | blocker |
+|---|---|---|
+| 任务行 | `state` 不是 `idle`/`completed`/`done`/`closed`/`stopped` | `active_task`，id 为 `task_id` |
+| 线程行 | `owner_device_id` 不是源设备 | `new_writer`，id 为 `thread_id` |
+| 线程行/审批表 | `pending_approval_ids` 任一项，或工作区内任一请求没有 `executed`/`rejected` 回执 | `approval_unknown`，id 为 `request_id` |
+| IDE 行 | `state` 不是 `closed`（`open`/`stale`/`unverified` 都占用） | `ide_occupied`，id 为 `occupancy_id` |
+| 客户端 | `source_unavailable` 等无法由服务端推导的条件 | 原样保留 |
+
+待审批项由服务端直接查 `approval_requests`/`approval_decisions` 推导，客户端漏报 `pending_approval_ids` 也不能绕过。决定提交后仍需 `executed`/`rejected` 回执才解除阻塞；`unknown` 或只有决定未执行都继续阻塞。
+
+### 6.4 规范化哈希
+
+| 值 | 规范形式 |
+|---|---|
+| `inventory_sha256` | `{"tasks":[{"task_id","thread_id","state"}...],"threads":[{"thread_id","last_completed_turn_id","native_sha256","owner_device_id","pending_approval_ids"}...],"ide_occupancies":[{"occupancy_id","device_id","path_id","state"}...],"blockers":[{"kind","id"}...]}`；各数组按自身 ID 排序，`pending_approval_ids` 字符串排序，阻塞项按 `kind,id`；UTF-8、键按码点排序、无空白 JSON 的 SHA-256 |
+| `manifest_sha256` | 快照条目按 `path` 排序的 `[{"path","version","sha256","size","deleted"}...]`；删除墓碑的 `sha256` 为 `null`；同样规范化后取 SHA-256 |
+| 操作摘要 | `{workspace_id,handoff_id,operation_id,action,expected_state,fencing_token,payload}` 的规范化 JSON；payload 按 action 只取协议字段并做上述排序 |
+| 决定幂等 | `decision_id` 加全部决定字段；重试必须逐字段一致 |
+
+固定夹具（工作区 `workspace_W`、基准提交 40 个 `a`、空阻塞、两条线程/T1/T2、一个已关闭 IDE）：清单哈希 `ba5cdf9634b50c3f1d1230811e4e0f57e51f57235f3fd4a61119c7a87441ad36`；示例文件清单（`p@7` 与删除的 `q@2`）哈希 `b626c3dae1a54dc4f0fc7edbd82fb2a8170bf4073bbbf929d251dc7798058ab7`；`h1-inventory` 操作摘要 `6e648c9723fb6d601b0cd40d60f65c2d346af0034dcfdeeab8eb6f916454668e`。协议单元测试锁定这三个值，A3/C3 可用作互通夹具。
+
+### 6.5 审批决定与执行回执
+
+- 决定绑定：认证设备、请求体的 `source_device_id`、请求记录的来源设备三者一致；`thread_id` 与请求一致；请求未过期；`fencing_token` 等于来源端当前有效写租约代次（控制权）。
+- 有效期：过期提交返回 410 `approval_expired` 且不落决定；已提交的决定和回执在过期后仍可查询/回报。
+- 幂等与冲突：同 `decision_id` 同内容重放原记录；同 `decision_id` 换决定/线程/设备/代次返回 409 `decision_conflict`；同一请求换 `decision_id` 返回 409 `approval_already_decided`。
+- 回执状态：新建决定为 `pending`；来源端可回报 `executed`、`rejected` 或 `unknown`。`unknown` 之后只有 `native_verified=true` 才允许推进为 `executed`/`rejected`，否则 409 `native_verification_required`；终态不可再改（409 `decision_execution_conflict`）。
+- 历史与重放只返回持久化记录，不触发执行。`accept_once`/`deny` 由来源端实际执行；“回到 Codex”仍走 R51 原有交互，不在此 API 内。
+
+### 6.6 实体关系
+
+| 关系 | 说明 |
+|---|---|
+| `workspaces 1 — N handoff_records` | 每个工作区历史保留全部交接；部分唯一索引限制同时只有一条进行中记录 |
+| `handoff_records 1 — N handoff_operations` | 每次成功推进的规范化摘要与原回执；主键 `(workspace_id, handoff_id, operation_id)` |
+| `handoff_records 1 — 1 当前租约代次` | 源端阶段引用旧 `fencing_token`/lease；`acquire` 后引用目标新代次；不另建关联表 |
+| `workspace_snapshots 1 — N handoff_records` | `snapshot_id` + `file_cursor` 指向固定文件检查点；查询用文件流头与快照条目复核 |
+| `approval_requests 1 — 0..1 approval_decisions` | `(workspace_id, request_id)` 唯一；一个请求只能有一个决定 |
+| `approval_decisions 1 — 1 执行回执` | `execution`、`native_verified`、`reported_at` 与决定同表 |
+| 清单任务/线程/IDE | 存于 `handoff_records.inventory` JSONB 与 `blockers` JSONB；交接前后的源端实体不复制到新表 |
+
+执行证据目录的 `handoff-*.json`/`approval-*.json` 同时包含接口响应样例和 `DumpState` 的上述持久化行。
+
+### 6.7 待负责人确认项（协议未完全规定）
+
+1. **请求登记与回执回报端点。** P3 协议冻结了决定提交和决定查询，但没有创建请求/回报执行结果的路径。本实现增加 `POST /approvals` 与 `POST .../decision/{decision_id}/receipt`，字段与路径见 6.1；如负责人指定其他入口，可替换适配层而不改状态机。
+2. **异常状态名。** 协议要求“租约过期保持可查询的异常状态”，未给出名称；本实现使用终态 `LEASE_EXPIRED` 和 `abnormal_reason`。
+3. **成功回执扩展字段。** 在冻结样例之外返回 `action`、`lease_id`、`lease_expires_at`、`renew_after_seconds`、快照字段与时间戳；目标需要租约 ID 才能继续写，样例只给 `fencing_token` 不足以实际执行。
+4. **控制权取值。** 决定时的控制权按“来源设备持有当前有效工作区写租约”实现；若负责人按线程控制位定义，可在决定事务内替换检查。
+5. **未知回执的原生核对表示。** 以请求字段 `native_verified=true` 表示来源端已按原生请求状态核对；服务端不读取 Codex 原生记录。
+6. **快照稳定性。** `commit_snapshot` 要求 `file_cursor == snapshot_seq == 当前 files 流头`，避免冻结后又出现文件事件；比协议文字更严格。
+7. **清单哈希范围。** `inventory_sha256` 覆盖客户端提交的规范化清单，不覆盖服务端推导的阻塞项；推导项单独持久化在 `blockers`。进入 SYNCING 时推导项必为空。
+8. **普通租约门禁。** 交接进行中普通 `lease/acquire`/`lease/release` 返回 409 `handoff_reserved`，源端只能续租；目标必须走 `acquire` 动作获得新代次。
+9. **失败操作不落回执。** 与 P1 一致，4xx 的交接推进不写 `handoff_operations`，因此可用同一 `operation_id` 修正后重试。
+10. **会话镜像写入不在执行门禁内。** 本单冻结文件快照和文件写入；P2 会话事件属展示/恢复镜像，仍沿用已签收的 P2 行为，未在交接状态中额外拒绝。若负责人要求连会话镜像一并冻结，可在 P2 写入事务增加同样的 handoff guard。
+11. **清单完整性依赖源端上报。** 任务、线程和 IDE 占用存于交接清单，服务端校验字段、排序和可由清单推导的阻塞；审批项另外直接查 `approval_requests`/`approval_decisions`。服务端没有独立的占用注册表，无法发现源端完全漏报的实体；负责人联验时需核对源端枚举是否完整。
+
+## 7. P1 协议实现说明与待负责人确认项
 
 已按草案实现错误包络、`replayed`、回执查询、ACK 字段、固定快照、410 快照指针、墓碑重建和租约代次。以下为草案未完全规定、本实现采用的取值，审核时可确认或退修：
 
@@ -153,15 +256,19 @@ go test ./... -count=1 -v -timeout 300s
 8. **WebSocket 未实现。** 本单只交付 HTTP 事件补拉与 ACK；草案未冻结 WS 消息，客户端可轮询 `/events`。提交后不推送通知不影响数据正确性。
 9. **测试故障注入。** `serve -test-fault after_object_before_tx|after_commit_before_response`（或 `LANXI_TEST_FAULT`）仅用于真实进程停机测试，会以退出码 70 终止进程；`serve -test-hold-object-before-tx <marker>`（或 `LANXI_TEST_HOLD_OBJECT_BEFORE_TX`）在对象文件落盘后、元数据事务前暂停，直到 `<marker>.release` 出现，用于跨进程上传/清理交叠回归。生产不得设置。
 
-## 7. 未验证项
+## 8. 未验证项
 
 - 未做真实双客户端（A1/C1）联调与四档调度。
 - 未在真实 ECS/Caddy/TLS 环境部署；未验证大文件、分块上传和物理磁盘耗尽。
-- 未实现审批流、交接状态机与 WebSocket 推送（不在本单范围）。
 - P2 未接 Codex 原生适配器，也未跑真实线程的双端验收；由负责人按 B2 工单完成。
 - P2 未做整库备份再恢复演练；已用重启后墓碑、事件清理和 ACK 清理验证删除状态的持久性与独立性，恢复流程由负责人在备份演练中复核。
+- P3 未接真实 Codex 审批/执行；测试中的 `executed`/`rejected`/`unknown` 由回执端点模拟，来源端实际执行次数、原生请求状态核对和重连不重复弹窗由负责人联验。
+- P3 未做交接步骤之间的真实进程停机/断线注入；状态推进的原子性由单事务和行锁验证，断线重试由 A3/C3 与负责人实测。
+- P3 未实现 WebSocket 推送和交接/审批历史清理；查询恢复通过 `GET` 轮询，历史保留期由部署策略处理。
+- P3 未做源端完全漏报任务/线程/IDE 的完整性对抗测试；服务端只能校验上报内容及数据库可推导的审批，不能发现从未上报的实体。
+- P3 未做多实例并发验证；同一数据库上的推进由 `workspaces` 行锁、进行中唯一索引和操作回执主键串行化，跨实例部署仍待联验。
 - 未做多服务实例整体高可用和对象存储跨机共享验证；本目录已用 PostgreSQL advisory lock 覆盖同一数据库、同一本机对象目录上的上传/清理跨进程互斥。
 
-## 8. 交付复核
+## 9. 交付复核
 
-负责人可按本次 `evidence/run-<时间戳>/delivery-manifest.json` 核对文件 SHA-256，用 `scripts/run-postgres-tests.ps1` 复跑全部用例；工单 B2 末尾记录基线 SHA、最短复验命令、证据目录和未验证项。P1 的复验入口仍为同一脚本，P2 用例已并入 `go test ./...`。
+负责人可按本次 `evidence/run-<时间戳>/delivery-manifest.json` 核对文件 SHA-256，用 `scripts/run-postgres-tests.ps1` 复跑全部用例；工单 B3 末尾记录基线 SHA、最短复验命令、证据目录和未验证项。P1/P2/P3 用例均已并入 `go test ./...`。

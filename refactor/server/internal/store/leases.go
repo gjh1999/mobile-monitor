@@ -59,6 +59,26 @@ func (s *Store) AcquireLease(ctx context.Context, workspaceID string, device *De
 		return nil, currentErr
 	}
 	nowUnix := unix(now)
+	guard, guardErr := readInProgressHandoffTx(ctx, tx, workspaceID)
+	if guardErr != nil {
+		return nil, guardErr
+	}
+	if guard != nil {
+		// While a handoff is in flight, only the source may extend its own
+		// still-active lease during the source-controlled phases. All other
+		// acquisitions must use the handoff acquire action.
+		allowed := false
+		if guard.State == protocol.HandoffStateQuiescing ||
+			guard.State == protocol.HandoffStateSyncing ||
+			guard.State == protocol.HandoffStateSnapshotCommitted {
+			allowed = device.ID == guard.SourceDeviceID && current != nil &&
+				current.ReleasedAt == nil && current.ExpiresAt > nowUnix &&
+				current.DeviceID == device.ID && current.FencingToken == guard.FencingToken
+		}
+		if !allowed {
+			return nil, handoffReservedError(guard, "lease_acquire")
+		}
+	}
 	if current != nil && current.ReleasedAt == nil && current.ExpiresAt > nowUnix {
 		if current.DeviceID != device.ID {
 			return nil, NewError("lease_held", fmt.Sprintf("Workspace %s already has an active writer.", workspaceID), false, map[string]any{
@@ -150,6 +170,13 @@ func (s *Store) ReleaseLease(ctx context.Context, workspaceID string, device *De
 	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.ExecContext(ctx, `SELECT 1 FROM workspaces WHERE workspace_id = $1 FOR UPDATE`, workspaceID); err != nil {
 		return nil, internalError("lock workspace for release", err)
+	}
+	guard, guardErr := readInProgressHandoffTx(ctx, tx, workspaceID)
+	if guardErr != nil {
+		return nil, guardErr
+	}
+	if guard != nil {
+		return nil, handoffReservedError(guard, "lease_release")
 	}
 	current, leaseErr := readLeaseTx(ctx, tx, workspaceID)
 	if leaseErr != nil {

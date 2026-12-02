@@ -75,6 +75,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/conversations/{threadID}/deletions", s.wrap(s.handleConversationDeletion))
 	mux.HandleFunc("GET /api/v1/conversations/{threadID}/deletions/{deletionID}", s.wrap(s.handleConversationDeletionProgress))
 	mux.HandleFunc("POST /api/v1/conversations/{threadID}/deletions/{deletionID}/ack", s.wrap(s.handleConversationDeletionAck))
+	mux.HandleFunc("POST /api/v1/workspaces/{workspaceID}/handoff", s.wrap(s.handleHandoff))
+	mux.HandleFunc("GET /api/v1/workspaces/{workspaceID}/handoff/{handoffID}", s.wrap(s.handleHandoffQuery))
+	mux.HandleFunc("POST /api/v1/workspaces/{workspaceID}/approvals", s.wrap(s.handleApprovalRequest))
+	mux.HandleFunc("POST /api/v1/workspaces/{workspaceID}/approvals/{requestID}/decision", s.wrap(s.handleApprovalDecision))
+	mux.HandleFunc("POST /api/v1/workspaces/{workspaceID}/approvals/{requestID}/decision/{decisionID}/receipt", s.wrap(s.handleApprovalReceipt))
+	mux.HandleFunc("GET /api/v1/workspaces/{workspaceID}/approvals/{requestID}/decision/{decisionID}", s.wrap(s.handleApprovalDecisionQuery))
 	return mux
 }
 
@@ -165,16 +171,23 @@ func statusForCode(code string) int {
 		return http.StatusBadRequest
 	case "unauthorized":
 		return http.StatusUnauthorized
-	case "forbidden", "lease_required", "lease_expired", "lease_fenced":
+	case "forbidden", "lease_required", "lease_expired", "lease_fenced",
+		"handoff_not_source", "handoff_not_target", "handoff_not_participant", "approval_not_source":
 		return http.StatusForbidden
-	case "receipt_not_found", "object_not_found", "thread_not_found", "target_thread_not_found", "deletion_not_found":
+	case "receipt_not_found", "object_not_found", "thread_not_found", "target_thread_not_found",
+		"deletion_not_found", "handoff_not_found", "approval_not_found", "decision_not_found":
 		return http.StatusNotFound
 	case "operation_id_conflict", "base_version_mismatch", "branch_mismatch", "object_missing",
 		"lease_held", "ack_regression", "ack_ahead",
 		"event_id_conflict", "deletion_id_conflict", "thread_already_deleted",
-		"summary_mismatch", "summary_target_not_found", "target_thread_deleted":
+		"summary_mismatch", "summary_target_not_found", "target_thread_deleted",
+		"operation_conflict", "handoff_state_conflict", "stale_fencing_token",
+		"handoff_inventory_mismatch", "handoff_manifest_mismatch", "handoff_snapshot_mismatch",
+		"handoff_lease_expired", "handoff_reserved", "handoff_snapshot_frozen", "target_unverified",
+		"approval_request_conflict", "approval_already_decided", "decision_conflict",
+		"approval_request_mismatch", "native_verification_required", "decision_execution_conflict":
 		return http.StatusConflict
-	case "history_expired", "object_expired", "snapshot_expired", "conversation_deleted":
+	case "history_expired", "object_expired", "snapshot_expired", "conversation_deleted", "approval_expired":
 		return http.StatusGone
 	case "rate_limited":
 		return http.StatusTooManyRequests

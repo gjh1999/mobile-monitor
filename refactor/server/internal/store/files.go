@@ -76,6 +76,23 @@ func (s *Store) SubmitOperation(ctx context.Context, workspaceID string, device 
 	if problem := validateWriteLease(workspaceID, device.ID, req.Lease, lease, unix(now)); problem != nil {
 		return nil, problem
 	}
+	guard, guardErr := readInProgressHandoffTx(ctx, tx, workspaceID)
+	if guardErr != nil {
+		return nil, guardErr
+	}
+	if guard != nil {
+		switch guard.State {
+		case protocol.HandoffStateSnapshotCommitted:
+			// The checkpoint is frozen; further source writes would invalidate it.
+			return nil, handoffSnapshotFrozenError(guard)
+		case protocol.HandoffStateLeaseReleased:
+			return nil, handoffReservedError(guard, "file_operation")
+		case protocol.HandoffStateTargetAcquired, protocol.HandoffStateReconciling:
+			// The target holds the new lease but must finish recovery and
+			// verification before it may execute.
+			return nil, targetUnverifiedForWriteError(guard)
+		}
+	}
 
 	op := req.Operation
 	baseVersion := *op.BaseVersion

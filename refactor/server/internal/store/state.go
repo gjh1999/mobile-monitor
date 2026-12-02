@@ -143,6 +143,62 @@ func (s *Store) DumpState(ctx context.Context, workspaceID string) (map[string]a
 	}
 	state["conversation_deletion_acks"] = conversationAcks
 
+	handoffs, err := s.queryRows(ctx,
+		`SELECT handoff_id, source_device_id, target_device_id, branch, base_commit, state,
+		        fencing_token, lease_id, lease_expires_at, snapshot_id, file_cursor,
+		        manifest_sha256, inventory_sha256, inventory, blockers, abnormal_reason,
+		        created_at, updated_at
+		   FROM handoff_records WHERE workspace_id = $1 ORDER BY created_at, handoff_id`, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	for _, handoff := range handoffs {
+		for _, column := range []string{"inventory", "blockers"} {
+			if raw, ok := handoff[column].(string); ok {
+				var decoded any
+				if json.Unmarshal([]byte(raw), &decoded) == nil {
+					handoff[column] = decoded
+				}
+			}
+		}
+	}
+	state["handoffs"] = handoffs
+
+	handoffOperations, err := s.queryRows(ctx,
+		`SELECT handoff_id, operation_id, action, request_digest, response, created_at
+		   FROM handoff_operations WHERE workspace_id = $1
+		  ORDER BY created_at, handoff_id, operation_id`, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	for _, operation := range handoffOperations {
+		if raw, ok := operation["response"].(string); ok {
+			var decoded any
+			if json.Unmarshal([]byte(raw), &decoded) == nil {
+				operation["response"] = decoded
+			}
+		}
+	}
+	state["handoff_operations"] = handoffOperations
+
+	approvalRequests, err := s.queryRows(ctx,
+		`SELECT request_id, thread_id, source_device_id, expires_at, created_at
+		   FROM approval_requests WHERE workspace_id = $1 ORDER BY created_at, request_id`, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	state["approval_requests"] = approvalRequests
+
+	approvalDecisions, err := s.queryRows(ctx,
+		`SELECT request_id, decision_id, thread_id, source_device_id, fencing_token,
+		        decision, execution, native_verified, decided_at, reported_at
+		   FROM approval_decisions WHERE workspace_id = $1
+		  ORDER BY decided_at, request_id, decision_id`, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	state["approval_decisions"] = approvalDecisions
+
 	return state, nil
 }
 
