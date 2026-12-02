@@ -17,7 +17,7 @@ from task_control import TaskControl
 from history_labels import load_labels
 from coordination_client import ControlDenied, ProjectWrites, device_client
 from handoff_approvals import decide_source_request
-from conversation_pipe import run_mirror, send_from_outbox
+from conversation_pipe import merge_projected_messages, run_mirror, send_from_outbox
 from personal_relay import RemoteRecords
 from rpc_errors import RPCError
 from code_sync import github_id
@@ -221,7 +221,9 @@ def conversation_for(thread_id,client='codex',*,local_history=True):
   return claude_rpc.conversation(thread_id) if claude_rpc else {'messages':[],'events':[]}
  path=ROOT/'replies.sqlite3'
  if local_history:
-  return read_codex_conversation(path,thread_id,activity=codex_activity.snapshot(thread_id),include_identity=True)
+  history=read_codex_conversation(path,thread_id,activity=codex_activity.snapshot(thread_id),include_identity=True)
+  pilot=config().get('conversationSync',{})
+  return merge_projected_messages(pilot,thread_id,history) if thread_id in pilot.get('threads',()) else history
  return read_conversation(path,thread_id)
 def snapshot():
  with state_lock:result=json.loads(json.dumps(state))

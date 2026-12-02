@@ -159,6 +159,8 @@ lanxi-sync rollback apply --project-dir <项目目录> --bundle <导出目录> \
 R51 桌面试点由 `local-config.json` 的 `conversationSync` 启用。配置包括已初始化 Rust 同步状态的绝对 `projectDir` 和需试点的 Codex 线程 ID 数组 `threads`。源码运行设置绝对 `executable`，Windows 包可以使用内置引擎。现有任务控制在写入原生连接时仍核对暂停和控制权。
 
 试点开启时，后台定期重试协调服务同步。原生连接已确认的消息沿用原事件 ID 补传，后台同步进程不持有原生连接。它与发送管道串行访问发件箱，避免把正在发送的记录恢复成未知状态。
+
+试点线程的聊天区沿用原版消息组件。已确认的同步消息按条目 ID 或原生轮次及内容与本机历史去重。接收端没有对应原生历史时，也能在聊天区读取同步到的消息。
 `GET /__fixture/state` 同时返回 `conversation_heads`、`conversation_events`、
 `conversation_tombstones` 与 `conversation_deletions`。
 

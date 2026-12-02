@@ -800,10 +800,21 @@ def check_native_desktop_outbox(sync, root, model_port, qt=False):
                     return None
             events = wait_for(rpc.p, delivered)
             assert [event["item_id"] for event in events] == [operation], events
+            assert events[0]["turn_id"] == first["turn"]["id"], events
         finally:
             stop.set()
             mirror.join(8)
             assert not mirror.is_alive()
+        command(sync, "conversation", "sync", "--project-dir", root / "B", "--json")
+        with patch.object(monitor, "ROOT", directory), patch.dict(os.environ, {"CODEX_HOME": str(home)}):
+            with patch.object(monitor, "config", return_value=settings):
+                sender = monitor.conversation_for(thread)["messages"]
+            receiver_settings = {"conversationSync": {**settings["conversationSync"], "projectDir": str(root / "B")}}
+            with patch.object(monitor, "config", return_value=receiver_settings), patch.dict(os.environ, {"CODEX_HOME": str(root / "receiver-home")}):
+                receiver = monitor.conversation_for(thread)["messages"]
+        expected_count = len(prior_turn_ids) + 1
+        assert sum(row["role"] == "user" and row["text"] == PROMPT_A for row in sender) == expected_count
+        assert [(row["id"], row["text"]) for row in receiver] == [(operation, PROMPT_A)]
     finally:
         rpc.close()
         rpc.p.wait(timeout=5)

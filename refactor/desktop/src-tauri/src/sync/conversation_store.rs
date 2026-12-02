@@ -407,7 +407,11 @@ impl Store {
     ) -> Result<()> {
         self.connection().execute(
             "UPDATE conversation_outbox
-             SET status = ?1, adapter_receipt = ?2, last_error = ?3, updated_at = ?4
+             SET status = ?1, adapter_receipt = ?2, last_error = ?3, updated_at = ?4,
+                 turn_id = CASE
+                     WHEN ?1 = 'confirmed' AND ?2 IS NOT NULL
+                       AND turn_id = 'turn-' || item_id AND mirror_status = 'waiting'
+                     THEN ?2 ELSE turn_id END
              WHERE device_id = ?5 AND thread_id = ?6 AND source_event_id = ?7",
             &[
                 SqlValue::from(status),
