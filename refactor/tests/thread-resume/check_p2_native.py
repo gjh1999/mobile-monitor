@@ -9,13 +9,14 @@ import sys
 import tempfile
 from threading import Thread
 import time
+from unittest import TestCase
 
 from run_c0_thread_resume import FixtureHandler, PROMPT_A, write_codex_config
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from codex_mirror import (
     apply_native_tombstone, check_native_retirement, dispatch_message,
-    prepare_retirement_summary, project_thread, reconcile_message,
+    prepare_retirement_summary, project_thread, reconcile_message, verified_summary_event,
 )
 from session_retirement import _has_context, local_version
 from universal_rpc import UniversalRPC
@@ -80,6 +81,8 @@ def run(root, port):
             "cwd": str(root), "approvalPolicy": "never", "sandbox": "workspace-write",
         })["thread"]["id"]
         summary = prepare_retirement_summary(root, thread_id, target_id, "\n# Summary\n")
+        with TestCase().assertRaisesRegex(ValueError, "has not persisted"):
+            verified_summary_event(home, "p2-fixture", thread_id, target_id, "summary-1", summary)
         rpc.call("thread/inject_items", {"threadId": target_id, "items": [summary["native_item"]]})
         target_path, _, _ = local_version(home, target_id)
         assert _has_context(home, target_path.relative_to(home).as_posix(), 0, summary["native_item"])
@@ -92,10 +95,14 @@ def run(root, port):
     assert saved == summary["content"].encode("utf-8")
     assert sha256(saved).hexdigest() == summary["summary_sha256"]
     assert prepare_retirement_summary(root, thread_id, target_id, "# Summary") == summary
+    event = verified_summary_event(home, "p2-fixture", thread_id, target_id, "summary-1", summary)
+    assert event["thread_id"] == target_id and event["item_id"] == "summary-1"
+    assert sha256(event["content"].encode("utf-8")).hexdigest() == summary["summary_sha256"]
     for _ in range(2):
         apply_native_tombstone(root, home, thread_id)
         assert local_version(home, thread_id) is None
         assert Path(summary["path"]).read_bytes() == saved
+        assert verified_summary_event(home, "p2-fixture", thread_id, target_id, "summary-1", summary) == event
     print("P2 native lost reply, restart reconciliation, deterministic replay, and local deletion passed")
 
 

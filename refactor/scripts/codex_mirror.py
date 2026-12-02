@@ -1,6 +1,7 @@
 """Project completed Codex App Server turns into P2 mirror events."""
 
 import argparse
+from hashlib import sha256
 import json
 from pathlib import Path
 from queue import Empty
@@ -8,7 +9,10 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from rpc_errors import RPCError, RPCNotSent
-from session_retirement import checked_summary, delete_local_session, ensure_leaf, summary_context_item
+from session_retirement import (
+    _has_context, checked_summary, delete_local_session, ensure_leaf, local_version,
+    summary_context_item,
+)
 from universal_rpc import UniversalRPC
 
 
@@ -90,6 +94,28 @@ def prepare_retirement_summary(state_dir, thread_id, target_thread_id, markdown)
 def apply_native_tombstone(state_dir, codex_home, thread_id):
     """Clean local native records after the caller has persisted a tombstone."""
     delete_local_session(Path(state_dir), Path(codex_home), thread_id)
+
+
+def verified_summary_event(codex_home, workspace_id, source_id, target_id, item_id, summary):
+    """Build the coordinator event only after the target has persisted the summary."""
+    if source_id == target_id or not item_id:
+        raise ValueError("summary event requires a distinct target and stable item ID")
+    content = summary["content"]
+    checksum = summary["summary_sha256"]
+    if sha256(content.encode("utf-8")).hexdigest() != checksum:
+        raise ValueError("summary checksum does not match the content")
+    home = Path(codex_home)
+    version = local_version(home, target_id)
+    item = summary_context_item(source_id, content, checksum)
+    if version is None or not _has_context(home, version[0].relative_to(home).as_posix(), 0, item):
+        raise ValueError("target Codex history has not persisted the summary")
+    return {
+        "workspace_id": workspace_id, "thread_id": target_id,
+        "source_event_id": f"summary/{source_id}/{checksum}",
+        "turn_id": f"summary/{source_id}", "item_id": item_id,
+        "kind": "message", "role": "user", "content": content,
+        "status": "completed", "timestamp": 0,
+    }
 
 
 def project_thread(thread, workspace_id):
