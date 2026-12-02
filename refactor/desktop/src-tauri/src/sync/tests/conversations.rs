@@ -833,6 +833,30 @@ fn cli_json(output: &std::process::Output) -> Value {
 }
 
 #[test]
+fn cli_without_native_bridge_keeps_the_message_pending() {
+    let server = FixtureServer::start(FixtureOptions::default()).unwrap();
+    let root = test_dir("p2-cli-no-bridge");
+    fs::create_dir_all(&root).unwrap();
+    run_cli(&root, &["init", "--device-id", fixture::DEVICE_A, "--server-url", &server.base_url,
+        "--workspace-id", fixture::WORKSPACE]);
+    let output = Command::new(env!("CARGO_BIN_EXE_lanxi-sync"))
+        .env_remove("LANXI_NATIVE_BRIDGE")
+        .env_remove("LANXI_NATIVE_BRIDGE_SCRIPT")
+        .arg("--project-dir")
+        .arg(&root)
+        .args(["conversation", "send", "--thread-id", "offline", "--item-id", "message-1",
+               "--content", "retain this input", "--json"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let result = cli_json(&output);
+    let send = result.get("send").unwrap();
+    assert_eq!(send.bool_field("persisted"), Some(true));
+    assert_eq!(send.string_field("status").as_deref(), Some("pending"));
+    assert_eq!(send.get("mirror_seq"), Some(&Value::Null));
+}
+
+#[test]
 fn blackbox_cli_conversation_flow_writes_evidence() {
     let server = FixtureServer::start(FixtureOptions::default()).unwrap();
     let root = test_dir("p2-cli");

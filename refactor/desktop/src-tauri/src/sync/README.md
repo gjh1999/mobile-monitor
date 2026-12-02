@@ -151,6 +151,8 @@ lanxi-sync rollback apply --project-dir <项目目录> --bundle <导出目录> \
 样例服务新增 P2 端点：`POST /api/v1/conversations/events`、
 `GET /api/v1/conversations`、`GET /api/v1/conversations/{id}/events`、
 `POST /api/v1/conversations/{id}/deletions`、删除 ACK 与进度查询。
+
+未配置原生桥接时，CLI 保存发送输入并保持待发送，也会等待原生删除确认。测试夹具可以显式传入 `--adapter-result` 模拟发送结果。桌面会话的实际执行仍由持有原生连接的进程负责。
 `GET /__fixture/state` 同时返回 `conversation_heads`、`conversation_events`、
 `conversation_tombstones` 与 `conversation_deletions`。
 

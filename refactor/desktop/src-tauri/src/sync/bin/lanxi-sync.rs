@@ -28,7 +28,7 @@ use lanxi_sync::sha256::sha256_hex;
 use lanxi_sync::store::now_epoch;
 use lanxi_sync::{
     AdapterOutcome, ConversationAdapter, ConversationEngine, ConversationEvent,
-    ConversationFaults, ConversationKind, DeletionRequest, NativeDelete, NoopAdapter, Result,
+    ConversationFaults, ConversationKind, DeletionRequest, NativeDelete, Result,
     SyncEngine, SyncError,
 };
 use std::io::{Read, Write};
@@ -368,6 +368,15 @@ fn native_adapter() -> Option<Box<dyn ConversationAdapter>> {
     )))
 }
 
+fn unavailable_native_adapter() -> Box<dyn ConversationAdapter> {
+    Box::new(NativeConversationAdapter::new(|request| {
+        match request.get("operation").and_then(Value::as_str) {
+            Some("deliver") => Some(Value::object(vec![("state", Value::str("pending"))])),
+            _ => None,
+        }
+    }))
+}
+
 fn run_conversation(args: &Args) -> Result<u8> {
     let config = resolve_config(args)?;
     let action = args.subcommand.as_deref().ok_or_else(|| {
@@ -435,8 +444,7 @@ fn run_conversation(args: &Args) -> Result<u8> {
                 status: "pending".to_string(),
                 timestamp: args.timestamp.unwrap_or_else(lanxi_sync::store::now_epoch),
             };
-            let adapter_text = args.adapter_result.as_deref().unwrap_or("delivered");
-            let mut engine = if adapter_text == "crash" {
+            let mut engine = if args.adapter_result.as_deref() == Some("crash") {
                 ConversationEngine::with_faults(
                     config,
                     ConversationFaults {
@@ -457,9 +465,9 @@ fn run_conversation(args: &Args) -> Result<u8> {
                     event.timestamp = existing.timestamp;
                 }
             }
-            let mut adapter = match native_adapter() {
-                Some(adapter) if args.adapter_result.is_none() => adapter,
-                _ => Box::new(SimulatedAdapter::new(adapter_text)?),
+            let mut adapter = match args.adapter_result.as_deref() {
+                Some(result) => Box::new(SimulatedAdapter::new(result)?),
+                None => native_adapter().unwrap_or_else(unavailable_native_adapter),
             };
             let report = engine.send(event, adapter.as_mut())?;
             let value = Value::object(vec![
@@ -471,7 +479,7 @@ fn run_conversation(args: &Args) -> Result<u8> {
         }
         "sync" => {
             let mut engine = ConversationEngine::new(config)?;
-            let mut adapter = native_adapter().unwrap_or_else(|| Box::new(NoopAdapter));
+            let mut adapter = native_adapter().unwrap_or_else(unavailable_native_adapter);
             let report = engine.sync(adapter.as_mut())?;
             let value = Value::object(vec![
                 ("report", report.to_json()),
@@ -534,7 +542,7 @@ fn run_conversation(args: &Args) -> Result<u8> {
                 target_item_id,
             };
             let mut engine = ConversationEngine::new(config)?;
-            let mut adapter = native_adapter().unwrap_or_else(|| Box::new(NoopAdapter));
+            let mut adapter = native_adapter().unwrap_or_else(unavailable_native_adapter);
             if args.sync {
                 engine.sync(adapter.as_mut())?;
             }
