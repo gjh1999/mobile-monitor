@@ -39,6 +39,8 @@ def verify_boundary(work, state):
 def tool_command(ticket, state, check):
     home = Path(os.environ["USERPROFILE"])
     if ticket == "B0":
+        for key in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ARK_API_KEY", "DEEPSEEK_API_KEY"):
+            os.environ.pop(key, None)
         zcode = home / ".zcode" / "runtime" / "current" / "bin" / "zcode.mjs"
         node = Path(os.environ["LOCALAPPDATA"]) / "ZCodeCLI/runtime/node-v24.14.0/node.exe"
         cmd = [str(node), str(zcode)]
@@ -52,7 +54,11 @@ def tool_command(ticket, state, check):
             src = home / ".zcode" / "v2" / name
             if src.is_file() and not (target / name).exists():
                 shutil.copyfile(src, target / name)
-        return cmd + ["--mode", "yolo", "--prompt", ticket_prompt(ticket)]
+        config = target / "provider_config.json"
+        data = json.loads(config.read_text(encoding="utf-8-sig"))
+        data["config"]["defaultModelSelection"]["modelId"] = "GLM-5.3-Flash"
+        config.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        return cmd + ["--mode", "yolo"]
 
     claude = home / ".local" / "bin" / "claude.exe"
     if check:
@@ -61,7 +67,7 @@ def tool_command(ticket, state, check):
         base, model = "https://api.deepseek.com/anthropic", "deepseek-flash"
         token = os.getenv("DEEPSEEK_API_KEY")
     else:
-        base, model = "https://ark.cn-beijing.volces.com/api/coding", "glm-5.3"
+        base, model = "https://ark.cn-beijing.volces.com/api/coding", "deepseek-v4.1-flash"
         token = os.getenv("ARK_API_KEY")
         if not token:
             cfg = json.loads((home / ".claude/settings.json").read_text(encoding="utf-8-sig"))
@@ -76,8 +82,8 @@ def tool_command(ticket, state, check):
     os.environ.update(ANTHROPIC_BASE_URL=base, ANTHROPIC_AUTH_TOKEN=token,
                       CLAUDE_CONFIG_DIR=str(state / "claude"),
                       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1")
-    return [str(claude), "--setting-sources", "local", "--strict-mcp-config",
-            "--permission-mode", "bypassPermissions", "--model", model, "-p", ticket_prompt(ticket)]
+    return [str(claude), "--setting-sources", "user", "--strict-mcp-config",
+            "--permission-mode", "bypassPermissions", "--model", model, ticket_prompt(ticket)]
 
 
 def ticket_prompt(ticket):
@@ -91,6 +97,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ticket", choices=TICKETS)
     parser.add_argument("--check", action="store_true", help="test filesystem access and CLI version")
+    parser.add_argument("--terminal-check", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     work = DESK / args.ticket
     state = DESK / ".runtime" / args.ticket
@@ -104,7 +111,16 @@ def main():
         verify_boundary(work, state)
         for name in ("TEMP", "TMP", "TMPDIR"):
             os.environ[name] = str(state)
-        cmd = tool_command(args.ticket, state, args.check)
+        cmd = tool_command(args.ticket, state, False)
+        if args.check:
+            cmd = tool_command(args.ticket, state, True)
+        if args.terminal_check:
+            cmd = [sys.executable, "-I", "-c",
+                   "assert input()=='input-check'; print('PTY-CHECK-OK',flush=True)"]
+        if not args.check:
+            if not os.environ.get("LANXI_TICKET_CHANNEL"):
+                raise RuntimeError("Start ticket-terminal.cjs from the VS Code terminal")
+            cmd = ["node.exe", str(Path(__file__).with_name("ticket-terminal.cjs")), "--child", *cmd]
         print(f"{args.ticket}: write boundary verified", flush=True)
         return subprocess.call(cmd)
 
