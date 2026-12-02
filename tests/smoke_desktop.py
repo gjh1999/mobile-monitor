@@ -16,7 +16,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from PySide6.QtCore import QEvent, QMimeData, QPoint, QPointF, QRect, QTimer, Qt, QUrl
+from PySide6.QtCore import QEasingCurve, QEvent, QMimeData, QPoint, QPointF, QRect, QTimer, Qt, QUrl
 from PySide6.QtGui import QColor, QEnterEvent, QFontDatabase, QImage, QInputMethodEvent, QMouseEvent, QRawFont, QTextCursor, QTextDocument
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QFrame, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton
@@ -534,6 +534,8 @@ def check_edge_menu(window, output):
     with patch('desktop_qt.motion_enabled', return_value=True):
         move(80, 1)
         assert wait_until(lambda: menu.revealed and menu.fade.state() == menu.fade.State.Running)
+        assert menu.fade.duration() == 190
+        assert menu.fade.easingCurve().type() == QEasingCurve.Type.OutCubic
         menu.fade.setCurrentTime(65)
         assert 0.0 < menu.opacity.opacity() < 1.0
         move(90, 12)
@@ -543,6 +545,7 @@ def check_edge_menu(window, output):
         window.grab().save(str(output / 'top-menu-open.png'))
         move(80, 90)
         assert wait_until(lambda: not menu.revealed and not menu.panel.isHidden())
+        assert menu.fade.duration() == 210
         menu.fade.setCurrentTime(50)
         partial = menu.opacity.opacity()
         assert 0.0 < partial < 1.0
