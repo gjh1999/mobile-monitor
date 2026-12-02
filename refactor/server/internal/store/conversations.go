@@ -46,6 +46,11 @@ func (s *Store) AppendConversationEvent(ctx context.Context, device *Device, req
 		return nil, internalError("begin conversation event transaction", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	if sample {
+		if err := lockDiagnosticQuota(ctx, tx, req.WorkspaceID); err != nil {
+			return nil, err
+		}
+	}
 
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO conversation_threads(workspace_id, thread_id, head_seq, created_at, updated_at)
@@ -362,6 +367,9 @@ func (s *Store) DeleteConversation(ctx context.Context, device *Device, workspac
 		return nil, internalError("begin conversation deletion", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := lockDiagnosticQuota(ctx, tx, workspaceID); err != nil {
+		return nil, err
+	}
 
 	// Lock both thread projections in a deterministic order so two opposite
 	// deletions cannot deadlock.
@@ -508,6 +516,15 @@ func (s *Store) DeleteConversation(ctx context.Context, device *Device, workspac
 		CreatedAt:      unix(now),
 		RequestDigest:  digest,
 	}}, nil
+}
+
+// Maintain the same workspace-first lock order as diagnostics cleanup before
+// a conversation transaction inserts or cascade-deletes quota-charged samples.
+func lockDiagnosticQuota(ctx context.Context, tx *sql.Tx, workspaceID string) *Error {
+	if _, err := tx.ExecContext(ctx, `SELECT workspace_id FROM workspaces WHERE workspace_id = $1 FOR NO KEY UPDATE`, workspaceID); err != nil {
+		return internalError("lock workspace for diagnostic quota", err)
+	}
+	return nil
 }
 
 // AckConversationDeletion stores one idempotent per-device cleanup receipt and
