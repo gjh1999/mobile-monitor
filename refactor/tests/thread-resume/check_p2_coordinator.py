@@ -3,7 +3,7 @@
 import argparse
 from contextlib import contextmanager
 import json
-from http.server import ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
 import shutil
@@ -349,8 +349,14 @@ def check_handoff(sync, root, url, codex=None, model_port=None):
     recovered.mkdir()
 
     def handoff(project, action, *args):
-        result = json.loads(command(sync, "handoff", action, "--project-dir", project,
-                                    "--handoff-id", "p3-wire", "--json", *args))
+        argv = (sync, "handoff", action, "--project-dir", project, "--handoff-id", "p3-wire", "--json", *args)
+        if action in {"release", "acquire", "verify"}:
+            lost = drop_handoff_receipt(url, project, action, argv)
+            result = json.loads(command(*argv))
+            receipt = result.get("receipt") or result["handoff"]
+            assert receipt["operation_id"] == lost["operation_id"] and receipt["replayed"], (lost, result)
+        else:
+            result = json.loads(command(*argv))
         print(f"P3 {action} accepted", flush=True)
         return result
 
@@ -449,6 +455,58 @@ def check_handoff_file_rollback(sync, root, source):
     assert (restored / "unchanged.txt").read_bytes() == b"confirmed checkpoint bytes\n"
     print("P3 rollback restored confirmed and local bytes while preserving the deletion", flush=True)
     return restored, manifest
+
+
+def drop_handoff_receipt(url, project, action, argv):
+    receipts = []
+
+    class DropReceipt(BaseHTTPRequestHandler):
+        def log_message(self, *_args):
+            pass
+
+        def forward(self):
+            size = int(self.headers.get("Content-Length", "0"))
+            data = self.rfile.read(size) if size else None
+            request = Request(url + self.path, data=data, method=self.command, headers={
+                key: self.headers[key] for key in ("Authorization", "Content-Type") if key in self.headers
+            })
+            try:
+                response = urlopen(request, timeout=10)
+            except HTTPError as error:
+                response = error
+            with response:
+                body = response.read()
+                if receipts or (response.status == 200 and self.path.endswith("/handoff") and data
+                                and json.loads(data).get("action") == action):
+                    if not receipts:
+                        receipts.append(json.loads(body))
+                    self.connection.shutdown(socket.SHUT_RDWR)
+                    self.close_connection = True
+                    return
+                self.send_response(response.status)
+                self.send_header("Content-Type", response.headers.get("Content-Type", "application/json"))
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        do_GET = do_POST = forward
+
+    config = project / ".lanxi-sync/config.json"
+    prior = config.read_bytes()
+    with ThreadingHTTPServer(("127.0.0.1", 0), DropReceipt) as proxy:
+        thread = Thread(target=proxy.serve_forever, daemon=True)
+        thread.start()
+        config.write_text(json.dumps({**json.loads(prior), "server_url": f"http://127.0.0.1:{proxy.server_port}"}),
+                          encoding="utf-8")
+        try:
+            attempt = subprocess.run(list(map(str, argv)), capture_output=True, text=True,
+                                     encoding="utf-8", timeout=30)
+            assert attempt.returncode and receipts, (action, attempt.stdout, attempt.stderr)
+        finally:
+            config.write_bytes(prior)
+            proxy.shutdown()
+            thread.join()
+    return receipts[0]
 
 
 def open_r51_sync_dialog(flow):
