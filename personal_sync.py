@@ -7,6 +7,7 @@ import queue
 import re
 import sqlite3
 import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -458,8 +459,12 @@ class PersonalSync:
                                 memory_subdir=spec["memoryPath"],
                                 placeholder_id=folder_id(relative) if relative else None)
 
-        executable = Path(pilot["executable"])
-        if not executable.is_absolute() or not executable.is_file():
+        configured = pilot.get("executable")
+        bundle = getattr(sys, "_MEIPASS", None)
+        executable = Path(configured) if configured else None
+        if executable is None and bundle:
+            executable = Path(bundle, "lanxi-sync.exe")
+        if executable is None or not executable.is_absolute() or not executable.is_file():
             raise SyncIssue("本机同步引擎不可用。")
         if path.resolve() != path or not (path / ".lanxi-sync" / "config.json").is_file():
             raise SyncIssue("本机项目尚未初始化同步引擎。")

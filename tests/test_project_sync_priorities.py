@@ -68,6 +68,14 @@ class ProjectSyncPrioritiesTests(unittest.TestCase):
             verify.assert_called_once_with(checkout, HIGH)
             self.assertEqual(run.call_args.args[0],
                              [str(executable), "sync", "--project-dir", str(checkout), "--json"])
+            run.reset_mock()
+            with (
+                patch.dict(self.flow.settings, {"rustFileSync": {"project": HIGH}}),
+                patch("personal_sync.sys._MEIPASS", str(self.root), create=True),
+            ):
+                self.flow._sync_project_code(checkout, HIGH, spec)
+            self.assertEqual(run.call_args.args[0],
+                             [str(executable), "sync", "--project-dir", str(checkout), "--json"])
             legacy.assert_not_called()
             self.flow._sync_project_code(checkout, OPEN, spec)
             legacy.assert_called_once()

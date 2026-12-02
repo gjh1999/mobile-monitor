@@ -2,11 +2,13 @@
   [string]$AppName = 'Lanxi',
   [string]$OutputDirectory,
   [string]$BuildDirectory,
-  [string]$WorkspaceGrant
+  [string]$WorkspaceGrant,
+  [string]$PythonExecutable,
+  [string]$SyncExecutable
 )
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
-$python = Join-Path $project '.venv\Scripts\python.exe'
+$python = if ($PythonExecutable) { $PythonExecutable } else { Join-Path $project '.venv\Scripts\python.exe' }
 $dist = if ($OutputDirectory) { $OutputDirectory } else { Join-Path $project 'release' }
 $work = if ($BuildDirectory) { $BuildDirectory } else { Join-Path $project 'build-exe' }
 $specDir = Join-Path $work 'specs'
@@ -14,6 +16,14 @@ $helpers = Join-Path $work 'helpers'
 $workspaceData = @()
 if ($WorkspaceGrant) {
   $workspaceData = @('--add-data', "$WorkspaceGrant;.")
+}
+$syncBinary = @()
+if ($SyncExecutable) {
+  $engine = Get-Item -LiteralPath $SyncExecutable
+  if ($engine.PSIsContainer -or $engine.Name -ne 'lanxi-sync.exe') {
+    throw '同步引擎必须是 lanxi-sync.exe 文件。'
+  }
+  $syncBinary = @('--add-binary', "$($engine.FullName);.")
 }
 New-Item -ItemType Directory -Force -Path $specDir | Out-Null
 
@@ -40,6 +50,7 @@ if ($LASTEXITCODE -ne 0) { throw "Lanxi-Verify 构建失败，退出码：$LASTE
   --hidden-import dingtalk_commands --hidden-import desktop_win32 --hidden-import desktop_qt `
   --distpath $dist --workpath $work --specpath $specDir `
   @workspaceData `
+  @syncBinary `
   (Join-Path $project 'desktop_app.py')
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller 构建失败，退出码：$LASTEXITCODE" }
 
