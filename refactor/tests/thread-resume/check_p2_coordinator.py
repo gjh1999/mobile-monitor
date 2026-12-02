@@ -342,7 +342,26 @@ def check_handoff(sync, root, url, codex=None, model_port=None):
         assert (cwd / "marker.txt").read_text().splitlines() == ["B-marker"]
     if installed:
         print("P3 resumed both native threads in their coordinator-verified directories", flush=True)
-    check_handoff_file_rollback(sync, root, source)
+    restored, manifest = check_handoff_file_rollback(sync, root, source)
+    if checkpoints:
+        rollback_home = root / "rollback-home"
+        rollback_home.mkdir()
+        frozen = manifest["handoff_inventory"]["threads"]
+        assert {row["thread_id"] for row in frozen} == rollouts.keys()
+        restored_threads = install_native_inventory(restored, rollback_home, "p3-wire", sealed, [
+            {**row, "rollout": rollouts[row["thread_id"]]} for row in frozen
+        ])
+        for row in restored_threads:
+            thread = row["thread_id"]
+            cwd = Path(row["mapped_cwd"])
+            path, = find_session(rollback_home, thread)
+            prefix = (sealed / thread / "session.jsonl").read_bytes()
+            assert path.read_bytes() == prefix
+            resumed = native_turn(codex, rollback_home, cwd, model_port, PROMPT_B, thread=thread)
+            assert resumed["thread"] == thread and "B-done" in resumed["replies"]
+            assert path.read_bytes().startswith(prefix)
+            assert (cwd / "marker.txt").read_text().splitlines() == ["B-marker"]
+        print("P3 rollback restored and resumed both original native threads", flush=True)
 
 
 def check_handoff_file_rollback(sync, root, source):
@@ -368,6 +387,7 @@ def check_handoff_file_rollback(sync, root, source):
     assert (restored / "local-only.txt").read_bytes() == local
     assert (restored / "unchanged.txt").read_bytes() == b"confirmed checkpoint bytes\n"
     print("P3 rollback restored confirmed and local bytes while preserving the deletion", flush=True)
+    return restored, manifest
 
 
 def open_r51_sync_dialog(flow):

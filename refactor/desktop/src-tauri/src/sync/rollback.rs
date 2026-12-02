@@ -436,6 +436,13 @@ pub fn export(
         ),
     };
     let baseline_json = Value::Array(baseline.values().map(ManifestEntry::to_json).collect());
+    let inventory = record
+        .as_ref()
+        .and_then(|row| row.inventory_json.as_deref())
+        .map(Value::parse)
+        .transpose()
+        .map_err(SyncError::Json)?
+        .unwrap_or(Value::Null);
     let manifest = Value::object(vec![
         ("schema", Value::str(SCHEMA)),
         ("workspace_id", Value::str(workspace_id)),
@@ -443,6 +450,7 @@ pub fn export(
         ("branch", Value::str(branch)),
         ("generated_at", Value::Int(now_epoch())),
         ("handoff_id", option_string(&options.handoff_id)),
+        ("handoff_inventory", inventory),
         (
             "baseline",
             Value::object(vec![
