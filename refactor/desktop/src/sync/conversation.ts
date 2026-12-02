@@ -528,7 +528,8 @@ export class ConversationClient {
   async reconnect(): Promise<ConversationSyncResult> {
     this.offlineValue = false
     const sync = await this.sync()
-    await this.flushOutbox()
+    if (sync.status === 'synced') await this.flushOutbox()
+    else this.offlineValue = true
     return sync
   }
 

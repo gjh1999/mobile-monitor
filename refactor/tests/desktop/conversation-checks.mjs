@@ -39,7 +39,7 @@ function makeClient(env, deviceId, options = {}) {
   const client = new ConversationClient({
     deviceId,
     workspaceId: env.coordinator.workspaceId,
-    transport: env.coordinator.transportFor(deviceId),
+    transport: options.transport ?? env.coordinator.transportFor(deviceId),
     adapter,
     store,
     now: () => FIXED_NOW,
@@ -186,6 +186,29 @@ export async function registerConversationChecks(runCheck) {
       'bubble explains persistence failure',
     )
     return 'input retained, adapter calls 0'
+  })
+
+  await runCheck('conversation', 'failed tombstone refresh keeps the outbox offline', async () => {
+    const env = await createConversationSampleEnvironment({ now: () => FIXED_NOW })
+    const transport = env.coordinator.transportFor('device_A')
+    let unreachable = true
+    const { client, adapter } = makeClient(env, 'device_A', { transport: {
+      ...transport,
+      listConversations: workspace => {
+        if (unreachable) throw new Error('coordinator unreachable')
+        return transport.listConversations(workspace)
+      },
+    } })
+    await client.restore()
+    client.disconnect()
+    await client.composeMessage(env.sourceThreadId, 'queued before reconnect')
+    eq((await client.reconnect()).status, 'error', 'tombstone refresh failed')
+    eq((await client.composeMessage(env.sourceThreadId, 'still offline')).status, 'pending', 'still offline')
+    eq(adapter.sendCalls.length, 0, 'no sends before tombstone refresh')
+    unreachable = false
+    eq((await client.reconnect()).status, 'synced', 'tombstones refreshed')
+    eq(adapter.sendCalls.length, 2, 'queued sends flushed once')
+    return 'coordinator failure kept both messages pending'
   })
 
   await runCheck('conversation','offline send is pending and reconnects exactly once', async () => {
