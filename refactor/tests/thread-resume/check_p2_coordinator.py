@@ -812,6 +812,8 @@ def check_native_desktop_outbox(sync, root, model_port, qt=False):
             receiver_settings = {"conversationSync": {**settings["conversationSync"], "projectDir": str(root / "B")}}
             with patch.object(monitor, "config", return_value=receiver_settings), patch.dict(os.environ, {"CODEX_HOME": str(root / "receiver-home")}):
                 receiver = monitor.conversation_for(thread)["messages"]
+                if qt:
+                    check_readonly_mirrored_qt(root, thread, receiver_settings)
         expected_count = len(prior_turn_ids) + 1
         assert sum(row["role"] == "user" and row["text"] == PROMPT_A for row in sender) == expected_count
         assert [(row["id"], row["text"]) for row in receiver] == [(operation, PROMPT_A)]
@@ -820,6 +822,56 @@ def check_native_desktop_outbox(sync, root, model_port, qt=False):
         rpc.p.wait(timeout=5)
         controller.db.close()
     print("R51 task controller dispatched once and the mirror worker uploaded the event after coordinator reconnect", flush=True)
+
+
+def check_readonly_mirrored_qt(root, thread, settings):
+    from unittest.mock import patch
+    from PySide6.QtTest import QTest
+    from desktop_qt import MainWindow
+    from conversation_pipe import run_mirror
+    import monitor
+
+    class Shared:
+        def detach(self):
+            pass
+
+    profile = root / "receiver-qt-profile"
+    profile.mkdir()
+    isolated_state = {**monitor.snapshot(), "threads": [], "controls": {"tasks": [], "operations": []}}
+    with (
+        patch.object(monitor, "ROOT", profile),
+        patch.object(monitor, "controller", None),
+        patch.object(monitor, "state", isolated_state),
+        patch.object(monitor, "start_background_service", side_effect=lambda stop: (stop, None)),
+        patch("desktop_glass.local_wallpapers", return_value=[]),
+    ):
+        stop = Event()
+        def report(rows):
+            monitor.update(conversationMirrorThreads=rows)
+            stop.set()
+        mirror = Thread(target=run_mirror, args=(stop, lambda: settings["conversationSync"], report), daemon=True)
+        mirror.start()
+        mirror.join(8)
+        stop.set()
+        assert [row["id"] for row in monitor.snapshot()["threads"]] == [thread]
+        window = MainWindow(Shared())
+        try:
+            window.show()
+            window.timer.stop()
+            window.approval_timer.stop()
+            window.activity_timer.stop()
+            window.change_task("codex", thread)
+            window.refresh()
+            assert thread in window.task_items
+            deadline = time.monotonic() + 10
+            while PROMPT_A not in window.conversation.toPlainText() and time.monotonic() < deadline:
+                QTest.qWait(20)
+            assert window.conversation.toPlainText().count(PROMPT_A) == 1
+            assert not window.send_button.isEnabled()
+            print("R51 receiver rendered one synchronized message while keeping send disabled", flush=True)
+        finally:
+            window.shutdown()
+            window.close()
 
 
 def click_native_desktop_send(directory, controller, rpc, thread):

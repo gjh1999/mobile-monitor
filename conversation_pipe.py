@@ -89,7 +89,7 @@ def _send(settings, rpc, thread, operation, text, *, active_turn, guard):
     return {"turn": {"id": frame.get("native_turn_id")}}
 
 
-def run_mirror(stop, read_settings):
+def run_mirror(stop, read_settings, publish_threads=None):
     """Retry coordinator sync without access to the native writer."""
     while not stop.is_set():
         if _bridge_lock.acquire(blocking=False):
@@ -97,13 +97,22 @@ def run_mirror(stop, read_settings):
                 settings = read_settings()
                 if settings:
                     binary, project = outbox_location(settings)
-                    subprocess.run(
+                    result = subprocess.run(
                         [str(binary), "conversation", "sync", "--json", "--project-dir", str(project)],
-                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8",
                         timeout=5, check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                         env={key: value for key, value in os.environ.items()
                              if key not in ("LANXI_NATIVE_BRIDGE", "LANXI_NATIVE_BRIDGE_SCRIPT")},
                     )
+                    if publish_threads:
+                        declared = set(settings.get("threads", ()))
+                        rows = json.loads(result.stdout)["status"]["threads"]
+                        publish_threads([
+                            {"id": row["thread_id"], "cwd": str(project)}
+                            for row in rows if not row["deleted"] and row["thread_id"] in declared
+                        ])
+                elif publish_threads:
+                    publish_threads([])
             except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
                 pass
             finally:

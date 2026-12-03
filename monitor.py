@@ -227,6 +227,11 @@ def conversation_for(thread_id,client='codex',*,local_history=True):
  return read_conversation(path,thread_id)
 def snapshot():
  with state_lock:result=json.loads(json.dumps(state))
+ mirrored=result.pop('conversationMirrorThreads',())
+ if mirrored:
+  threads=result.get('threads') or []
+  known={row.get('id') for row in threads}
+  result['threads']=[*threads,*(row for row in mirrored if row['id'] not in known)]
  # Control intent and fast interrupts can change between polling rounds. Read the
  # short, DB-only snapshot so a slow RPC never leaves Pause/Send falsely enabled.
  for client,target in (('codex',controller),('claude',claude_controller)):
@@ -619,7 +624,8 @@ def start_background_service(stop=None, embed_web=None):
  except (ValueError,OSError,AttributeError):
   settings={};transfer=None
  if settings.get('conversationSync'):
-  workers.append(threading.Thread(target=run_mirror,args=(stop,lambda:config().get('conversationSync')),
+  workers.append(threading.Thread(target=run_mirror,args=(stop,lambda:config().get('conversationSync'),
+                                  lambda rows:update(conversationMirrorThreads=rows)),
                                   daemon=True,name='conversation-mirror'))
  if transfer is not None:
   from handoff_sync import run as run_handoff_sync
