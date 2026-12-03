@@ -854,6 +854,8 @@ def check_readonly_mirrored_qt(root, thread, settings):
         mirror.join(8)
         stop.set()
         assert [row["id"] for row in monitor.snapshot()["threads"]] == [thread]
+        with patch.object(monitor, "_workspace_online", False):
+            assert monitor.snapshot()["threads"] == []
         window = MainWindow(Shared())
         try:
             window.show()

@@ -228,7 +228,7 @@ def conversation_for(thread_id,client='codex',*,local_history=True):
 def snapshot():
  with state_lock:result=json.loads(json.dumps(state))
  mirrored=result.pop('conversationMirrorThreads',())
- if mirrored:
+ if _workspace_online and mirrored:
   threads=result.get('threads') or []
   known={row.get('id') for row in threads}
   result['threads']=[*threads,*(row for row in mirrored if row['id'] not in known)]
