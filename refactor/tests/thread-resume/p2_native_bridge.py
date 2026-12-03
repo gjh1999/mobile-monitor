@@ -9,6 +9,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from codex_mirror import handle_native_request
 from universal_rpc import UniversalRPC
+from rpc_errors import RPCError
 
 
 def main():
@@ -37,9 +38,15 @@ def main():
 def wait_for_idle(rpc, thread_id, turn_id=None):
     deadline = time.monotonic() + 25
     while time.monotonic() < deadline:
-        thread = rpc.call("thread/read", {
-            "threadId": thread_id, "includeTurns": turn_id is not None,
-        })["thread"]
+        try:
+            thread = rpc.call("thread/read", {
+                "threadId": thread_id, "includeTurns": turn_id is not None,
+            })["thread"]
+        except RPCError as error:
+            if "not materialized yet" not in str(error.detail):
+                raise
+            time.sleep(0.2)
+            continue
         recorded = turn_id is None or any(
             turn["id"] == turn_id and turn["status"] in {"completed", "failed", "interrupted"}
             for turn in thread.get("turns", [])
