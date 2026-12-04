@@ -36,10 +36,15 @@
 
 ## 四、技术栈
 
-桌面界面采用 Python、Tkinter 和 ttk，沿用澜汐现有 Windows 桌面入口。
-监控服务采用 Python，对接现有 Codex、Claude Code 后台以及审批能力。
-本地存储采用 SQLite，保存任务历史、用量统计和磁盘趋势。
-图表采用 Matplotlib，展示用量趋势、项目对比和磁盘占比。
+子项目统一使用 TypeScript（TS）编写应用代码、测试和开发脚本。
+
+| 用途 | 选型 |
+| --- | --- |
+| Windows 桌面与界面 | Electron、React（TSX）、Vite |
+| 本地监控与 Agent 接入 | Node.js、TypeScript |
+| 用量与磁盘图表 | Apache ECharts |
+| 本地存储 | SQLite，由 TypeScript 数据访问层读写 |
+| 测试与开发脚本 | Vitest、tsx |
 
 ## 五、交付与验收方向
 
@@ -47,4 +52,4 @@
 
 第二阶段交付磁盘、Skill 和提醒设置。验收时能找到增长最快的目录，查看同一时段的任务与可用的 Skill 记录，并按个人设置收到提醒。
 
-当前状态：产品方向、功能模块和技术选型已整理，功能待开发。各客户端可提供的指标以接入验证结果为准。
+当前状态：全栈 TypeScript 方向已确认，功能待开发。各客户端可提供的指标以接入验证结果为准。
