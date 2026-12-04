@@ -9,6 +9,7 @@
 | [配置说明](CONFIGURATION.md) | 配置文件、默认值、环境变量、状态文件及备份位置 |
 | [架构与文件说明](ARCHITECTURE.md) | 正式入口、模块职责、双客户端后台与目录维护规则 |
 | [轻量级 Agent 调度 CLI](AGENT_CLI.md) | Rust 核心、项目隔离、三角色工单、目标模式、自动审批、进度报告、日志与 token 记录；尚未开发 |
+| [多 Agent 调度仪表盘](AGENT_DASHBOARD.md) | 多项目监控、用量口径、审批接入和验收；规范稿待评审 |
 | [Agent 调度 CLI 架构](AGENT_CLI_ARCHITECTURE.md) | 本机 Rust 模块、工单事件、适配器、隔离、审批、用量与恢复；待评审 |
 | [Agent 调度 CLI 开发计划](AGENT_CLI_PLAN.md) | P0—P6 阶段、交付门槛、首版验收场景与风险；待评审 |
 | [实时工作区重构设计](../refactor/docs/澜汐开发架构文档.md) | R51 后的重构方案、迁移与回滚、阶段验收。当前已确认待开发 |
