@@ -1,379 +1,50 @@
-2026年12月04日·内容由AI生成
-把我刚才聊的写成文档
-AI Agent 调度与监控中心需求文档
-1. 项目背景与目标
-1.1 背景
-当前开发工作流中，使用 Codex 作为主控调度层，指挥 Claude Code 等子 Agent 并行处理多个项目。由于缺乏统一的可视化监控手段，存在以下痛点：
-无法直观掌握各项目的运行进度与状态
-Token 消耗与额度使用不透明
-权限审批分散在各终端，容易遗漏导致流水线阻塞
-磁盘空间被 Agent 异常写入时难以及时发现
-Skill 加载与上下文膨胀缺乏可观测性
-1.2 目标
-构建一套可集成进自有软件的 AI Agent 调度与监控中心，具备以下核心能力：
-实时监控多项目并行状态
-统一展示 Token 消耗、额度使用、上下文占用
-集中式权限审批，支持远程批准/拒绝
-磁盘空间占用与增长速率可视化
-Skill 加载与调用链路追踪
-界面美观，支持深色主题，卡片化设计
-﻿
-2. 技术选型与架构
-2.1 推荐技术栈
-层级
-技术选型
-说明
-前端框架
-React + Vite + TailwindCSS + shadcn/ui
-快速构建现代化 UI
-图表库
-Recharts / ECharts
-趋势图、Treemap 等可视化
-实时通信
-WebSocket
-后端推送状态变更至前端
-后端服务
-Node.js + Express / Fastify
-轻量级 API 与文件监听
-数据库
-SQLite
-本地持久化存储统计数据
-桌面封装
-Qt QWebEngine / Electron / Tauri / PWA
-跨平台桌面端或 Web 化部署
-2.2 系统架构
-┌─────────────────────────────────────────────────────────┐
-│                    前端 UI 层                            │
-│   React + TailwindCSS + ECharts + WebSocket Client      │
-└─────────────────────┬───────────────────────────────────┘
-                      │ WebSocket / REST API
-┌─────────────────────▼───────────────────────────────────┐
-│                   后端服务层                             │
-│   Express API + WebSocket Server + File Watcher         │
-└─────────────────────┬───────────────────────────────────┘
-                      │ 文件读取 / 进程监控
-┌─────────────────────▼───────────────────────────────────┐
-│                   数据采集层                             │
-│   ~/.codex/sessions/*.jsonl    (Codex 会话日志)          │
-│   ~/.claude/projects/*.jsonl   (Claude Code 日志)        │
-│   ~/.codex/config.toml         (Codex 配置)              │
-│   项目目录文件系统              (磁盘空间扫描)            │
-│   系统进程列表                  (活跃状态判断)            │
-└─────────────────────────────────────────────────────────┘
-﻿
-3. 核心功能模块
-3.1 额度与 Token 消耗监控
-数据来源
-解析  ~/.codex/sessions/  和  ~/.claude/projects/  下的 JSONL 日志
-提取字段： input_tokens 、 output_tokens 、 cache_read_input_tokens ﻿
-结合模型定价表估算成本
-展示内容
-今日总消耗 Token 数
-今日预估成本（美元）
-近 7 天 Token 消耗趋势折线图
-Codex vs Claude Code 消耗占比饼图
-各项目消耗排行榜
-﻿
-3.2 上下文占用监控
-数据来源
-读取日志中的  context_window  字段
-解析 Claude Code 状态栏输出的  [CTX]  百分比数据
-展示内容
-当前已用 Token / 总窗口（如 200K）的比例
-上下文占用进度条（绿 → 黄 → 红渐变，超过 80% 告警）
-上下文占用堆叠图：
-系统提示词 (System Prompt)
-对话历史 (Chat History)
-激活的 Skill 正文 (Active Skills)
-工具调用结果 (Tool Outputs)
-﻿
-3.3 模型与思考强度展示
-数据来源
-解析  ~/.codex/config.toml  获取全局默认配置（如  model_reasoning_effort ）
-解析会话日志获取当前实际调用的模型名称及动态切换的强度档位
-展示内容
-当前使用的模型名称标签（如  GPT-6 、 Claude Sonnet ）
-思考强度标签（如  High 、 Low ）
-示例： GPT-6 [High]  或  Claude Sonnet [Low] ﻿
-﻿
-3.4 活跃状态监控
-数据来源
-监控本地进程状态（是否存活）
-结合日志文件的最后修改时间（如 1 分钟内有无新写入）
-状态定义
-状态
-含义
-指示灯颜色
-﻿ running ﻿
-正在执行任务
-🟢 绿色
-﻿ waiting_input ﻿
-等待用户输入或权限审批
-🟡 黄色
-﻿ waiting_permission ﻿
-等待权限审批
-🟠 橙色
-﻿ failed ﻿
-执行异常退出
-红色
-﻿ completed ﻿
-任务完成
-蓝色
-﻿ idle ﻿
-空闲无活动
-灰色
-﻿
-3.5 权限请求监控与审批
-数据来源
-Claude Code：
-解析  ~/.claude/projects/  下的 JSONL 文件
-捕获  tool_permission_request  或包含  requires_approval: true  的事件
-提取请求类型（Edit / Bash / Network）和具体操作内容
-Codex：
-利用 Codex 的 Hooks 机制
-在  ~/.codex/hooks.json  中配置  PermissionRequest  钩子
-钩子触发时通过 WebSocket 推送请求信息至前端
-数据结构
-{
-  "project": "project-a",
-  "task": "refactor-api",
-  "status": "waiting_permission",
-  "permission_request": {
-    "agent": "claude-code",
-    "type": "bash_command",
-    "command": "npm install lodash",
-    "risk_level": "medium",
-    "requested_at": "2026-12-03T22:10:00+08:00"
-  }
-}
-交互设计
-全局角标：顶部导航栏显示红色 Badge，提示待审批数量
-声音提示：可选播放提示音
-审批抽屉：从右侧滑出，展示命令详情，提供  [拒绝] 、 [本次允许] 、 [始终允许]  按钮
-智能白名单：记录历史允许的命令，相同命令自动放行并记录灰色日志
-高危命令强制拦截：如  rm -rf 、修改  .env 、 git push  等
-﻿
-3.6 磁盘空间监控
-数据来源
-初次快照：软件启动时全量扫描项目目录，生成基线数据存入 SQLite
-增量监听：使用  chokidar （Node.js）或  watchdog （Python）监听文件增删改
-动态计算增长速率：
-(
-S
-i
-z
-e
-T
-1
-−
-S
-i
-z
-e
-T
-0
-)
-/
-Δ
-t
-(Size 
-T1
-​
- −Size 
-T0
-​
- )/Δt﻿﻿
-重点监控目录
-依赖目录： node_modules/ 、 venv/ ﻿
-构建产物： dist/ 、 build/ 、 target/ ﻿
-日志目录： logs/ 、 ~/.codex/sessions/ 、 ~/.claude/projects/ ﻿
-算法数据： datasets/ 、 checkpoints/ 、 cache/ ﻿
-数据结构
-{
-  "project": "project-a",
-  "disk_metrics": {
-    "total_size_bytes": 2548576000,
-    "growth_rate_bytes_per_min": 1048576,
-    "last_scan_time": "2026-12-03T22:30:00Z",
-    "top_consumers": [
-      { "path": "node_modules", "size": 1500000000 },
-      { "path": "logs/train.log", "size": 500000000 }
-    ]
-  }
-}
-展示内容
-磁盘占用树状图 (Treemap)：色块大小表示占用比例，颜色表示告警级别
-增长速率心电图 (Sparkline)：微型折线图展示实时增长趋势
-空间回收建议：自动识别可清理的旧日志、异常庞大的  .git  目录等
-联动诊断：磁盘暴涨时自动关联当前 Agent 行为，给出原因分析
-﻿
-3.7 Skill 加载与调用监控
-数据来源
-元数据预载 (Level 1)：解析启动日志，提取  Loaded X unique skills ，统计常驻内存 Token 占用
-触发与命中 (Level 2)：解析 JSONL 日志，捕获 Skill 调用事件，记录激活的 Skill 名称及上下文突增 Token 数
-资源按需读取 (Level 3)：监控 Agent 是否读取  scripts/  或  references/  目录下的附属文件
-加载失败：捕获  [WARN]  或  [ERROR]  日志，如 YAML 解析失败
-数据结构
-{
-  "project": "project-a",
-  "skill_metrics": {
-    "total_installed": 12,
-    "resident_tokens": 850,
-    "active_skills": [
-      {
-        "name": "python-code-review",
-        "trigger_type": "implicit",
-        "triggered_at": "2026-12-03T22:15:00Z",
-        "context_cost_tokens": 2400,
-        "resources_loaded": ["scripts/lint-check.py"]
-      }
-    ],
-    "failed_loads": [
-      { "name": "triage-x", "reason": "YAML Parse Error" }
-    ]
-  }
-}
-展示内容
-项目卡片徽标：展示当前已激活的 Skill 及其 Token 占用
-Skill 调用时间线：在任务详情页以闪电️图标标记触发节点，展开可查看触发方式、Token 消耗、执行耗时
-上下文堆叠图高亮：将 Active Skills 的 Token 占用单独标色
-异常告警：Skill 加载失败时弹出黄色警告并给出修复建议
-﻿
-4. 统一状态协议
-为了让前端稳定渲染，所有 Agent 运行时统一写入  status.json ：
-{
-  "project": "project-a",
-  "task": "refactor-api",
-  "controller": "codex",
-  "agent": "claude-code",
-  "status": "running",
-  "current_step": "running tests",
-  "started_at": "2026-12-03T21:30:00+08:00",
-  "updated_at": "2026-12-03T21:35:00+08:00",
-  "log_file": "logs/project-a/task-001.log",
-  "report_file": "reports/project-a/task-001.md",
-  "tokens": {
-    "input": 0,
-    "output": 0,
-    "cache_read": 0,
-    "cache_write": 0
-  },
-  "model": {
-    "name": "gpt-6",
-    "reasoning_effort": "high"
-  },
-  "permission_request": null,
-  "disk_metrics": {},
-  "skill_metrics": {}
-}
-状态枚举值： queued  |  running  |  waiting_input  |  waiting_permission  |  failed  |  completed  |  cancelled ﻿
-﻿
-5. 页面结构与 UI 设计
-5.1 全局布局
-┌──────────────────────────────────────────────────────────┐
-│  顶部导航栏：Logo | 全局角标(待审批) | 设置 | 用户头像    │
-├──────────────────────────────────────────────────────────┤
-│                                                          │
-│  侧边栏：                                                │
-│  -  总览 Dashboard                                     │
-│  -  项目管理 Projects                                  │
-│  -  任务看板 Kanban                                    │
-│  -  额度统计 Quota                                     │
-│  -  磁盘监控 Disk                                      │
-│  -  Skill 管理 Skills                                  │
-│  - ️  设置 Settings                                     │
-│                                                          │
-├──────────────────────────────────────────────────────────┤
-│                                                          │
-│  主内容区（根据路由切换）                                 │
-│                                                          │
-└──────────────────────────────────────────────────────────┘
-5.2 总览页 (Dashboard)
-顶部 4 个大卡片：今日 Token / 今日成本 / 运行中任务 / 等待审批
-中部：近 7 天 Token 消耗趋势折线图 + Codex vs Claude Code 占比饼图
-底部：各项目消耗排行榜
-5.3 项目管理页 (Projects)
-卡片网格布局，每个项目一张卡片
-卡片内容：
-左上角：活跃状态指示灯
-标题：项目名称
-中部：上下文占用进度条
-底部：模型名称 + 思考强度标签 + 已激活 Skill 徽标
-右下角：磁盘占用大小 + 增长速率 Sparkline
-5.4 任务看板 (Kanban)
-五列布局： Queued  |  Running  |  Waiting Input  |  Waiting Permission  |  Completed ﻿
-拖拽不支持（只读展示）
-卡片点击跳转至任务详情页
-5.5 任务详情页 (Task Detail)
-左侧：任务时间线（含 Skill 触发节点、权限请求节点）
-右侧：实时日志流（类似终端，高亮 Tool Calls 和 Token 突增）
-顶部：任务元信息（状态、模型、Token 消耗、耗时）
-5.6 额度统计页 (Quota)
-Claude Code 额度 / Codex 额度卡片
-今日 / 本周 / 5小时窗口消耗
-预计剩余可用时间
-按模型拆分的成本明细表
-5.7 磁盘监控页 (Disk)
-顶部：总磁盘占用 / 今日增长总量 / 告警项目数
-中部：Treemap 树状图展示各项目占用比例
-底部：空间回收建议列表
-5.8 Skill 管理页 (Skills)
-已安装 Skill 列表（名称、描述、Token 占用、加载状态）
-调用历史记录表格
-加载失败日志与修复建议
-﻿
-6. 开发优先级与里程碑
-Phase 1：基础框架与核心监控（2 周）
-搭建 React + Vite + TailwindCSS 项目脚手架
-实现后端 Express + WebSocket 服务
-实现 JSONL 日志解析器（Codex + Claude Code）
-实现 Token 消耗与上下文占用监控
-实现模型名称与思考强度展示
-实现活跃状态检测
-完成总览页与项目管理页 UI
-Phase 2：权限审批与磁盘监控（2 周）
-实现 Claude Code 权限请求解析
-实现 Codex Hooks 权限拦截
-实现审批抽屉组件与 WebSocket 回传
-实现智能白名单机制
-实现磁盘空间扫描与增量监听
-实现 Treemap 与 Sparkline 组件
-完成磁盘监控页 UI
-Phase 3：Skill 监控与联动分析（1 周）
-实现 Skill 加载状态解析
-实现 Skill 调用时间线组件
-实现上下文堆叠图
-实现磁盘暴涨与 Agent 行为的联动诊断
-完成 Skill 管理页 UI
-Phase 4：桌面封装与体验优化（1 周）
-Qt QWebEngine 封装或 PWA 化
-深色主题完善
-声音提示与系统通知
-性能优化（虚拟滚动、增量渲染）
-打包发布
-﻿
-7. 参考开源项目
-项目
-用途
-参考点
-Claude-Code-Agent-Monitor (CCAM)
-前端底座
-React + Vite + Tailwind + WebSocket 架构、Kanban 状态板
-agentsview
-数据底座
-Go + SQLite + Svelte、多工具 Token 统计、按天/模型/Agent 成本拆分
-AIUsage
-产品形态参考
-本地优先、20+ 工具支持、Token 趋势、费用拆解、配额展示
-codex-usage-tracker
-Codex 细粒度
-线程/模型/子代理统计、CSV 导出
-﻿
-8. 风险与注意事项
-日志格式变更：Codex 和 Claude Code 的日志格式可能随版本更新变化，解析器需做好容错和版本适配
-性能问题：大量项目并行时，文件 Watcher 可能消耗较多 CPU，需做节流和批量处理
-权限回传安全：审批回传接口需做本地鉴权，防止恶意调用
-磁盘扫描阻塞：全量扫描大目录时避免阻塞主线程，使用 Worker 或异步 IO
-跨平台路径：Windows 路径分隔符与 Unix 不同，需统一处理
-﻿
-打开千问 继续写作
+﻿多 Agent 调度仪表盘需求说明
+
+一、产品方向
+
+在澜汐 Windows 工作台增加“调度仪表盘”入口，供同时管理多个开发项目的人使用。打开后能回答三个问题：哪些 Agent 正在做什么，哪些任务需要我处理，哪个项目正在大量消耗额度或磁盘空间。
+
+首版覆盖本机 Codex 和 Claude Code。用户从总览进入项目，再从项目进入具体任务；需要操作时，沿用澜汐已有的任务控制和审批入口。深色界面采用项目卡片，状态同时显示文字和颜色。
+
+二、首版功能模块
+
+1. 工作总览
+   显示运行中任务数、待审批数、今日 Token 用量和预估费用。点击待审批数可直接处理请求，点击用量可查看项目明细。
+
+2. 项目与 Agent
+   每个项目一张卡片，列出主控和执行 Agent、当前任务、运行状态、模型、思考强度和上下文占用。多人或多个 Agent 并行时，可分别查看每项任务。无法识别主从关系时显示独立会话。
+
+3. 任务看板与详情
+   按排队、执行、等待处理和已结束组织任务。等待项注明等待输入、审批或额度恢复；结束项区分完成、失败和取消。点开任务可查看所属项目、负责人、当前步骤、执行时间线和最近日志。
+
+4. 审批中心
+   汇总待审批操作，显示来源设备、项目、发起任务和操作内容。在已接入的审批通道提供“本次允许”和“拒绝”，并显示实际处理结果。仅能读取状态的会话提供返回原客户端处理的入口。
+
+5. 额度与用量
+   按项目、Agent、模型查看今日和近七天的 Token 用量、趋势和预估费用。账户提供额度信息时显示剩余额度、使用窗口和重置时间。费用估算与订阅额度分别标注；缺少数据时显示“暂不可用”。
+
+三、后续功能模块
+
+6. 磁盘监控
+   展示项目占用、近期增长量和增长最快的目录。点击异常项目可查看依赖、构建产物、日志或数据目录的占比，以及同期运行的任务。空间回收由用户决定。
+
+7. Skill 使用情况
+   按项目和任务查看已安装、已加载和实际调用的 Skill。详情页显示调用时间、加载失败原因，以及来源能够提供的上下文开销。
+
+8. 提醒设置
+   用户可选择需要提醒的项目，以及审批等待、上下文接近上限、磁盘增长异常等提醒类型，分别设置声音或桌面通知。
+
+四、技术栈
+
+桌面界面采用 Python、Tkinter 和 ttk，沿用澜汐现有 Windows 桌面入口。
+监控服务采用 Python，对接现有 Codex、Claude Code 后台以及审批能力。
+本地存储采用 SQLite，保存任务历史、用量统计和磁盘趋势。
+图表采用 Matplotlib，展示用量趋势、项目对比和磁盘占比。
+
+五、交付与验收方向
+
+第一阶段交付工作总览、项目与 Agent、任务看板、审批中心、额度与用量。验收时同时打开两个项目，从总览找到等待审批的任务，查看操作、处理请求并看到回执；回到用量页能查到各项目的消耗和数据覆盖情况。
+
+第二阶段交付磁盘、Skill 和提醒设置。验收时能找到增长最快的目录，查看同一时段的任务与可用的 Skill 记录，并按个人设置收到提醒。
+
+当前状态：产品方向、功能模块和技术选型已整理，功能待开发。各客户端可提供的指标以接入验证结果为准。
